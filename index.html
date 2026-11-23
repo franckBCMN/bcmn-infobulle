@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Info-bulle & Nomenclature BCMN</title>
+<!-- Workspace API Trimble Connect (officielle) -->
+<script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
+<!-- ExcelJS pour l'export XLSX mis en forme -->
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<style>
+  :root{
+    --baudin:#1F4E8C; --baudin-l:#E8EEF6; --rouille:#B7472A; --rouille-l:#FBEDE8;
+    --gris:#6B7280; --gris-l:#F3F4F6; --trait:#D1D5DB; --noir:#1F2328; --ok:#2E7D32;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:var(--noir);background:#fff}
+  header{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--baudin);color:#fff}
+  header .logo{font-weight:bold;letter-spacing:1px;background:#fff;color:var(--baudin);padding:2px 6px;border-radius:3px;font-size:12px}
+  header .titre{font-weight:bold;font-size:13px;flex:1}
+  header .etat{font-size:11px;opacity:.85}
+  nav{display:flex;border-bottom:1px solid var(--trait);background:var(--gris-l)}
+  nav button{flex:1;border:0;background:transparent;padding:8px 4px;font:inherit;font-weight:bold;color:var(--gris);cursor:pointer;border-bottom:3px solid transparent}
+  nav button.actif{color:var(--baudin);border-bottom-color:var(--baudin);background:#fff}
+  section{display:none;padding:10px}
+  section.actif{display:block}
+  h3{margin:12px 0 6px;font-size:12px;text-transform:uppercase;color:var(--baudin);letter-spacing:.5px}
+  .btn{border:1px solid var(--baudin);background:var(--baudin);color:#fff;border-radius:3px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer}
+  .btn.sec{background:#fff;color:var(--baudin)}
+  .btn.rouille{background:var(--rouille);border-color:var(--rouille)}
+  .btn.petit{padding:2px 6px;font-size:11px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .ligne{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+  select,input[type=text]{font:inherit;font-size:12px;padding:4px;border:1px solid var(--trait);border-radius:3px}
+  .vide{color:var(--gris);font-style:italic;padding:14px 4px;text-align:center}
+  /* Carte bulle */
+  .carte{border:1px solid var(--trait);border-left:4px solid var(--baudin);border-radius:4px;margin:8px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .carte .tete{background:var(--baudin-l);padding:6px 8px;font-weight:bold;color:var(--baudin);display:flex;justify-content:space-between;gap:6px;cursor:pointer}
+  .carte table{width:100%;border-collapse:collapse}
+  .carte td{padding:4px 8px;border-top:1px solid var(--gris-l);vertical-align:top}
+  .carte td.l{color:var(--gris);width:42%;font-size:12px}
+  .carte td.v{font-weight:bold;font-size:14px}
+  .defaut{color:var(--rouille)}
+  .alerte{background:var(--rouille-l);border:1px solid var(--rouille);color:#5c2414;border-radius:4px;padding:8px;margin:8px 0}
+  .alerte .ligne{margin:6px 0 0}
+  .info{background:var(--baudin-l);border:1px solid #b9c9e0;border-radius:4px;padding:8px;margin:8px 0;font-size:12px}
+  /* Éditeur de champs */
+  .champs{border:1px solid var(--trait);border-radius:4px}
+  .champ{display:flex;align-items:center;gap:4px;padding:4px 6px;border-top:1px solid var(--gris-l)}
+  .champ:first-child{border-top:0}
+  .champ input[type=text]{flex:1;min-width:60px}
+  .champ code{font-size:10px;color:var(--gris);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .champ .fl{border:0;background:none;cursor:pointer;color:var(--gris);font-size:13px;padding:0 3px}
+  .champ .fl:hover{color:var(--baudin)}
+  /* Nomenclature */
+  .tablo{overflow:auto;max-height:55vh;border:1px solid var(--trait);border-radius:4px;margin-top:8px}
+  table.nomenc{border-collapse:collapse;width:100%;font-size:12px}
+  table.nomenc th{position:sticky;top:0;background:var(--baudin);color:#fff;padding:5px 6px;text-align:left;white-space:nowrap}
+  table.nomenc td{padding:4px 6px;border-bottom:1px solid var(--gris-l);white-space:nowrap}
+  table.nomenc tr:nth-child(even) td{background:#fafbfc}
+  table.nomenc tbody tr{cursor:pointer}
+  table.nomenc tbody tr:hover td{background:var(--baudin-l)}
+  table.nomenc tfoot td{font-weight:bold;background:var(--gris-l);border-top:2px solid var(--baudin)}
+  td.num{text-align:right}
+  .resume{font-size:12px;color:var(--gris);margin-top:6px}
+  /* Modale */
+  .voile{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:10}
+  .voile.ouvert{display:flex}
+  .modale{background:#fff;border-radius:6px;max-width:420px;width:92%;padding:14px;border-top:5px solid var(--rouille);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+  .modale h4{margin:0 0 8px;color:var(--rouille)}
+  .modale ul{max-height:140px;overflow:auto;margin:6px 0;padding-left:18px;font-size:12px}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+  .chip{border:1px solid var(--trait);border-radius:12px;padding:2px 8px;font-size:11px;cursor:pointer;background:#fff}
+  .chip:hover{border-color:var(--baudin);color:var(--baudin)}
+  .pied{font-size:10px;color:var(--gris);text-align:center;padding:10px}
+  label.cb{display:flex;align-items:center;gap:6px;margin:4px 0}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">BCMN</span>
+  <span class="titre">Info-bulle &amp; Nomenclature</span>
+  <span class="etat" id="etat">Connexion…</span>
+</header>
+<nav>
+  <button data-onglet="bulle" class="actif">Bulle</button>
+  <button data-onglet="nomenc">Nomenclature</button>
+  <button data-onglet="reglages">Réglages</button>
+</nav>
+
+<!-- ===================== ONGLET BULLE ===================== -->
+<section id="bulle" class="actif">
+  <div class="ligne">
+    <label class="cb"><input type="checkbox" id="chk3d"> Bulle dans la 3D</label>
+    <button class="btn sec petit" id="btnEffacer3d">Effacer les bulles 3D</button>
+  </div>
+  <div id="alerteBulle"></div>
+  <div id="cartes"><div class="vide">Cliquez une pièce dans la 3D.</div></div>
+</section>
+
+<!-- ===================== ONGLET NOMENCLATURE ===================== -->
+<section id="nomenc">
+  <h3>Périmètre</h3>
+  <div class="ligne">
+    <select id="perimetre">
+      <option value="selection">Sélection courante</option>
+      <option value="visible">Objets visibles</option>
+      <option value="tous">Tous les modèles chargés</option>
+    </select>
+    <select id="regroupement">
+      <option value="">Une ligne par pièce</option>
+      <option value="ASSEMBLY_POS">Regrouper par repère d'assemblage</option>
+      <option value="PART_POS">Regrouper par repère de pièce</option>
+      <option value="PROFILE+MATERIAL">Regrouper par profil + nuance</option>
+      <option value="PROFILE+MATERIAL+LONG">Regrouper par profil + nuance + longueur</option>
+    </select>
+  </div>
+  <label class="cb"><input type="checkbox" id="chkPieces" checked> Pièces seules (ignorer assemblages, boulons, soudures)</label>
+  <div class="ligne">
+    <button class="btn" id="btnGenerer">Générer la nomenclature</button>
+    <button class="btn sec" id="btnXlsx" disabled>Export XLSX</button>
+    <button class="btn sec" id="btnCsv" disabled>Export CSV</button>
+  </div>
+  <div id="resumeNomenc" class="resume"></div>
+  <div class="tablo" id="zoneTablo" style="display:none"><table class="nomenc" id="tabloNomenc"></table></div>
+  <div class="resume">Astuce : un clic sur une ligne sélectionne et cadre les pièces dans la 3D.</div>
+</section>
+
+<!-- ===================== ONGLET RÉGLAGES ===================== -->
+<section id="reglages">
+  <h3>Champs de la bulle</h3>
+  <div class="chips" id="presetsBulle"></div>
+  <div class="champs" id="champsBulle"></div>
+
+  <h3>Colonnes de la nomenclature</h3>
+  <div class="chips" id="presetsNomenc"></div>
+  <div class="champs" id="champsNomenc"></div>
+
+  <h3>Ajouter une propriété</h3>
+  <div class="info">Sélectionnez une pièce dans la 3D puis cliquez « Lire les propriétés » : toutes ses propriétés deviennent disponibles.</div>
+  <div class="ligne">
+    <button class="btn sec" id="btnLire">Lire les propriétés de la sélection</button>
+  </div>
+  <div class="ligne">
+    <select id="selPropDispo" style="flex:1;min-width:160px"><option value="">— propriétés disponibles —</option></select>
+    <button class="btn petit" id="btnAjBulle">+ Bulle</button>
+    <button class="btn petit" id="btnAjNomenc">+ Nomenclature</button>
+  </div>
+  <div class="ligne">
+    <input type="text" id="cleLibre" placeholder="Nom de propriété (ex. PHASE)" style="flex:1">
+    <button class="btn sec petit" id="btnAjLibreB">+ Bulle</button>
+    <button class="btn sec petit" id="btnAjLibreN">+ Nomenclature</button>
+  </div>
+
+  <h3>Matière par défaut</h3>
+  <div class="ligne">
+    <span>Si la matière est absente :</span>
+    <input type="text" id="matDefaut" style="width:80px">
+  </div>
+  <label class="cb"><input type="checkbox" id="chkDemander"> Toujours me prévenir avant d'appliquer la matière par défaut</label>
+
+  <h3>Conventions BCMN</h3>
+  <label class="cb"><input type="checkbox" id="chkTole"> Écrire les tôles « TOLE » épaisseur en premier (PL200*10 → TOLE10*200)</label>
+
+  <h3>Logo pour l'export XLSX</h3>
+  <div class="ligne">
+    <input type="file" id="fichierLogo" accept="image/png,image/jpeg">
+    <button class="btn sec petit" id="btnSupprLogo">Retirer</button>
+  </div>
+  <div id="apercuLogo"></div>
+
+  <h3>Partager les réglages avec le BE</h3>
+  <div class="ligne">
+    <button class="btn sec" id="btnExportCfg">Exporter (.json)</button>
+    <label class="btn sec">Importer<input type="file" id="fichierCfg" accept=".json" style="display:none"></label>
+    <button class="btn sec" id="btnRaz">Réglages d'origine</button>
+  </div>
+</section>
+
+<div class="pied">BC MétalNord — Bureau d'études · Fait par : BCMN · v1.1</div>
+
+<!-- Modale avertissement matière -->
+<div class="voile" id="voile">
+  <div class="modale">
+    <h4>⚠ Pièces sans matière</h4>
+    <div id="modaleTexte"></div>
+    <ul id="modaleListe"></ul>
+    <div class="ligne">
+      <button class="btn rouille" id="mOui">Appliquer S235</button>
+      <button class="btn sec" id="mNon">Laisser vide</button>
+      <button class="btn sec" id="mVoir">Voir dans la 3D</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   INFO-BULLE & NOMENCLATURE BCMN — extension Trimble Connect (3D Viewer)
+   Workspace API : https://developer.trimble.com/docs/connect/tools/api/workspace/
+   ===================================================================== */
+
+// ---------- Champs prédéfinis (clé = nom de propriété IFC, alternatives séparées par |) ----------
+const CHAMPS = {
+  ASS:   { cle: "ASSEMBLY_POS", lib: "Repère ass." },
+  PART:  { cle: "PART_POS", lib: "Repère pièce" },
+  NAME:  { cle: "NAME|$NOM", lib: "Nom" },
+  PROF:  { cle: "PROFILE|Profile", lib: "Profil" },
+  MAT:   { cle: "MATERIAL|Material|GRADE", lib: "Nuance" },
+  LONG:  { cle: "LENGTH|LENGTH_GROSS|LENGTH_NET", lib: "Longueur" },
+  POIDS: { cle: "WEIGHT|WEIGHT_GROSS|WEIGHT_NET", lib: "Poids" },
+  FIN:   { cle: "FINISH", lib: "Finition" },
+  PH:    { cle: "PHASE", lib: "Phase" },
+  SURF:  { cle: "AREA", lib: "Surface" },
+  CLASS: { cle: "$CLASSE", lib: "Type IFC" }
+};
+const PRESETS_BULLE = {
+  "Standard":  ["ASS","PART","NAME","PROF","MAT","LONG","POIDS"],
+  "Atelier":   ["PART","PROF","MAT","LONG","POIDS"],
+  "Montage":   ["ASS","NAME","PH","POIDS"],
+  "Peinture":  ["ASS","FIN","SURF"]
+};
+const PRESETS_NOMENC = {
+  "Débit":     ["PART","PROF","MAT","LONG","POIDS"],
+  "Atelier":   ["ASS","PART","NAME","PROF","MAT","LONG","POIDS"],
+  "Montage":   ["ASS","NAME","PH","POIDS"],
+  "Peinture":  ["ASS","FIN","SURF","POIDS"]
+};
+const CLE_MAT = CHAMPS.MAT.cle, CLE_POIDS = CHAMPS.POIDS.cle, CLE_LONG = CHAMPS.LONG.cle, CLE_SURF = CHAMPS.SURF.cle;
+const CLASSES_EXCLUES = ["ELEMENTASSEMBLY","MECHANICALFASTENER","FASTENER","BOLT","WELD","BUILDINGELEMENTPROXY_WELD"];
+const BAUDIN_RGBA = { r: 31, g: 78, b: 140, a: 255 };
+
+function champsDepuis(liste){ return liste.map(k => ({ cle: CHAMPS[k].cle, lib: CHAMPS[k].lib, on: true })); }
+
+const CFG_ORIGINE = () => ({
+  bulle: champsDepuis(PRESETS_BULLE["Standard"]),
+  nomenc: champsDepuis(PRESETS_NOMENC["Atelier"]),
+  matDefaut: "S235",
+  demander: true,
+  tole: true,
+  bulle3d: false,
+  logo: null
+});
+
+// ---------- Persistance (localStorage protégé) ----------
+const CLE_STOCK = "bcmn-infobulle-cfg-v1";
+function chargerCfg(){
+  try { const t = localStorage.getItem(CLE_STOCK); if (t) return Object.assign(CFG_ORIGINE(), JSON.parse(t)); } catch(e){}
+  return CFG_ORIGINE();
+}
+function sauverCfg(){ try { localStorage.setItem(CLE_STOCK, JSON.stringify(cfg)); } catch(e){} }
+let cfg = chargerCfg();
+
+// ---------- État ----------
+let api = null, modeDemo = false;
+let accordS235Session = null;          // null = pas encore demandé, true / false = réponse
+let marquesBulle3d = [];               // ids des annotations 3D créées
+let dernierObjetsBulle = [];
+let dernierTotalBulle = 0;             // nb total d'objets sélectionnés (pour l'info « N premiers »)
+let seqSelection = 0;                  // évite qu'une ancienne lecture écrase une sélection plus récente
+let derniereNomenc = null;
+let noteNomenc = "";             // remarque affichée sous la nomenclature
+let proprietesDispo = new Map();       // nom -> nom de jeu de propriétés
+const $ = id => document.getElementById(id);
+
+// =====================================================================
+//  LECTURE DES PROPRIÉTÉS
+// =====================================================================
+const UNITES = { 0: "mm", 1: "m²", 2: "m³", 3: "kg", 4: "°" };
+
+/** Aplatit un ObjectProperties en dictionnaire { NOM_MAJ : {v, t, pset} } */
+function aplatir(obj){
+  const d = {};
+  (obj.properties || []).forEach(ps => (ps.properties || []).forEach(p => {
+    const k = String(p.name).toUpperCase();
+    if (!(k in d) || d[k].v === "" || d[k].v == null) d[k] = { v: p.value, t: p.type, pset: ps.name };
+    d[(String(ps.name) + "." + p.name).toUpperCase()] = { v: p.value, t: p.type, pset: ps.name };
+  }));
+  if (obj.product && obj.product.name) d["$NOM"] = { v: obj.product.name, t: 5 };
+  if (obj.class) d["$CLASSE"] = { v: String(obj.class).replace(/^IFC/i, "Ifc"), t: 5 };
+  return d;
+}
+/** Récupère une valeur brute selon une clé à alternatives "A|B|C" */
+function brut(d, cle){
+  for (const k of cle.split("|")) {
+    const e = d[k.trim().toUpperCase()];
+    if (e && e.v !== "" && e.v != null) return e;
+  }
+  return null;
+}
+function estMatiere(cle){ return cle === CLE_MAT || /MATERIAL|GRADE/i.test(cle); }
+function matiereAbsente(d){
+  const e = brut(d, CLE_MAT);
+  if (!e) return true;
+  const s = String(e.v).trim().toUpperCase();
+  return s === "" || s === "-" || s === "UNKNOWN" || s === "INCONNU" || s === "NONE";
+}
+function nombreFr(n, dec){ return Number(n).toLocaleString("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+
+/** Convention BCMN : tôles « TOLE », plus petite valeur (épaisseur) en premier */
+function convTole(s){
+  if (!cfg.tole || typeof s !== "string") return s;
+  const m = s.trim().match(/^(PL|PLT|FL|FLT|BL|PLATE|TOLE)\s*(\d+(?:[.,]\d+)?)\s*(?:[*xX]\s*(\d+(?:[.,]\d+)?))?$/i);
+  if (!m) return s;
+  if (!m[3]) return "TOLE" + m[2];
+  const a = parseFloat(m[2].replace(",", ".")), b = parseFloat(m[3].replace(",", "."));
+  return a <= b ? `TOLE${m[2]}*${m[3]}` : `TOLE${m[3]}*${m[2]}`;
+}
+
+/** Valeur affichable d'un champ (texte) + indicateur défaut */
+function valeurChamp(d, champ, appliquerDefaut){
+  const e = brut(d, champ.cle);
+  if (estMatiere(champ.cle) && matiereAbsente(d)) {
+    if (appliquerDefaut) return { txt: cfg.matDefaut, defaut: true, num: null };
+    return { txt: "— non renseignée", defaut: true, num: null };
+  }
+  if (!e) return { txt: "", defaut: false, num: null };
+  let v = e.v;
+  if (typeof v === "string") v = v.replace(/\(\?\)$/, "").trim();   // retire le "(?)" Tekla
+  if (/PROFILE/i.test(champ.cle)) v = convTole(String(v));
+  if (typeof v === "number") {
+    if (e.t === 0) return { txt: nombreFr(v, 0) + " mm", num: v, unite: "mm" };
+    if (e.t === 3) return { txt: nombreFr(v, 1) + " kg", num: v, unite: "kg" };
+    if (e.t === 1) return { txt: nombreFr(v, 2) + " m²", num: v, unite: "m²" };
+    if (e.t === 2) return { txt: nombreFr(v, 3) + " m³", num: v, unite: "m³" };
+    if (e.t === 4) return { txt: nombreFr(v, 1) + " °", num: v, unite: "°" };
+    return { txt: nombreFr(v, Number.isInteger(v) ? 0 : 2), num: v };
+  }
+  return { txt: String(v), defaut: false, num: null };
+}
+function nombreBrut(d, cle){ const e = brut(d, cle); return e && typeof e.v === "number" ? e.v : (e ? parseFloat(String(e.v).replace(",", ".")) || 0 : 0); }
+
+// =====================================================================
+//  ACCÈS TRIMBLE CONNECT (+ mode démo hors Connect)
+// =====================================================================
+async function lireProprietes(modelId, ids){
+  if (modeDemo) return DEMO.objets.filter(o => ids.includes(o.id));
+  const res = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const lot = await api.viewer.getObjectProperties(modelId, ids.slice(i, i + 200));
+    res.push(...lot);
+  }
+  return res;
+}
+async function lireSelection(){
+  if (modeDemo) return DEMO.selection;
+  return await api.viewer.getSelection();
+}
+async function lirePerimetre(p){
+  if (p === "selection") return (await lireSelection()).map(s => ({ modelId: s.modelId, ids: s.objectRuntimeIds || [] }));
+  if (modeDemo) return [{ modelId: "demo", ids: DEMO.objets.map(o => o.id) }];
+  const mo = p === "visible" ? await api.viewer.getObjects(undefined, { visible: true }) : await api.viewer.getObjects();
+  return mo.map(m => ({ modelId: m.modelId, ids: (m.objects || []).map(o => o.id) }));
+}
+/** Remplace les assemblages par leurs pièces (si demandé) */
+async function deplierAssemblages(modelId, objets){
+  const ass = objets.filter(o => /ELEMENTASSEMBLY/i.test(o.class || ""));
+  if (!ass.length || modeDemo) return objets;
+  let enfants = [];
+  try {
+    const h = await api.viewer.getHierarchyChildren(modelId, ass.map(a => a.id), 4, true);
+    enfants = (h || []).map(e => e.id);
+  } catch(e) { console.warn("Hiérarchie indisponible", e); }
+  const dejaLa = new Set(objets.map(o => o.id));
+  const manquants = enfants.filter(id => !dejaLa.has(id));
+  const sup = manquants.length ? await lireProprietes(modelId, manquants) : [];
+  return objets.concat(sup);
+}
+async function selectionnerDans3D(groupes, cadrer){
+  if (modeDemo) { etat("Démo : sélection de " + groupes.reduce((n, g) => n + g.objectRuntimeIds.length, 0) + " objet(s)"); return; }
+  const sel = { modelObjectIds: groupes };
+  await api.viewer.setSelection(sel, "set");
+  if (cadrer) { try { await api.viewer.setCamera(sel, { animationTime: 400 }); } catch(e){} }
+}
+function etat(t){ $("etat").textContent = t; }
+
+// =====================================================================
+//  ONGLET BULLE
+// =====================================================================
+async function surSelection(selection){
+  const seq = ++seqSelection;
+  try {
+    const objets = [];
+    let reste = 25;                                   // 25 pièces au maximum, tous modèles confondus
+    for (const s of (selection || [])) {
+      const ids = (s.objectRuntimeIds || []).slice(0, reste);
+      if (!ids.length) continue;
+      const props = await lireProprietes(s.modelId, ids);
+      if (seq !== seqSelection) return;               // une sélection plus récente est arrivée
+      props.forEach(o => objets.push({ modelId: s.modelId, obj: o, d: aplatir(o) }));
+      reste -= ids.length;
+      if (reste <= 0) break;
+    }
+    if (seq !== seqSelection) return;
+    dernierObjetsBulle = objets;
+    const total = (selection || []).reduce((n, s) => n + (s.objectRuntimeIds || []).length, 0);
+    dernierTotalBulle = total;
+    afficherBulle(objets, total);
+    if (cfg.bulle3d) await bulle3D(objets);
+  } catch(e) { console.error(e); etat("Erreur lecture propriétés"); }
+}
+
+function afficherBulle(objets, total){
+  const zone = $("cartes"), al = $("alerteBulle");
+  al.innerHTML = "";
+  if (!objets.length) { zone.innerHTML = '<div class="vide">Cliquez une pièce dans la 3D.</div>'; return; }
+  const sansMat = objets.filter(o => matiereAbsente(o.d));
+  if (sansMat.length && cfg.demander && accordS235Session === null && champsActifs(cfg.bulle).some(c => estMatiere(c.cle))) {
+    al.innerHTML = `<div class="alerte"><b>⚠ Matière non renseignée</b> sur ${sansMat.length} pièce(s).<br>
+      Utiliser <b>${esc(cfg.matDefaut)}</b> par défaut pour cette session ?
+      <div class="ligne"><button class="btn rouille petit" id="bOui">Oui, ${esc(cfg.matDefaut)}</button>
+      <button class="btn sec petit" id="bNon">Non, laisser vide</button></div></div>`;
+    $("bOui").onclick = () => { accordS235Session = true; afficherBulle(dernierObjetsBulle, total); if (cfg.bulle3d) bulle3D(dernierObjetsBulle); };
+    $("bNon").onclick = () => { accordS235Session = false; afficherBulle(dernierObjetsBulle, total); };
+  }
+  const appl = accordS235Session === true || !cfg.demander;
+  const champs = champsActifs(cfg.bulle);
+  let h = "";
+  if (total > objets.length) h += `<div class="info">${total} objets sélectionnés — affichage des ${objets.length} premiers. Utilisez l'onglet Nomenclature pour la liste complète.</div>`;
+  objets.forEach((o, i) => {
+    const titre = valeurChamp(o.d, { cle: CHAMPS.ASS.cle }).txt || valeurChamp(o.d, { cle: CHAMPS.PART.cle }).txt || valeurChamp(o.d, { cle: CHAMPS.NAME.cle }).txt || ("Objet " + o.obj.id);
+    h += `<div class="carte"><div class="tete" data-i="${i}"><span>${esc(titre)}</span><span style="font-weight:normal;font-size:11px">${esc(valeurChamp(o.d, { cle: "$CLASSE" }).txt)}</span></div><table>`;
+    champs.forEach(c => {
+      const v = valeurChamp(o.d, c, appl);
+      h += `<tr><td class="l">${esc(c.lib)}</td><td class="v ${v.defaut ? "defaut" : ""}">${esc(v.txt || "—")}${v.defaut && appl ? ' <span style="font-size:10px">(défaut)</span>' : ""}</td></tr>`;
+    });
+    h += "</table></div>";
+  });
+  zone.innerHTML = h;
+  zone.querySelectorAll(".tete").forEach(t => t.onclick = () => {
+    const o = dernierObjetsBulle[+t.dataset.i];
+    selectionnerDans3D([{ modelId: o.modelId, objectRuntimeIds: [o.obj.id] }], true);
+  });
+}
+
+/** Annotations texte dans la 3D, ancrées au centre de chaque pièce */
+async function bulle3D(objets){
+  if (modeDemo || !api) return;
+  await effacerBulles3D();
+  const appl = accordS235Session === true || !cfg.demander;
+  const champs = champsActifs(cfg.bulle);
+  const marques = [];
+  const parModele = {};
+  objets.slice(0, 10).forEach(o => (parModele[o.modelId] = parModele[o.modelId] || []).push(o));
+  for (const modelId of Object.keys(parModele)) {
+    const liste = parModele[modelId];
+    let boites = [];
+    try { boites = await api.viewer.getObjectBoundingBoxes(modelId, liste.map(o => o.obj.id)); } catch(e){ console.warn(e); }
+    liste.forEach(o => {
+      const b = (boites.find(x => x.id === o.obj.id) || {}).boundingBox;
+      if (!b) return;
+      const cx = (b.min.x + b.max.x) / 2 * 1000, cy = (b.min.y + b.max.y) / 2 * 1000, cz = (b.min.z + b.max.z) / 2 * 1000;
+      const haut = b.max.z * 1000 + 600;
+      const texte = champs.map(c => valeurChamp(o.d, c, appl).txt).filter(Boolean).join("  ·  ");
+      marques.push({
+        text: texte, color: BAUDIN_RGBA,
+        start: { positionX: cx, positionY: cy, positionZ: cz, modelId, objectId: o.obj.id },
+        end:   { positionX: cx, positionY: cy, positionZ: haut }
+      });
+    });
+  }
+  if (!marques.length) return;
+  try {
+    const cree = await api.markup.addTextMarkup(marques);
+    marquesBulle3d = (cree || []).map(m => m.id).filter(x => x != null);
+  } catch(e) { console.warn("Annotation 3D impossible", e); etat("Bulle 3D non disponible"); }
+}
+async function effacerBulles3D(){
+  if (modeDemo || !api || !marquesBulle3d.length) return;
+  try { await api.markup.removeMarkups(marquesBulle3d); } catch(e){}
+  marquesBulle3d = [];
+}
+
+// =====================================================================
+//  ONGLET NOMENCLATURE
+// =====================================================================
+async function genererNomenclature(){
+  const btn = $("btnGenerer"); btn.disabled = true; etat("Lecture des objets…");
+  try {
+    const perim = await lirePerimetre($("perimetre").value);
+    const parAssemblage = $("regroupement").value === "ASSEMBLY_POS";
+    let items = [];
+    noteNomenc = "";
+    for (const g of perim) {
+      if (!g.ids.length) continue;
+      let objs = await lireProprietes(g.modelId, g.ids);
+      if (parAssemblage) {
+        // Nomenclature d'assemblages : on travaille sur les objets IfcElementAssembly (1 objet = 1 assemblage)
+        const estAss = o => /ELEMENTASSEMBLY/i.test(o.class || "");
+        let ass = objs.filter(estAss);
+        // Boulons, soudures… ne sont ni des assemblages ni des pièces à compter
+        const pieces = objs.filter(o => !estAss(o) && !CLASSES_EXCLUES.some(c => String(o.class || "").toUpperCase().includes(c)));
+        if (pieces.length && !modeDemo) {
+          try {
+            const par = await api.viewer.getHierarchyParents(g.modelId, pieces.map(o => o.id), 4, false);
+            const deja = new Set(ass.map(a => a.id));
+            const ids = [...new Set((par || []).map(e => e.id))].filter(id => !deja.has(id));
+            if (ids.length) ass = ass.concat((await lireProprietes(g.modelId, ids)).filter(estAss));
+          } catch(e) { console.warn("Parents indisponibles", e); }
+        }
+        if (ass.length) objs = ass;
+        else { objs = pieces; noteNomenc = "Assemblages non trouvés dans l'IFC : Qté = nombre de pièces par repère d'assemblage."; }
+      } else if ($("chkPieces").checked) {
+        objs = await deplierAssemblages(g.modelId, objs);
+        objs = objs.filter(o => !CLASSES_EXCLUES.some(c => String(o.class || "").toUpperCase().includes(c)));
+      }
+      const vus = new Set();
+      objs.forEach(o => { if (!vus.has(o.id)) { vus.add(o.id); items.push({ modelId: g.modelId, obj: o, d: aplatir(o) }); } });
+    }
+    if (!items.length) { $("resumeNomenc").textContent = "Aucun objet dans le périmètre choisi."; etat("Prêt"); return; }
+
+    // --- Avertissement matière AVANT d'appliquer le défaut ---
+    const sansMat = items.filter(it => matiereAbsente(it.d));
+    let appliquer = !cfg.demander;
+    if (sansMat.length && cfg.demander) appliquer = await demanderMatiere(sansMat);
+    construireNomenclature(items, appliquer, sansMat.length);
+  } catch(e) { console.error(e); $("resumeNomenc").textContent = "Erreur : " + (e.message || e); }
+  finally { btn.disabled = false; etat(modeDemo ? "Mode démo" : "Connecté"); }
+}
+
+function demanderMatiere(sansMat){
+  return new Promise(res => {
+    $("modaleTexte").innerHTML = `<b>${sansMat.length}</b> pièce(s) n'ont pas de matière renseignée dans le modèle.<br>Appliquer <b>${esc(cfg.matDefaut)}</b> par défaut dans la nomenclature ? (le modèle n'est pas modifié)`;
+    $("mOui").textContent = "Appliquer " + cfg.matDefaut;
+    $("modaleListe").innerHTML = sansMat.slice(0, 30).map(it => {
+      const r = valeurChamp(it.d, { cle: CHAMPS.ASS.cle }).txt || valeurChamp(it.d, { cle: CHAMPS.PART.cle }).txt || ("Objet " + it.obj.id);
+      return `<li>${esc(r)} — ${esc(valeurChamp(it.d, { cle: CHAMPS.PROF.cle }).txt)}</li>`;
+    }).join("") + (sansMat.length > 30 ? `<li>… et ${sansMat.length - 30} autres</li>` : "");
+    const fermer = v => { $("voile").classList.remove("ouvert"); res(v); };
+    $("mOui").onclick = () => fermer(true);
+    $("mNon").onclick = () => fermer(false);
+    $("mVoir").onclick = () => selectionnerDans3D(grouperIds(sansMat), true);
+    $("voile").classList.add("ouvert");
+  });
+}
+function grouperIds(items){
+  const m = {};
+  items.forEach(it => (m[it.modelId] = m[it.modelId] || []).push(it.obj.id));
+  return Object.keys(m).map(k => ({ modelId: k, objectRuntimeIds: m[k] }));
+}
+
+function construireNomenclature(items, appliquerDefaut, nbSansMat){
+  const champs = champsActifs(cfg.nomenc);
+  const reg = $("regroupement").value;
+  const cleGroupe = it => {
+    if (!reg) return "#" + it.modelId + "#" + it.obj.id;
+    if (reg === "ASSEMBLY_POS") return valeurChamp(it.d, { cle: CHAMPS.ASS.cle }).txt;
+    if (reg === "PART_POS") return valeurChamp(it.d, { cle: CHAMPS.PART.cle }).txt;
+    const p = valeurChamp(it.d, CHAMPS.PROF).txt, m = valeurChamp(it.d, { cle: CLE_MAT }, appliquerDefaut).txt;
+    if (reg === "PROFILE+MATERIAL") return p + "|" + m;
+    return p + "|" + m + "|" + Math.round(nombreBrut(it.d, CLE_LONG));
+  };
+  const groupes = new Map();
+  items.forEach(it => {
+    const k = cleGroupe(it);
+    if (!groupes.has(k)) groupes.set(k, []);
+    groupes.get(k).push(it);
+  });
+
+  const parLongueur = reg === "PROFILE+MATERIAL";   // longueur cumulée pertinente
+  const colonnes = [{ lib: "N°", type: "n" }];
+  if (reg) colonnes.push({ lib: "Qté", type: "q" });
+  champs.forEach(c => {
+    if (parLongueur && c.cle === CLE_LONG) return;
+    colonnes.push({ lib: c.lib + (reg && c.cle === CLE_POIDS ? " unit." : ""), type: "c", champ: c });
+  });
+  if (reg) colonnes.push({ lib: "Poids total (kg)", type: "pt" });
+  if (parLongueur) colonnes.push({ lib: "Longueur totale (m)", type: "lt" });
+
+  const triNat = (a, b) => a.localeCompare(b, "fr", { numeric: true, sensitivity: "base" });
+  // Tri sur ce qui est affiché (repère, profil…) et non sur l'identifiant interne de la 3D
+  const cleTri = k => {
+    const it = groupes.get(k)[0];
+    return champs.map(c => valeurChamp(it.d, c, appliquerDefaut).txt).join("\u0001");
+  };
+  const cles = [...groupes.keys()].sort((a, b) => reg ? triNat(a, b) : triNat(cleTri(a), cleTri(b)));
+  let totQ = 0, totP = 0, totL = 0;
+  const lignes = cles.map((k, i) => {
+    const g = groupes.get(k), it = g[0];
+    const poids = g.reduce((s, x) => s + nombreBrut(x.d, CLE_POIDS), 0);
+    const lng = g.reduce((s, x) => s + nombreBrut(x.d, CLE_LONG), 0) / 1000;
+    totQ += g.length; totP += poids; totL += lng;
+    const cellules = colonnes.map(col => {
+      if (col.type === "n") return { txt: String(i + 1), num: i + 1 };
+      if (col.type === "q") return { txt: String(g.length), num: g.length };
+      if (col.type === "pt") return { txt: nombreFr(poids, 1), num: poids, unite: "kg" };
+      if (col.type === "lt") return { txt: nombreFr(lng, 2), num: lng, unite: "m" };
+      const v = valeurChamp(it.d, col.champ, appliquerDefaut);
+      if (g.length > 1) {
+        const vals = g.map(x => valeurChamp(x.d, col.champ, appliquerDefaut));
+        if (v.num != null) {
+          // Valeurs numériques différentes dans le groupe : on affiche « min – max » au lieu de la 1re pièce
+          const nums = vals.map(x => x.num).filter(x => x != null);
+          const mn = Math.min(...nums), mx = Math.max(...nums);
+          if (nums.length && mx - mn > 1e-6) {
+            const fmt = x => valeurChamp({ K: { v: x, t: brut(it.d, col.champ.cle).t } }, { cle: "K" }).txt;
+            return { txt: fmt(mn).replace(/\s*(mm|kg|m²|m³|°)$/, "") + " – " + fmt(mx), num: null, unite: v.unite, defaut: v.defaut };
+          }
+        } else {
+          // Valeurs texte différentes dans le groupe : on les liste (ex. repères d'un même profil)
+          const uniq = [...new Set(vals.map(x => x.txt).filter(Boolean))].sort(triNat);
+          if (uniq.length > 1) return { txt: uniq.slice(0, 4).join(", ") + (uniq.length > 4 ? "…" : ""), num: null, defaut: v.defaut };
+        }
+      }
+      return { txt: v.txt, num: v.num, unite: v.unite, defaut: v.defaut };
+    });
+    return { cellules, ids: grouperIds(g) };
+  });
+  if (!reg) totP = items.reduce((s, x) => s + nombreBrut(x.d, CLE_POIDS), 0);
+
+  derniereNomenc = { colonnes, lignes, totQ, totP, totL, appliquerDefaut, nbSansMat, nbItems: items.length, reg };
+  afficherNomenclature();
+}
+
+function afficherNomenclature(){
+  const n = derniereNomenc, t = $("tabloNomenc");
+  let h = "<thead><tr>" + n.colonnes.map(c => `<th>${esc(c.lib)}</th>`).join("") + "</tr></thead><tbody>";
+  n.lignes.forEach((l, i) => {
+    h += `<tr data-i="${i}">` + l.cellules.map(c => `<td class="${c.num != null ? "num" : ""} ${c.defaut ? "defaut" : ""}">${esc(c.txt)}</td>`).join("") + "</tr>";
+  });
+  h += "</tbody><tfoot><tr>" + n.colonnes.map((c, j) => {
+    if (j === 0) return "<td>Total</td>";
+    if (c.type === "q") return `<td class="num">${n.totQ}</td>`;
+    if (c.type === "pt") return `<td class="num">${nombreFr(n.totP, 1)}</td>`;
+    if (c.type === "lt") return `<td class="num">${nombreFr(n.totL, 2)}</td>`;
+    if (!n.reg && c.champ && c.champ.cle === CLE_POIDS) return `<td class="num">${nombreFr(n.totP, 1)} kg</td>`;
+    return "<td></td>";
+  }).join("") + "</tr></tfoot>";
+  t.innerHTML = h;
+  t.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => selectionnerDans3D(n.lignes[+tr.dataset.i].ids, true));
+  $("zoneTablo").style.display = "block";
+  $("btnXlsx").disabled = false; $("btnCsv").disabled = false;
+  let r = `${n.nbItems} pièce(s) · ${n.lignes.length} ligne(s) · ${nombreFr(n.totP / 1000, 3)} t`;
+  if (n.nbSansMat) r += n.appliquerDefaut ? ` · ⚠ ${n.nbSansMat} sans matière → ${cfg.matDefaut} appliqué (en rouille)` : ` · ⚠ ${n.nbSansMat} sans matière (laissée vide)`;
+  if (noteNomenc) r += " · " + noteNomenc;
+  $("resumeNomenc").textContent = r;
+}
+
+// ---------- Exports ----------
+async function infosProjet(){
+  let projet = "", modeles = "";
+  if (!modeDemo && api) {
+    try { projet = (await api.project.getProject()).name || ""; } catch(e){}
+    try { modeles = (await api.viewer.getModels("loaded")).map(m => m.name).join(", "); } catch(e){}
+  } else { projet = "Démo BCMN"; modeles = "2526256-CTR-EXE-DSLevage-A.ifc"; }
+  return { projet, modeles };
+}
+function nomFichier(ext){
+  const d = new Date(), p = x => String(x).padStart(2, "0");
+  return `Nomenclature_BCMN_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.${ext}`;
+}
+function telecharger(blob, nom){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+/** Format Excel selon l'unité : les m² / m³ gardent leurs décimales */
+function formatXlsx(col, c){
+  if (col.type === "n" || col.type === "q") return "0";
+  const u = c.unite || "";
+  if (u === "kg" || u === "°") return "#,##0.0";
+  if (u === "m²" || u === "m") return "#,##0.00";
+  if (u === "m³") return "#,##0.000";
+  if (u === "mm") return "#,##0";
+  return Number.isInteger(c.num) ? "0" : "0.00";
+}
+/** Unité d'une colonne (pour l'en-tête), d'après la 1re cellule qui en a une */
+function uniteColonne(n, j){
+  const c = n.colonnes[j];
+  if (c.type === "pt") return "";            // libellé déjà « (kg) »
+  if (c.type === "lt") return "";            // libellé déjà « (m) »
+  const ex = n.lignes.find(l => l.cellules[j].unite);
+  return ex ? ex.cellules[j].unite : "";
+}
+function exportCsv(){
+  const n = derniereNomenc; if (!n) return;
+  const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  // Nombres bruts (virgule décimale, sans séparateur de milliers ni unité) pour qu'Excel les lise comme des nombres
+  const nb = c => {
+    if (c.num == null) return q(c.txt);
+    const dec = { kg: 1, "°": 1, "m²": 2, m: 2, "m³": 3, mm: 0 }[c.unite];
+    const v = dec == null ? c.num : Math.round(c.num * 10 ** dec) / 10 ** dec;
+    return String(v).replace(".", ",");
+  };
+  const lignes = [n.colonnes.map((c, j) => { const u = uniteColonne(n, j); return q(c.lib + (u ? " (" + u + ")" : "")); }).join(";")];
+  n.lignes.forEach(l => lignes.push(l.cellules.map(nb).join(";")));
+  telecharger(new Blob(["﻿" + lignes.join("\r\n")], { type: "text/csv;charset=utf-8" }), nomFichier("csv"));
+}
+async function exportXlsx(){
+  const n = derniereNomenc; if (!n) return;
+  if (typeof ExcelJS === "undefined") { alert("Bibliothèque XLSX non chargée (réseau). Utilisez l'export CSV."); return; }
+  const info = await infosProjet();
+  const wb = new ExcelJS.Workbook(); wb.creator = "BCMN";
+  const ws = wb.addWorksheet("Nomenclature", { pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
+  const nc = n.colonnes.length, BAUDIN = "FF1F4E8C", ROUILLE = "FFB7472A", GRIS = "FFF3F4F6";
+  const bord = { style: "thin", color: { argb: "FFD1D5DB" } };
+  ws.columns = n.colonnes.map(c => ({ width: Math.max(8, c.lib.length + 4) }));
+
+  // En-tête
+  let ligneDebut = 1;
+  if (cfg.logo) {
+    try {
+      const ext = cfg.logo.startsWith("data:image/png") ? "png" : "jpeg";
+      const idImg = wb.addImage({ base64: cfg.logo, extension: ext });
+      ws.addImage(idImg, { tl: { col: 0, row: 0 }, ext: { width: 120, height: 48 } });
+    } catch(e){}
+  }
+  ws.getRow(1).height = 40;
+  const colTitre = Math.min(3, nc);
+  if (nc > colTitre) ws.mergeCells(1, colTitre, 1, nc);
+  const t = ws.getCell(1, colTitre);
+  t.value = "NOMENCLATURE — BC MÉTALNORD"; t.font = { name: "Arial", size: 14, bold: true, color: { argb: BAUDIN } };
+  t.alignment = { vertical: "middle", horizontal: "left" };
+  const meta = [
+    ["Affaire / projet", info.projet], ["Modèle(s)", info.modeles],
+    ["Date", new Date().toLocaleString("fr-FR")], ["Fait par", "BCMN"],
+    ["Périmètre", $("perimetre").selectedOptions[0].text + " — " + $("regroupement").selectedOptions[0].text]
+  ];
+  if (n.nbSansMat) meta.push(["Matière", n.appliquerDefaut ? `${n.nbSansMat} pièce(s) sans matière → ${cfg.matDefaut} par défaut (cellules en rouille)` : `${n.nbSansMat} pièce(s) sans matière (laissées vides)`]);
+  meta.forEach((m, i) => {
+    const r = 2 + i;
+    ws.getCell(r, 1).value = m[0]; ws.getCell(r, 1).font = { name: "Arial", size: 9, bold: true, color: { argb: "FF6B7280" } };
+    if (nc > 1) ws.mergeCells(r, 2, r, nc);
+    ws.getCell(r, 2).value = m[1]; ws.getCell(r, 2).font = { name: "Arial", size: 9, color: { argb: i === 5 ? ROUILLE : "FF1F2328" } };
+  });
+  ligneDebut = 2 + meta.length + 1;
+
+  // Tableau
+  const hr = ws.getRow(ligneDebut);
+  n.colonnes.forEach((c, j) => {
+    const cell = hr.getCell(j + 1);
+    cell.value = c.lib; cell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BAUDIN } };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; cell.border = { top: bord, left: bord, bottom: bord, right: bord };
+  });
+  hr.height = 22;
+  n.lignes.forEach((l, i) => {
+    const r = ws.getRow(ligneDebut + 1 + i);
+    l.cellules.forEach((c, j) => {
+      const cell = r.getCell(j + 1);
+      cell.value = c.num != null ? Math.round(c.num * 1000) / 1000 : c.txt;
+      if (c.num != null) cell.numFmt = formatXlsx(n.colonnes[j], c);
+      cell.font = { name: "Arial", size: 10, color: { argb: c.defaut ? ROUILLE : "FF1F2328" }, bold: !!c.defaut };
+      if (i % 2) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRIS } };
+      cell.border = { top: bord, left: bord, bottom: bord, right: bord };
+    });
+  });
+  // Unités dans les en-têtes numériques
+  n.colonnes.forEach((c, j) => {
+    const u = c.type === "c" ? uniteColonne(n, j) : "";
+    if (u) hr.getCell(j + 1).value = c.lib + " (" + u + ")";
+  });
+  // Totaux
+  const rt = ws.getRow(ligneDebut + 1 + n.lignes.length);
+  n.colonnes.forEach((c, j) => {
+    const cell = rt.getCell(j + 1);
+    if (j === 0) cell.value = "TOTAL";
+    if (c.type === "q") cell.value = n.totQ;
+    if (c.type === "pt" || (!n.reg && c.champ && c.champ.cle === CLE_POIDS)) { cell.value = Math.round(n.totP * 10) / 10; cell.numFmt = "#,##0.0"; }
+    if (c.type === "lt") { cell.value = Math.round(n.totL * 100) / 100; cell.numFmt = "#,##0.00"; }
+    cell.font = { name: "Arial", size: 10, bold: true, color: { argb: BAUDIN } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF6" } };
+    cell.border = { top: { style: "medium", color: { argb: BAUDIN } }, bottom: bord, left: bord, right: bord };
+  });
+  // Largeurs auto
+  n.colonnes.forEach((c, j) => {
+    let m = c.lib.length + 6;
+    n.lignes.forEach(l => { m = Math.max(m, String(l.cellules[j].txt).length + 2); });
+    ws.getColumn(j + 1).width = Math.min(m, 40);
+  });
+  ws.views = [{ state: "frozen", ySplit: ligneDebut }];
+  ws.autoFilter = { from: { row: ligneDebut, column: 1 }, to: { row: ligneDebut + n.lignes.length, column: nc } };
+  ws.headerFooter.oddFooter = "&L&8BC MétalNord — Fait par : BCMN&R&8Page &P / &N";
+  const buf = await wb.xlsx.writeBuffer();
+  telecharger(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), nomFichier("xlsx"));
+}
+
+// =====================================================================
+//  ONGLET RÉGLAGES
+// =====================================================================
+function champsActifs(liste){ return liste.filter(c => c.on); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+function dessinerEditeur(idZone, liste){
+  const z = $(idZone);
+  if (!liste.length) { z.innerHTML = '<div class="vide">Aucun champ.</div>'; return; }
+  z.innerHTML = liste.map((c, i) => `<div class="champ" data-i="${i}">
+      <input type="checkbox" ${c.on ? "checked" : ""} data-a="on">
+      <input type="text" value="${esc(c.lib)}" data-a="lib" title="Libellé affiché">
+      <code title="${esc(c.cle)}">${esc(c.cle.split("|")[0])}</code>
+      <button class="fl" data-a="haut" title="Monter">▲</button>
+      <button class="fl" data-a="bas" title="Descendre">▼</button>
+      <button class="fl" data-a="suppr" title="Retirer">✕</button></div>`).join("");
+  z.querySelectorAll(".champ").forEach(div => {
+    const i = +div.dataset.i;
+    div.querySelector('[data-a="on"]').onchange = e => { liste[i].on = e.target.checked; majCfg(); };
+    div.querySelector('[data-a="lib"]').onchange = e => { liste[i].lib = e.target.value; majCfg(); };
+    div.querySelector('[data-a="haut"]').onclick = () => { if (i > 0) { [liste[i - 1], liste[i]] = [liste[i], liste[i - 1]]; majCfg(true); } };
+    div.querySelector('[data-a="bas"]').onclick = () => { if (i < liste.length - 1) { [liste[i + 1], liste[i]] = [liste[i], liste[i + 1]]; majCfg(true); } };
+    div.querySelector('[data-a="suppr"]').onclick = () => { liste.splice(i, 1); majCfg(true); };
+  });
+}
+function dessinerPresets(idZone, presets, cible){
+  $(idZone).innerHTML = Object.keys(presets).map(n => `<span class="chip" data-p="${esc(n)}">${esc(n)}</span>`).join("");
+  $(idZone).querySelectorAll(".chip").forEach(ch => ch.onclick = () => { cfg[cible] = champsDepuis(presets[ch.dataset.p]); majCfg(true); });
+}
+function majCfg(redessiner){
+  sauverCfg();
+  if (redessiner) dessinerReglages();
+  if (dernierObjetsBulle.length) afficherBulle(dernierObjetsBulle, dernierTotalBulle);
+}
+function dessinerReglages(){
+  dessinerEditeur("champsBulle", cfg.bulle);
+  dessinerEditeur("champsNomenc", cfg.nomenc);
+  $("matDefaut").value = cfg.matDefaut;
+  $("chkDemander").checked = cfg.demander;
+  $("chkTole").checked = cfg.tole;
+  $("chk3d").checked = cfg.bulle3d;
+  $("apercuLogo").innerHTML = cfg.logo ? `<img src="${cfg.logo}" style="max-height:40px;margin-top:4px">` : '<span class="resume">Aucun logo (en-tête texte « BC MÉTALNORD »).</span>';
+}
+function ajouterChamp(cible, cle, lib){
+  if (!cle) return;
+  if (cfg[cible].some(c => c.cle.toUpperCase() === cle.toUpperCase())) { alert("Ce champ est déjà présent."); return; }
+  cfg[cible].push({ cle, lib: lib || cle, on: true });
+  majCfg(true);
+}
+async function lireProprietesDispo(){
+  const sel = await lireSelection();
+  proprietesDispo.clear();
+  for (const s of sel) {
+    const ids = (s.objectRuntimeIds || []).slice(0, 10);
+    if (!ids.length) continue;
+    (await lireProprietes(s.modelId, ids)).forEach(o => (o.properties || []).forEach(ps => (ps.properties || []).forEach(p => {
+      if (!proprietesDispo.has(p.name)) proprietesDispo.set(p.name, ps.name);
+    })));
+  }
+  const opts = [...proprietesDispo.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  $("selPropDispo").innerHTML = `<option value="">— ${opts.length} propriété(s) —</option>` +
+    opts.map(([n, ps]) => `<option value="${esc(n)}">${esc(n)}  (${esc(ps)})</option>`).join("");
+  if (!opts.length) alert("Sélectionnez d'abord une pièce dans la 3D.");
+}
+
+// =====================================================================
+//  INITIALISATION
+// =====================================================================
+function brancherUI(){
+  document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("nav button").forEach(x => x.classList.toggle("actif", x === b));
+    document.querySelectorAll("section").forEach(s => s.classList.toggle("actif", s.id === b.dataset.onglet));
+  });
+  $("chk3d").onchange = async e => { cfg.bulle3d = e.target.checked; sauverCfg(); if (cfg.bulle3d) await bulle3D(dernierObjetsBulle); else await effacerBulles3D(); };
+  $("btnEffacer3d").onclick = effacerBulles3D;
+  $("btnGenerer").onclick = genererNomenclature;
+  $("btnXlsx").onclick = exportXlsx;
+  $("btnCsv").onclick = exportCsv;
+  dessinerPresets("presetsBulle", PRESETS_BULLE, "bulle");
+  dessinerPresets("presetsNomenc", PRESETS_NOMENC, "nomenc");
+  $("btnLire").onclick = lireProprietesDispo;
+  $("btnAjBulle").onclick = () => ajouterChamp("bulle", $("selPropDispo").value);
+  $("btnAjNomenc").onclick = () => ajouterChamp("nomenc", $("selPropDispo").value);
+  $("btnAjLibreB").onclick = () => ajouterChamp("bulle", $("cleLibre").value.trim());
+  $("btnAjLibreN").onclick = () => ajouterChamp("nomenc", $("cleLibre").value.trim());
+  $("matDefaut").onchange = e => { cfg.matDefaut = e.target.value.trim() || "S235"; accordS235Session = null; majCfg(true); };
+  $("chkDemander").onchange = e => { cfg.demander = e.target.checked; accordS235Session = null; majCfg(); };
+  $("chkTole").onchange = e => { cfg.tole = e.target.checked; majCfg(); };
+  $("fichierLogo").onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { cfg.logo = r.result; majCfg(true); }; r.readAsDataURL(f);
+  };
+  $("btnSupprLogo").onclick = () => { cfg.logo = null; majCfg(true); };
+  $("btnExportCfg").onclick = () => telecharger(new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" }), "reglages_infobulle_BCMN.json");
+  $("fichierCfg").onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { try { cfg = Object.assign(CFG_ORIGINE(), JSON.parse(r.result)); majCfg(true); alert("Réglages importés."); } catch(x){ alert("Fichier de réglages invalide."); } };
+    r.readAsText(f);
+  };
+  $("btnRaz").onclick = () => { if (confirm("Revenir aux réglages d'origine ?")) { cfg = CFG_ORIGINE(); majCfg(true); } };
+  dessinerReglages();
+}
+
+async function connecter(){
+  const dansConnect = window.parent && window.parent !== window;
+  if (!dansConnect || typeof TrimbleConnectWorkspace === "undefined") { demarrerDemo(); return; }
+  try {
+    api = await TrimbleConnectWorkspace.connect(window.parent, (evt, args) => {
+      if (evt === "viewer.onSelectionChanged") surSelection(args && args.data);
+      if (evt === "extension.command") { /* commande de menu : rien à faire */ }
+    }, 30000);
+    etat("Connecté");
+    try { surSelection(await api.viewer.getSelection()); } catch(e){}
+  } catch(e) { console.warn("Connexion Trimble Connect impossible", e); demarrerDemo(); }
+}
+
+// ---------- Mode démo (ouverture hors Trimble Connect) ----------
+const DEMO = (() => {
+  const P = (n, v, t) => ({ name: n, value: v, type: t });
+  const obj = (id, cls, ass, part, name, prof, mat, lg, kg, fin, ph) => ({
+    id, class: cls, product: { name },
+    properties: [{ name: "Tekla Common", properties: [
+      P("ASSEMBLY_POS", ass, 5), P("PART_POS", part, 5), P("NAME", name, 5), P("PROFILE", prof, 5),
+      ...(mat ? [P("MATERIAL", mat, 5)] : []), P("FINISH", fin, 5), P("PHASE", ph, 6),
+      P("LENGTH", lg, 0), P("WEIGHT", kg, 3), P("AREA", Math.round(kg / 45 * 100) / 100, 1)] }]
+  });
+  const objets = [
+    obj(1, "IFCBEAM", "A45(?)", "76(?)", "POUTRE", "IPE400", "S235JR", 8397, 557, "RAL 5012", 53),
+    obj(2, "IFCBEAM", "A45", "76", "POUTRE", "IPE400", "S235JR", 8397, 557, "RAL 5012", 53),
+    obj(3, "IFCCOLUMN", "C12", "31", "POTEAU", "HEA300", "S355J2", 6200, 548, "RAL 5012", 53),
+    obj(4, "IFCPLATE", "C12", "105", "PLATINE", "PL300*20", "S355J2", 450, 21.2, "RAL 5012", 53),
+    obj(5, "IFCMEMBER", "B7", "88", "LIERNE", "L60*6", "", 2850, 15.5, "RAL 5012", 53),
+    obj(6, "IFCMEMBER", "B7", "88", "LIERNE", "L60*6", "", 2850, 15.5, "RAL 5012", 53),
+    obj(7, "IFCPLATE", "A45", "112", "GOUSSET", "PL10*180", "S235JR", 320, 4.5, "RAL 5012", 53)
+  ];
+  return { objets, selection: [{ modelId: "demo", objectRuntimeIds: [1] }] };
+})();
+function demarrerDemo(){
+  modeDemo = true; etat("Mode démo");
+  const z = document.createElement("div");
+  z.className = "info"; z.style.margin = "8px 10px";
+  z.innerHTML = `<b>Mode démo</b> (page ouverte hors Trimble Connect). Simuler un clic :
+    <span class="chips">${DEMO.objets.map(o => `<span class="chip" data-id="${o.id}">${o.properties[0].properties[1].value} · ${o.properties[0].properties[3].value}</span>`).join("")}
+    <span class="chip" data-id="tout">Tout</span></span>`;
+  document.querySelector("nav").after(z);
+  z.querySelectorAll(".chip").forEach(c => c.onclick = () => {
+    DEMO.selection = [{ modelId: "demo", objectRuntimeIds: c.dataset.id === "tout" ? DEMO.objets.map(o => o.id) : [+c.dataset.id] }];
+    surSelection(DEMO.selection);
+  });
+  surSelection(DEMO.selection);
+}
+
+brancherUI();
+connecter();
+</script>
+</body>
+</html>

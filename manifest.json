@@ -1,0 +1,10 @@
+{
+  "title": "Info-bulle & Nomenclature BCMN",
+  "description": "Affiche les propriétés choisies de la pièce cliquée (profil, nuance, repère…) et génère des nomenclatures exportables en XLSX/CSV. BC MétalNord.",
+  "icon": "https://franckbcmn.github.io/bcmn-infobulle/icone.png",
+  "url": "https://franckbcmn.github.io/bcmn-infobulle/index.html",
+  "infoUrl": "https://franckbcmn.github.io/bcmn-infobulle/index.html",
+  "extensionType": ["3dviewer"],
+  "type": "panel",
+  "enabled": true
+}
