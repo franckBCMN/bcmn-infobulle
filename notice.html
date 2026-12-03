@@ -5,15 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Notice d'utilisation — Outils BCMN pour Trimble Connect</title>
 <style>
-  :root{ --baudin:#1F4E8C; --baudin-l:#E8EEF6; --rouille:#B7472A; --rouille-l:#FBEDE8; --gris:#6B7280; --gris-l:#F3F4F6; --trait:#D1D5DB; --noir:#1F2328; --ok:#2E7D32; --montage:#374151; }
+  :root{ --baudin:#0778C8; --baudin-l:#E6F1FA; --bcmn-noir:#111; --rouille:#B7472A; --rouille-l:#FBEDE8; --gris:#6B7280; --gris-l:#F3F4F6; --trait:#D1D5DB; --noir:#1F2328; --ok:#2E7D32; --montage:#374151; }
   *{box-sizing:border-box}
   body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:var(--noir);background:#eef1f5}
   .page{max-width:900px;margin:0 auto;background:#fff;padding:0 40px 40px;box-shadow:0 0 20px rgba(0,0,0,.06)}
-  header.couv{background:var(--baudin);color:#fff;margin:0 -40px 24px;padding:28px 40px}
-  header.couv .logo{display:inline-block;background:#fff;color:var(--baudin);font-weight:bold;letter-spacing:2px;padding:3px 10px;border-radius:3px}
-  header.couv h1{margin:14px 0 4px;font-size:28px}
-  header.couv p{margin:0;opacity:.9}
-  header.couv .meta{margin-top:14px;font-size:12px;opacity:.85}
+  header.couv{background:#fff;color:var(--bcmn-noir);margin:0 -40px 24px;padding:26px 40px 20px;border-bottom:8px solid var(--baudin);position:relative}
+  header.couv::after{content:"";position:absolute;left:0;right:0;bottom:-14px;height:6px;background:var(--bcmn-noir)}
+  header.couv .logo{height:62px;display:block}
+  header.couv h1{margin:18px 0 4px;font-size:28px;color:var(--bcmn-noir)}
+  header.couv h1 span{color:var(--baudin)}
+  header.couv p{margin:0;color:#374151}
+  header.couv .meta{margin-top:12px;font-size:12px;color:var(--gris)}
   h2{font-size:20px;color:var(--baudin);border-bottom:3px solid var(--baudin);padding-bottom:4px;margin:36px 0 12px}
   h2.atelier{color:var(--rouille);border-color:var(--rouille)}
   h2.montage{color:var(--montage);border-color:var(--montage)}
@@ -45,6 +47,8 @@
   .poles div{border:1px solid var(--trait);border-top:5px solid var(--baudin);border-radius:5px;padding:10px 12px;font-size:13px}
   .poles div.a{border-top-color:var(--rouille)} .poles div.m{border-top-color:var(--montage)}
   .poles b{display:block;font-size:15px;margin-bottom:4px;letter-spacing:1px}
+  h2{border-bottom-width:3px}
+  footer img{height:18px;vertical-align:middle;margin-right:6px}
   footer{margin-top:40px;padding-top:10px;border-top:1px solid var(--trait);font-size:11px;color:var(--gris);display:flex;justify-content:space-between}
   .imprimer{position:fixed;right:18px;bottom:18px;background:var(--baudin);color:#fff;border:0;border-radius:20px;padding:9px 16px;font:inherit;font-weight:bold;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
   @media (max-width:700px){ .bloc{grid-template-columns:1fr} .bloc figure{max-width:300px} .poles{grid-template-columns:1fr} nav.som{columns:1} .page{padding:0 16px 30px} header.couv{margin:0 -16px 20px;padding:20px 16px} }
@@ -52,7 +56,7 @@
     @page{size:A4;margin:14mm 14mm 16mm}
     body{background:#fff;font-size:11.5pt}
     .page{box-shadow:none;max-width:none;padding:0}
-    header.couv{margin:0 0 18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    header.couv{margin:0 0 30px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     th,.info,.attention,.astuce,.poles div,nav.som,.pastille,.btn.plein,figcaption{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     h2{break-before:page;margin-top:0}
     h2.premier{break-before:auto}
@@ -68,8 +72,8 @@
 <div class="page">
 
 <header class="couv">
-  <span class="logo">BCMN</span>
-  <h1>Outils BCMN pour Trimble Connect</h1>
+  <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
+  <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER et MONTAGE</p>
   <div class="meta">Version de l'extension : v1.4 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
@@ -365,7 +369,7 @@
   <tr><td>v1.4</td><td>Pôles BE / ATELIER / MONTAGE : recherche, contrôle du modèle, comparaison d'indices, débit et achats, peinture et galva, transport et levage, phases, avancement.</td></tr>
 </table>
 
-<footer><span>BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>
+<footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>
 </div>
 </body>
 </html>

@@ -10,15 +10,17 @@
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <style>
   :root{
-    --baudin:#1F4E8C; --baudin-l:#E8EEF6; --rouille:#B7472A; --rouille-l:#FBEDE8;
+    --baudin:#0778C8; --baudin-l:#E6F1FA; --bcmn-noir:#111111; --rouille:#B7472A; --rouille-l:#FBEDE8;
     --gris:#6B7280; --gris-l:#F3F4F6; --trait:#D1D5DB; --noir:#1F2328; --ok:#2E7D32;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:var(--noir);background:#fff}
-  header{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--baudin);color:#fff}
-  header .logo{font-weight:bold;letter-spacing:1px;background:#fff;color:var(--baudin);padding:2px 6px;border-radius:3px;font-size:12px}
-  header .titre{font-weight:bold;font-size:13px;flex:1}
-  header .etat{font-size:11px;opacity:.85}
+  header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fff;color:var(--bcmn-noir);border-bottom:4px solid var(--baudin);box-shadow:0 2px 4px rgba(0,0,0,.06)}
+  header .logo{height:30px;display:block}
+  header .titre{font-weight:bold;font-size:12px;flex:1;letter-spacing:.5px;text-transform:uppercase;color:var(--bcmn-noir);border-left:2px solid var(--baudin);padding-left:8px}
+  header .etat{font-size:10px;color:var(--gris)}
+  header .aide{color:var(--baudin);text-decoration:none;border:1.5px solid var(--baudin);border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;font-size:12px}
+  header .aide:hover{background:var(--baudin);color:#fff}
   nav{display:flex;border-bottom:1px solid var(--trait);background:var(--gris-l)}
   nav button{flex:1;border:0;background:transparent;padding:8px 4px;font:inherit;font-weight:bold;color:var(--gris);cursor:pointer;border-bottom:3px solid transparent}
   nav button.actif{color:var(--baudin);border-bottom-color:var(--baudin);background:#fff}
@@ -125,10 +127,10 @@
 </head>
 <body>
 <header>
-  <span class="logo">BCMN</span>
+  <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <span class="titre">Outils BCMN</span>
   <span class="etat" id="etat">Connexion…</span>
-  <a href="notice.html" target="_blank" rel="noopener" title="Notice d'utilisation" style="color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.7);border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;font-size:12px">?</a>
+  <a class="aide" href="notice.html" target="_blank" rel="noopener" title="Notice d'utilisation">?</a>
 </header>
 <div id="navs">
 <nav id="navPoles">
@@ -481,7 +483,7 @@ const PRESETS_NOMENC = {
 };
 const CLE_MAT = CHAMPS.MAT.cle, CLE_POIDS = CHAMPS.POIDS.cle, CLE_LONG = CHAMPS.LONG.cle, CLE_SURF = CHAMPS.SURF.cle;
 const CLASSES_EXCLUES = ["ELEMENTASSEMBLY","MECHANICALFASTENER","FASTENER","BOLT","WELD","BUILDINGELEMENTPROXY_WELD"];
-const BAUDIN_RGBA = { r: 31, g: 78, b: 140, a: 255 };
+const BAUDIN_RGBA = { r: 7, g: 120, b: 200, a: 255 };
 
 function champsDepuis(liste){ return liste.map(k => ({ cle: CHAMPS[k].cle, lib: CHAMPS[k].lib, on: true })); }
 
@@ -1136,11 +1138,12 @@ async function exportXlsx(){
 
   // En-tête
   let ligneDebut = 1;
-  if (cfg.logo) {
+  const logoX = cfg.logo || LOGO_DEFAUT;
+  if (logoX) {
     try {
-      const ext = cfg.logo.startsWith("data:image/png") ? "png" : "jpeg";
-      const idImg = wb.addImage({ base64: cfg.logo, extension: ext });
-      ws.addImage(idImg, { tl: { col: 0, row: 0 }, ext: { width: 120, height: 48 } });
+      const ext = logoX.startsWith("data:image/png") ? "png" : "jpeg";
+      const idImg = wb.addImage({ base64: logoX, extension: ext });
+      ws.addImage(idImg, { tl: { col: 0, row: 0 }, ext: { width: 152, height: 45 } });
     } catch(e){}
   }
   ws.getRow(1).height = 40;
@@ -1380,7 +1383,7 @@ function dessinerReglages(){
   $("chkDemander").checked = cfg.demander;
   $("chkTole").checked = cfg.tole;
   $("chk3d").checked = cfg.bulle3d;
-  $("apercuLogo").innerHTML = cfg.logo ? `<img src="${cfg.logo}" style="max-height:40px;margin-top:4px">` : '<span class="resume">Aucun logo (en-tête texte « BC MÉTALNORD »).</span>';
+  $("apercuLogo").innerHTML = cfg.logo ? `<img src="${cfg.logo}" style="max-height:40px;margin-top:4px">` : '<span class="resume">Logo BC MétalNord par défaut.</span>';
 }
 function ajouterChamp(cible, cle, lib){
   if (!cle) return;
@@ -1579,7 +1582,8 @@ async function exportClasseur(prefixe, titre, feuilles, metaSup){
   feuilles.forEach(f => {
     const ws = wb.addWorksheet(f.nom.slice(0, 30), { pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
     const nc = Math.max(2, f.colonnes.length);
-    if (cfg.logo) { try { const id = wb.addImage({ base64: cfg.logo, extension: cfg.logo.startsWith("data:image/png") ? "png" : "jpeg" }); ws.addImage(id, { tl: { col: 0, row: 0 }, ext: { width: 120, height: 48 } }); } catch(e){} }
+    const logoX = cfg.logo || LOGO_DEFAUT;
+    if (logoX) { try { const id = wb.addImage({ base64: logoX, extension: logoX.startsWith("data:image/png") ? "png" : "jpeg" }); ws.addImage(id, { tl: { col: 0, row: 0 }, ext: { width: 152, height: 45 } }); } catch(e){} }
     ws.getRow(1).height = 40;
     const ct = Math.min(3, nc); if (nc > ct) ws.mergeCells(1, ct, 1, nc);
     const t = ws.getCell(1, ct); t.value = titre.toUpperCase() + " — BC MÉTALNORD"; t.font = { name: "Arial", size: 14, bold: true, color: { argb: BAUDIN } }; t.alignment = { vertical: "middle" };
@@ -2369,6 +2373,10 @@ function demarrerDemo(){
   });
   surSelection(DEMO.selection);
 }
+
+// Logo BC MétalNord par défaut pour les exports XLSX
+let LOGO_DEFAUT = null;
+fetch("logo-bcmn.png").then(r => r.blob()).then(b => { const fr = new FileReader(); fr.onload = () => LOGO_DEFAUT = fr.result; fr.readAsDataURL(b); }).catch(() => {});
 
 brancherUI();
 brancherModules();
