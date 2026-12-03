@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notice d'utilisation — Outils BCMN pour Trimble Connect</title>
+<style>
+  :root{ --baudin:#1F4E8C; --baudin-l:#E8EEF6; --rouille:#B7472A; --rouille-l:#FBEDE8; --gris:#6B7280; --gris-l:#F3F4F6; --trait:#D1D5DB; --noir:#1F2328; --ok:#2E7D32; --montage:#374151; }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:var(--noir);background:#eef1f5}
+  .page{max-width:900px;margin:0 auto;background:#fff;padding:0 40px 40px;box-shadow:0 0 20px rgba(0,0,0,.06)}
+  header.couv{background:var(--baudin);color:#fff;margin:0 -40px 24px;padding:28px 40px}
+  header.couv .logo{display:inline-block;background:#fff;color:var(--baudin);font-weight:bold;letter-spacing:2px;padding:3px 10px;border-radius:3px}
+  header.couv h1{margin:14px 0 4px;font-size:28px}
+  header.couv p{margin:0;opacity:.9}
+  header.couv .meta{margin-top:14px;font-size:12px;opacity:.85}
+  h2{font-size:20px;color:var(--baudin);border-bottom:3px solid var(--baudin);padding-bottom:4px;margin:36px 0 12px}
+  h2.atelier{color:var(--rouille);border-color:var(--rouille)}
+  h2.montage{color:var(--montage);border-color:var(--montage)}
+  h3{font-size:15px;color:var(--baudin);margin:22px 0 6px}
+  h2.atelier ~ h3.at{color:var(--rouille)}
+  .bloc{display:grid;grid-template-columns:1fr 250px;gap:22px;align-items:start;margin:10px 0 18px}
+  .bloc figure{margin:0;border:1px solid var(--trait);border-radius:6px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .bloc figure img{display:block;width:100%}
+  .bloc figure figcaption{font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)}
+  ol,ul{padding-left:20px;margin:6px 0}
+  li{margin:3px 0}
+  .info,.attention,.astuce{border-radius:5px;padding:9px 12px;margin:10px 0;font-size:13px}
+  .info{background:var(--baudin-l);border-left:4px solid var(--baudin)}
+  .attention{background:var(--rouille-l);border-left:4px solid var(--rouille)}
+  .astuce{background:#EEF7EF;border-left:4px solid var(--ok)}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+  th{background:var(--baudin);color:#fff;text-align:left;padding:6px 8px}
+  td{border-bottom:1px solid var(--trait);padding:5px 8px;vertical-align:top}
+  tr:nth-child(even) td{background:#fafbfc}
+  code,.k{font-family:Consolas,monospace;background:var(--gris-l);padding:1px 5px;border-radius:3px;font-size:12px}
+  .btn{display:inline-block;border:1px solid var(--baudin);color:var(--baudin);border-radius:3px;padding:0 6px;font-size:12px;white-space:nowrap}
+  .btn.plein{background:var(--baudin);color:#fff}
+  .pastille{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:middle;margin-right:4px;border:1px solid rgba(0,0,0,.2)}
+  nav.som{columns:2;column-gap:30px;background:var(--gris-l);border-radius:6px;padding:12px 18px;font-size:13px}
+  nav.som a{color:var(--baudin);text-decoration:none;display:block;padding:2px 0;break-inside:avoid}
+  nav.som a.p{font-weight:bold;margin-top:6px}
+  nav.som a:hover{text-decoration:underline}
+  .poles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+  .poles div{border:1px solid var(--trait);border-top:5px solid var(--baudin);border-radius:5px;padding:10px 12px;font-size:13px}
+  .poles div.a{border-top-color:var(--rouille)} .poles div.m{border-top-color:var(--montage)}
+  .poles b{display:block;font-size:15px;margin-bottom:4px;letter-spacing:1px}
+  footer{margin-top:40px;padding-top:10px;border-top:1px solid var(--trait);font-size:11px;color:var(--gris);display:flex;justify-content:space-between}
+  .imprimer{position:fixed;right:18px;bottom:18px;background:var(--baudin);color:#fff;border:0;border-radius:20px;padding:9px 16px;font:inherit;font-weight:bold;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+  @media (max-width:700px){ .bloc{grid-template-columns:1fr} .bloc figure{max-width:300px} .poles{grid-template-columns:1fr} nav.som{columns:1} .page{padding:0 16px 30px} header.couv{margin:0 -16px 20px;padding:20px 16px} }
+  @media print{
+    @page{size:A4;margin:14mm 14mm 16mm}
+    body{background:#fff;font-size:11.5pt}
+    .page{box-shadow:none;max-width:none;padding:0}
+    header.couv{margin:0 0 18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    th,.info,.attention,.astuce,.poles div,nav.som,.pastille,.btn.plein,figcaption{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    h2{break-before:page;margin-top:0}
+    h2.premier{break-before:auto}
+    .bloc,table,.info,.attention,.astuce,.poles,.poles div{break-inside:avoid}
+    h3{break-after:avoid}
+    .imprimer{display:none}
+    .bloc{grid-template-columns:1fr 62mm}
+  }
+</style>
+</head>
+<body>
+<button class="imprimer" onclick="window.print()">🖨 Imprimer / PDF</button>
+<div class="page">
+
+<header class="couv">
+  <span class="logo">BCMN</span>
+  <h1>Outils BCMN pour Trimble Connect</h1>
+  <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER et MONTAGE</p>
+  <div class="meta">Version de l'extension : v1.4 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+</header>
+
+<nav class="som">
+  <a class="p" href="#presentation">1. Présentation</a>
+  <a href="#installation">2. Installation et mises à jour</a>
+  <a href="#conventions">3. Ce qu'il faut savoir avant de commencer</a>
+  <a class="p" href="#be">4. Pôle BE</a>
+  <a href="#bulle">4.1 Bulle et coloration 3D</a>
+  <a href="#nomenclature">4.2 Nomenclature</a>
+  <a href="#recherche">4.3 Recherche</a>
+  <a href="#controle">4.4 Contrôle du modèle</a>
+  <a href="#comparaison">4.5 Comparaison d'indices</a>
+  <a href="#reglages">4.6 Réglages ⚙</a>
+  <a class="p" href="#atelier">5. Pôle ATELIER</a>
+  <a href="#debit">5.1 Débit et achats</a>
+  <a href="#peinture">5.2 Peinture et galvanisation</a>
+  <a class="p" href="#montage">6. Pôle MONTAGE</a>
+  <a href="#transport">6.1 Transport et levage</a>
+  <a href="#phases">6.2 Phases de montage</a>
+  <a href="#avancement">6.3 Avancement</a>
+  <a class="p" href="#depannage">7. Dépannage et questions fréquentes</a>
+  <a href="#versions">8. Historique des versions</a>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="presentation" class="premier">1. Présentation</h2>
+<p>L'extension ajoute un panneau <b>Outils BCMN</b> dans le visualiseur 3D de <b>Trimble Connect pour navigateur</b>. Elle lit les propriétés des pièces de l'IFC (profil, nuance, repères, longueur, poids, phase…) et les met au service du bureau d'études, de l'atelier et du montage, sans modifier le modèle.</p>
+<div class="poles">
+  <div><b>BE</b>Bulle d'information, coloration par profil ou nuance, nomenclature, recherche de repère, contrôle du modèle, comparaison de deux indices, réglages.</div>
+  <div class="a"><b style="color:var(--rouille)">ATELIER</b>Débit des barres et liste d'achat matière, tôles par épaisseur, surfaces de peinture, contrôle du bain de galvanisation.</div>
+  <div class="m"><b style="color:var(--montage)">MONTAGE</b>Gabarit transport et capacité de levage, phases de montage avec lecture animée, suivi d'avancement coloré.</div>
+</div>
+<div class="info">Fonctionne avec les IFC Tekla et avec ceux d'autres logiciels ou fabricants (Advance Steel, SDS/2, Revit…). Quand une donnée manque, l'extension la reconstitue et la signale par <b>≈</b>.</div>
+
+<!-- ============================================================ -->
+<h2 id="installation">2. Installation et mises à jour</h2>
+<h3>Ajouter l'extension à un projet (une fois par projet)</h3>
+<ol>
+  <li>Ouvrir le projet dans <b>Trimble Connect pour navigateur</b> (web.connect.trimble.com). La version Windows (bureau) ne charge pas les extensions.</li>
+  <li>Menu de gauche : <b>Paramètres → Extensions</b>.</li>
+  <li><b>Ajouter une extension personnalisée</b>, coller l'adresse :<br><code>https://franckbcmn.github.io/bcmn-infobulle/manifest.json</code></li>
+  <li>Activer l'extension, puis ouvrir un modèle dans le visualiseur 3D.</li>
+  <li>Cliquer l'icône <b>BCMN</b> (carré bleu) en bas de la barre d'icônes de gauche : le panneau s'ouvre.</li>
+</ol>
+<h3>Mises à jour</h3>
+<p>Les mises à jour sont publiées en ligne et arrivent toutes seules : l'extension charge toujours la dernière version. Le numéro de version est affiché en bas du panneau. Après une mise à jour, recharger la page du visualiseur (<span class="k">F5</span>).</p>
+<div class="astuce"><b>Mode démo :</b> ouvrir l'adresse <code>https://franckbcmn.github.io/bcmn-infobulle/</code> dans un onglet, hors Connect, pour essayer toutes les fonctions sur des pièces d'exemple.</div>
+
+<!-- ============================================================ -->
+<h2 id="conventions">3. Ce qu'il faut savoir avant de commencer</h2>
+<table>
+  <tr><th style="width:28%">Repère</th><th>Signification</th></tr>
+  <tr><td><b>Périmètre</b></td><td>Chaque outil travaille sur la <b>sélection courante</b>, les <b>objets visibles</b> ou <b>tous les modèles chargés</b>. Masquer d'abord ce qui ne doit pas compter (autres corps d'état, béton…).</td></tr>
+  <tr><td><b>≈ en italique gris</b></td><td>Valeur absente de l'IFC, <b>estimée</b> : poids par volume × 7 850 kg/m³, par masse linéique catalogue × longueur, ou par les dimensions 3D. Le survol indique la méthode.</td></tr>
+  <tr><td><span style="color:var(--rouille);font-weight:bold">Texte rouille</span></td><td>Matière absente remplacée par la <b>matière par défaut</b> (S235), après votre accord.</td></tr>
+  <tr><td><b>TOLE</b></td><td>Les tôles sont écrites <b>TOLE + épaisseur en premier</b> (PL200*10 → TOLE10*200), convention lue par la Zinser.</td></tr>
+  <tr><td><b>« (?) » après un repère</b></td><td>Numérotation Tekla pas à jour à l'export IFC. Retiré à l'affichage, mais le repère peut être faux : relancer la numérotation et réexporter.</td></tr>
+  <tr><td><b>Couleurs dans la 3D</b></td><td>Simple état d'affichage : <b>l'IFC n'est jamais modifié</b>. Les boutons <span class="btn">Réinitialiser l'affichage</span> remettent les couleurs d'origine.</td></tr>
+  <tr><td><b>Exports XLSX</b></td><td>En-tête BC MétalNord (logo si chargé dans ⚙), affaire, modèles, date, « Fait par : BCMN », filtres et volets figés.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="be">4. Pôle BE</h2>
+
+<h3 id="bulle">4.1 Bulle et coloration 3D</h3>
+<div class="bloc">
+  <div>
+    <p><b>Cliquer une pièce</b> dans la 3D : sa fiche s'affiche avec les seuls champs choisis dans ⚙ (repère, profil, nuance, longueur, poids…). Plusieurs pièces sélectionnées → une fiche par pièce (25 maximum).</p>
+    <ul>
+      <li><b>Bulle dans la 3D</b> : pose une étiquette texte au-dessus de la pièce ; remplacée au clic suivant. <span class="btn">Effacer les bulles 3D</span> pour nettoyer.</li>
+      <li>Un clic sur le titre bleu d'une fiche cadre la pièce.</li>
+      <li>Si la nuance manque, un bandeau demande d'abord s'il faut afficher <b>S235</b> par défaut pour la session.</li>
+    </ul>
+  </div>
+  <figure><img src="notice/01_bulle.png" alt=""><figcaption>Fiche d'une pièce</figcaption></figure>
+</div>
+<div class="bloc">
+  <div>
+    <p><b>Colorer la 3D par</b> : profil, nuance, profil + nuance, famille de profil (IPE, HEA, L, TOLE…), repère d'assemblage, nom, phase, finition ou type IFC.</p>
+    <ul>
+      <li>La <b>légende</b> donne pour chaque valeur le nombre d'objets et le poids.</li>
+      <li>Clic sur le nom → sélection et cadrage ; clic sur la pastille → changer la couleur ; <b>👁</b> → masquer / afficher le groupe.</li>
+      <li>Une couleur reste attachée à sa valeur : HEA200 garde la même couleur d'un projet à l'autre.</li>
+      <li><span class="btn">Enregistrer en vue Connect</span> crée une vue partageable dans le panneau Vues.</li>
+      <li>Décocher la case rend les couleurs d'origine.</li>
+    </ul>
+  </div>
+  <figure><img src="notice/02_couleurs.png" alt=""><figcaption>Coloration par profil et légende</figcaption></figure>
+</div>
+
+<h3 id="nomenclature">4.2 Nomenclature</h3>
+<div class="bloc">
+  <div>
+    <ol>
+      <li>Choisir le <b>périmètre</b> et le <b>regroupement</b> : une ligne par pièce, par repère d'assemblage, par repère de pièce, par profil + nuance (avec longueur totale) ou par profil + nuance + longueur.</li>
+      <li>Options : <b>Pièces seules</b> (ignore assemblages, boulons, soudures) et <b>Ignorer les objets sans profil ni poids</b> (utile sur les IFC d'autres fabricants).</li>
+      <li><span class="btn plein">Générer la nomenclature</span>. Si des pièces n'ont pas de nuance, une fenêtre <b>prévient d'abord</b> :</li>
+    </ol>
+    <ul>
+      <li><b>Appliquer S235</b> : la nuance par défaut est inscrite en rouille ;</li>
+      <li><b>Laisser vide</b> ;</li>
+      <li><b>Voir dans la 3D</b> : sélectionne les pièces concernées.</li>
+    </ul>
+    <p>Clic sur une ligne → sélection et cadrage des pièces. Exports <span class="btn">Export XLSX</span> et <span class="btn">Export CSV</span> avec totaux.</p>
+  </div>
+  <figure><img src="notice/03_alerte_s235.png" alt=""><figcaption>Avertissement avant S235</figcaption></figure>
+</div>
+<div class="bloc">
+  <div>
+    <p>Les colonnes se choisissent dans ⚙ <b>Réglages → Colonnes de la nomenclature</b>, avec des modèles prêts : Débit, Atelier, Montage, Peinture.</p>
+    <p>En regroupement, les quantités et poids totaux sont calculés ; si les valeurs d'une colonne diffèrent dans un groupe (ex. plusieurs repères pour un même profil), elles sont listées.</p>
+    <div class="info">Le résumé sous le tableau indique combien de poids ont été <b>estimés</b> et par quelle méthode ; la même information figure dans l'en-tête du fichier XLSX.</div>
+  </div>
+  <figure><img src="notice/04_nomenclature.png" alt=""><figcaption>Nomenclature regroupée par repère</figcaption></figure>
+</div>
+
+<h3 id="recherche">4.3 Recherche</h3>
+<div class="bloc">
+  <div>
+    <ol>
+      <li>Taper un ou plusieurs repères, profils ou noms séparés par des virgules : <code>A45, 76, HEA*</code>. L'étoile <code>*</code> remplace n'importe quels caractères.</li>
+      <li>Choisir où chercher (repères, profil, nom, nuance, phase) ; cocher <b>Partielle</b> pour trouver « 45 » dans « A45 ».</li>
+      <li><span class="btn plein">Rechercher</span> ou touche <span class="k">Entrée</span> : les pièces trouvées sont sélectionnées, cadrées et colorées en orange, le reste grisé.</li>
+    </ol>
+    <p>La liste des résultats donne repères, profil, nuance, longueur et poids ; un clic cadre une pièce.</p>
+    <div class="astuce">L'index est construit à la première recherche. Après avoir chargé un autre modèle : <span class="btn">Réindexer</span>.</div>
+  </div>
+  <figure><img src="notice/05_recherche.png" alt=""><figcaption>Recherche « A45, HEA* »</figcaption></figure>
+</div>
+
+<h3 id="controle">4.4 Contrôle du modèle</h3>
+<div class="bloc">
+  <div>
+    <p>À lancer <b>avant tout envoi au client ou à l'atelier</b>. Choisir le périmètre puis <span class="btn plein">Lancer le contrôle</span>. Chaque point affiche ✔ ou ⚠ avec le nombre de pièces ; un clic ouvre la liste et met les pièces en <b style="color:#D62828">rouge</b> dans la 3D.</p>
+    <p><span class="btn">Rapport XLSX</span> : feuille de synthèse + détail pièce par pièce.</p>
+  </div>
+  <figure><img src="notice/06_controle.png" alt=""><figcaption>Résultat du contrôle</figcaption></figure>
+</div>
+<table>
+  <tr><th style="width:38%">Contrôle</th><th>Action corrective</th></tr>
+  <tr><td>Numérotation pas à jour « (?) »</td><td>Relancer la numérotation Tekla, réexporter l'IFC.</td></tr>
+  <tr><td>Pièces sans repère</td><td>Vérifier la numérotation ou la classe des objets (souvent des accessoires).</td></tr>
+  <tr><td>Pièces sans nuance / sans profil</td><td>Compléter le matériau ou le profil dans le modèle.</td></tr>
+  <tr><td>Pièces sans phase / sans finition</td><td>Contrôlé seulement si le modèle utilise PHASE / FINISH. Compléter avant la nomenclature montage ou peinture.</td></tr>
+  <tr><td>Tôles hors convention TOLE (Zinser)</td><td>Renommer en TOLE + épaisseur en premier ; la correction attendue est affichée.</td></tr>
+  <tr><td>Même repère, profil ou longueur différents</td><td>Deux pièces différentes portent le même repère : numérotation à revoir.</td></tr>
+  <tr><td>Pièces en double (superposées)</td><td>Même profil au même endroit : supprimer le doublon, risque de double fabrication.</td></tr>
+  <tr><td>Poids non calculable</td><td>Profil inconnu et ni volume ni poids dans l'IFC : utiliser « Diagnostic de la pièce » (⚙).</td></tr>
+</table>
+
+<h3 id="comparaison">4.5 Comparaison d'indices</h3>
+<div class="bloc">
+  <div>
+    <ol>
+      <li>Charger les <b>deux IFC</b> (ancien et nouveau) dans le visualiseur.</li>
+      <li>Choisir <b>Ancien (A)</b> et <b>Nouveau (B)</b> (<span class="btn">Rafraîchir la liste</span> si besoin), régler les tolérances de longueur et de position.</li>
+      <li><span class="btn plein">Comparer</span>.</li>
+    </ol>
+    <ul>
+      <li><span class="pastille" style="background:#2E9E44"></span><b>Ajoutées</b> (vert, dans B)</li>
+      <li><span class="pastille" style="background:#D62828"></span><b>Supprimées</b> (rouge, pièces de A restées visibles)</li>
+      <li><span class="pastille" style="background:#F28C28"></span><b>Modifiées</b> (orange) : profil, nuance, repère, longueur, poids, déplacement</li>
+      <li><span class="pastille" style="background:#D9D9D9"></span><b>Identiques</b> (gris)</li>
+    </ul>
+    <p>L'écart de tonnage B − A est affiché. <span class="btn">Rapport XLSX</span> pour diffuser les modifications.</p>
+    <div class="info">Les pièces sont appariées par leur identifiant IFC (GUID), stable d'un indice Tekla à l'autre. Si les GUID diffèrent (autre logiciel, réexport complet), l'appariement se fait par repère + profil ; la méthode est indiquée.</div>
+  </div>
+  <figure><img src="notice/07_comparaison.png" alt=""><figcaption>Bilan A → B</figcaption></figure>
+</div>
+
+<h3 id="reglages">4.6 Réglages ⚙</h3>
+<div class="bloc">
+  <div>
+    <ul>
+      <li><b>Champs de la bulle</b> et <b>colonnes de la nomenclature</b> : cocher, renommer le libellé, monter ▲ / descendre ▼, retirer ✕. Modèles prêts en un clic.</li>
+      <li><b>Ajouter une propriété</b> : sélectionner une pièce, <span class="btn">Lire les propriétés de la sélection</span>, choisir dans la liste puis <span class="btn">+ Bulle</span> ou <span class="btn">+ Nomenclature</span>. On peut aussi taper un nom de propriété.</li>
+      <li><span class="btn">Diagnostic de la pièce</span> : liste toutes les propriétés brutes de la pièce et les valeurs retenues. À copier et transmettre si un champ reste vide.</li>
+      <li><b>Matière par défaut</b> (S235) et « Toujours me prévenir ».</li>
+      <li><b>Convention TOLE</b> activable.</li>
+      <li><b>Logo</b> pour les exports XLSX (PNG ou JPG).</li>
+      <li><b>Partager les réglages avec le BE</b> : <span class="btn">Exporter (.json)</span> puis <span class="btn">Importer</span> sur les autres postes (champs, colonnes, couleurs, logo).</li>
+    </ul>
+  </div>
+  <figure><img src="notice/08_reglages.png" alt=""><figcaption>Réglages</figcaption></figure>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="atelier" class="atelier">5. Pôle ATELIER</h2>
+
+<h3 id="debit" style="color:var(--rouille)">5.1 Débit et achats</h3>
+<div class="bloc">
+  <div>
+    <ol>
+      <li>Choisir le périmètre.</li>
+      <li>Cocher les <b>barres commerciales</b> disponibles (6, 12, 15 m ou une longueur libre), régler le <b>trait de scie</b>, la <b>chute d'extrémité</b> par barre et le <b>taux de chute des tôles</b>.</li>
+      <li><span class="btn plein">Calculer</span>.</li>
+    </ol>
+    <p><b>Profilés</b> : pour chaque profil + nuance, l'extension range les pièces dans les barres (méthode « plus grande d'abord ») et retient la longueur de barre qui donne le moins de chute. Résultat : nombre de barres, chute en % (en rouille au-delà de 15 %), poids à commander.</p>
+    <p><b>Tôles</b> : regroupées par épaisseur et nuance, surface nette et brute (avec le taux de chute), poids brut.</p>
+    <p><span class="btn">Export XLSX</span> : trois feuilles — <b>Achats profilés</b>, <b>Plan de coupe</b> (pièces par barre avec chute), <b>Tôles</b>.</p>
+    <div class="attention">« spéc. » = pièce plus longue que la plus grande barre cochée : longueur spéciale à commander ou aboutage à prévoir.</div>
+  </div>
+  <figure><img src="notice/09_debit.png" alt=""><figcaption>Liste d'achat</figcaption></figure>
+</div>
+
+<h3 id="peinture" style="color:var(--rouille)">5.2 Peinture et galvanisation</h3>
+<div class="bloc">
+  <div>
+    <p><b>Surfaces de peinture</b> — <span class="btn plein">Calculer</span> : nombre, poids, surface en m² et ratio m²/t par finition. La surface vient de la propriété AREA de l'IFC ; les tôles sans surface sont estimées (2 faces). Les pièces sans surface sont comptées à part.</p>
+    <p><b>Galvanisation</b> — saisir le bain (L × l × H) et la charge maxi, accepter ou non la double trempe (longueur jusqu'à 1,8 × L), puis <span class="btn plein">Contrôler (par assemblage)</span> :</p>
+    <ul>
+      <li><span class="pastille" style="background:#2E9E44"></span>passe au bain ;</li>
+      <li><span class="pastille" style="background:#F28C28"></span>double trempe ;</li>
+      <li><span class="pastille" style="background:#D62828"></span>hors gabarit (section, longueur ou poids).</li>
+    </ul>
+    <p><span class="btn">Export XLSX</span> : surfaces + liste galva avec le motif.</p>
+  </div>
+  <figure><img src="notice/10_peinture.png" alt=""><figcaption>Surfaces et galva</figcaption></figure>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="montage" class="montage">6. Pôle MONTAGE</h2>
+
+<h3 id="transport" style="color:var(--montage)">6.1 Transport et levage</h3>
+<div class="bloc">
+  <div>
+    <p>Analyse <b>par assemblage</b> (colis). Régler la longueur standard (12 m), la longueur maxi en semi (13,6 m), la largeur maxi (2,55 m), la hauteur maxi chargée et la <b>capacité de levage</b> de la grue, puis <span class="btn plein">Analyser</span>.</p>
+    <ul>
+      <li><span class="pastille" style="background:#2E9E44"></span>standard ;</li>
+      <li><span class="pastille" style="background:#F28C28"></span>plus de 12 m : semi ou plateau extensible ;</li>
+      <li><span class="pastille" style="background:#D62828"></span>convoi exceptionnel ;</li>
+      <li><span class="pastille" style="background:#7B2CBF"></span>plus lourd que la capacité de levage.</li>
+    </ul>
+    <p>Le colis le plus lourd est signalé. <span class="btn">Export XLSX</span> : liste des colis triée par poids.</p>
+    <div class="attention">Les dimensions viennent de l'encombrement 3D : un assemblage incliné dans le modèle (arbalétrier, palée) peut paraître plus large qu'une fois couché sur le camion. Les contreventements seuls sont corrigés automatiquement.</div>
+  </div>
+  <figure><img src="notice/11_transport.png" alt=""><figcaption>Gabarit transport</figcaption></figure>
+</div>
+
+<h3 id="phases" style="color:var(--montage)">6.2 Phases de montage</h3>
+<div class="bloc">
+  <div>
+    <p><span class="btn plein">Analyser</span> regroupe les pièces par <b>PHASE</b> (ou une autre propriété saisie : LOT, SEQUENCE…) avec tonnage, % et cumul.</p>
+    <ul>
+      <li><span class="btn plein">Isoler</span> : n'affiche que la phase.</li>
+      <li><span class="btn">Jusqu'ici</span> : phases précédentes en gris, phase en rouille, suivantes masquées.</li>
+      <li><span class="btn">▶ Lecture du montage</span> : enchaîne les phases (lent, normal, rapide).</li>
+      <li><span class="btn">Créer une vue par phase</span> : une vue Connect par étape de montage cumulé, à montrer au client ou au chef de chantier.</li>
+      <li><span class="btn">Tout afficher</span> pour revenir au modèle complet.</li>
+    </ul>
+  </div>
+  <figure><img src="notice/12_phases.png" alt=""><figcaption>Tonnage par phase</figcaption></figure>
+</div>
+
+<h3 id="avancement" style="color:var(--montage)">6.3 Avancement</h3>
+<div class="bloc">
+  <div>
+    <ol>
+      <li>Sélectionner des pièces dans la 3D.</li>
+      <li>Choisir le statut : <span class="pastille" style="background:#C8C8C8"></span>Non commencé, <span class="pastille" style="background:#4363D8"></span>Dessiné, <span class="pastille" style="background:#F58231"></span>Fabriqué, <span class="pastille" style="background:#F2C230"></span>Peint / galva, <span class="pastille" style="background:#911EB4"></span>Expédié, <span class="pastille" style="background:#2E9E44"></span>Monté.</li>
+      <li><span class="btn plein">Appliquer à la sélection 3D</span> : le statut s'applique au <b>repère d'assemblage entier</b>.</li>
+    </ol>
+    <p>La 3D se colore par statut et les indicateurs donnent le <b>% du tonnage</b> fabriqué, expédié et monté.</p>
+    <div class="attention">Les statuts sont gardés <b>dans le navigateur du poste</b>, par projet. Pour les partager : <span class="btn">Export CSV</span> puis <span class="btn">Importer CSV</span> sur l'autre poste. Format : <code>repère ; statut ; date</code> — l'atelier peut aussi remplir ce fichier.</div>
+  </div>
+  <figure><img src="notice/13_avancement.png" alt=""><figcaption>Suivi d'avancement</figcaption></figure>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="depannage">7. Dépannage et questions fréquentes</h2>
+<table>
+  <tr><th style="width:36%">Problème</th><th>Solution</th></tr>
+  <tr><td>L'icône BCMN n'apparaît plus dans la barre de gauche</td><td>Paramètres → Extensions : vérifier que l'extension est activée. Sinon la supprimer et la rajouter avec l'adresse du manifest (§2). Les réglages sont conservés.</td></tr>
+  <tr><td>Le bas du panneau affiche une ancienne version</td><td>Recharger avec <span class="k">F5</span>. Si besoin : <span class="k">Ctrl+Maj+Suppr</span> → cocher seulement « Images et fichiers en cache » → Effacer.</td></tr>
+  <tr><td>Un champ reste vide (profil, poids, nuance…)</td><td>⚙ → sélectionner la pièce → <span class="btn">Diagnostic de la pièce</span> → <span class="btn">Copier</span>, et transmettre le texte pour adaptation.</td></tr>
+  <tr><td>Le poids total est « ≈ »</td><td>Une partie des poids est estimée (IFC sans poids). Écart habituel de 1 à 3 % avec les tables ; vérifier si le chiffrage est serré.</td></tr>
+  <tr><td>Nomenclature avec des boulons ou accessoires</td><td>Cocher « Pièces seules » et, pour les IFC d'autres logiciels, « Ignorer les objets sans profil ni poids ».</td></tr>
+  <tr><td>Les couleurs restent après fermeture du panneau</td><td>Bouton <span class="btn">Réinitialiser l'affichage</span> de l'onglet utilisé, ou décocher « Colorer la 3D par ».</td></tr>
+  <tr><td>La comparaison trouve tout « ajouté / supprimé »</td><td>Les deux fichiers n'ont pas les mêmes GUID : l'appariement passe par repère + profil, d'où l'importance d'une numérotation à jour dans les deux indices.</td></tr>
+  <tr><td>L'extension ne s'affiche pas dans Trimble Connect pour Windows</td><td>Normal : les extensions ne fonctionnent que dans la version navigateur.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="versions">8. Historique des versions</h2>
+<table>
+  <tr><th style="width:12%">Version</th><th>Contenu</th></tr>
+  <tr><td>v1.0</td><td>Bulle d'information, nomenclature avec présélection des colonnes, S235 par défaut avec avertissement, exports XLSX / CSV.</td></tr>
+  <tr><td>v1.1</td><td>Améliorations de la v1.0.</td></tr>
+  <tr><td>v1.2</td><td>IFC d'autres fabricants : poids, longueur, profil et nuance reconstitués (≈), diagnostic de pièce.</td></tr>
+  <tr><td>v1.3</td><td>Coloration 3D par profil / nuance avec légende et couleurs mémorisées ; chargement toujours à jour.</td></tr>
+  <tr><td>v1.4</td><td>Pôles BE / ATELIER / MONTAGE : recherche, contrôle du modèle, comparaison d'indices, débit et achats, peinture et galva, transport et levage, phases, avancement.</td></tr>
+</table>
+
+<footer><span>BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>
+</div>
+</body>
+</html>
