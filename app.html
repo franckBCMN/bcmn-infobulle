@@ -423,6 +423,7 @@
     <select id="avStatut"></select>
     <button class="btn" id="btnAvMarquer">Appliquer à la sélection 3D</button>
   </div>
+  <label class="cb"><input type="checkbox" id="avRepere"> Appliquer à tout le repère d'assemblage (toutes les pièces identiques)</label>
   <div class="ligne">
     <button class="btn sec" id="btnAv">Actualiser &amp; colorer</button>
     <button class="btn sec petit" id="btnAvReset">Réinitialiser l'affichage</button>
@@ -431,12 +432,13 @@
     <button class="btn sec petit" id="btnAvXlsx">Export XLSX</button>
     <button class="btn sec petit" id="btnAvCsv">Export CSV</button>
     <label class="btn sec petit">Importer CSV<input type="file" id="fichierAv" accept=".csv,.txt" style="display:none"></label>
+    <button class="btn sec petit" id="btnAvEffacer">Tout effacer</button>
   </div>
-  <div class="resume">Le statut s'applique au repère d'assemblage entier. Données gardées dans ce navigateur, par projet : partagez-les au BE par export / import CSV (colonnes : repère ; statut ; date).</div>
+  <div class="resume">Par défaut, le statut s'applique <b>uniquement aux pièces sélectionnées</b> (identifiées par leur GUID IFC). Données gardées dans ce navigateur, par projet : partagez-les au BE par export / import CSV (colonnes : repère ; guid ; statut ; date — sans guid, le statut vaut pour tout le repère).</div>
   <div id="avRes"></div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.5</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.6</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -2210,22 +2212,40 @@ async function chargerAvancement(){
 }
 function sauverAvancement(){ try { localStorage.setItem(cleAv, JSON.stringify(donneesAv)); } catch(e){} }
 const cleRep = it => repA(it) || repP(it) || ("ID" + it.obj.id);
-const statutDe = it => (donneesAv[cleRep(it)] || {}).s || "NC";
+// Statut par PIÈCE (clé « G:<GUID IFC> », stable d'un export à l'autre) ; un statut posé sur un repère entier sert de valeur par défaut
+const cleG = it => it.guid ? "G:" + it.guid : "R:" + it.modelId + "#" + it.obj.id;
+const statutDe = it => (donneesAv[cleG(it)] || donneesAv[cleRep(it)] || {}).s || "NC";
+async function avecGuids(items){
+  const par = {};
+  items.forEach(it => (par[it.modelId] = par[it.modelId] || []).push(it));
+  for (const mid of Object.keys(par)) {
+    const m = await idsExternes(mid, par[mid]);
+    par[mid].forEach(it => it.guid = m.get(it.obj.id) || null);
+  }
+  return items;
+}
 async function marquerSelection(){
   await chargerAvancement();
   const sel = (await lireSelection()).map(s => ({ modelId: s.modelId, ids: s.objectRuntimeIds || [] }));
   if (!sel.some(s => s.ids.length)) { alert("Sélectionnez d'abord des pièces dans la 3D."); return; }
-  const items = await lireItems(null, { groupes: sel });
+  const items = await avecGuids(await lireItems(null, { groupes: sel }));
   const s = $("avStatut").value, date = new Date().toISOString().slice(0, 10);
-  const reps = new Set(items.map(cleRep));
-  reps.forEach(r => donneesAv[r] = { s, date });
+  if ($("avRepere").checked) {
+    // Repère entier : toutes les pièces du même repère d'assemblage (les statuts pièce par pièce sont retirés)
+    const reps = new Set(items.map(cleRep));
+    reps.forEach(r => { if (s === "NC") delete donneesAv[r]; else donneesAv[r] = { s, date }; });
+    Object.keys(donneesAv).forEach(k => { if (k.startsWith("G:") && reps.has(donneesAv[k].rep)) delete donneesAv[k]; });
+    etat(`${reps.size} repère(s) entier(s) → ${STATUTS.find(x => x.c === s).lib}`);
+  } else {
+    items.forEach(it => { donneesAv[cleG(it)] = { s, date, rep: cleRep(it) }; });
+    etat(`${items.length} pièce(s) → ${STATUTS.find(x => x.c === s).lib}`);
+  }
   sauverAvancement();
-  etat(`${reps.size} repère(s) → ${STATUTS.find(x => x.c === s).lib}`);
   await afficherAvancement();
 }
 async function afficherAvancement(){
   await chargerAvancement();
-  const items = await lireItems("tous");
+  const items = await avecGuids(await lireItems("tous"));
   const tot = items.reduce((s, it) => s + kgDe(it), 0) || 1;
   const par = STATUTS.map(st => { const l = items.filter(it => statutDe(it) === st.c); return { st, items: l, kg: l.reduce((s, it) => s + kgDe(it), 0) }; });
   const rang = c => STATUTS.findIndex(x => x.c === c);
@@ -2237,27 +2257,43 @@ async function afficherAvancement(){
   brancherLignes(z, lignes);
   await colorerGroupes(par.map(p => ({ items: p.items, couleur: p.st.coul })), false);
 }
-function lignesAvancement(){ return Object.keys(donneesAv).sort(trin).map(r => [r, (STATUTS.find(x => x.c === donneesAv[r].s) || {}).lib || donneesAv[r].s, donneesAv[r].date || ""]); }
+function lignesAvancement(){
+  return Object.keys(donneesAv).map(k => {
+    const v = donneesAv[k], lib = (STATUTS.find(x => x.c === v.s) || {}).lib || v.s;
+    return k.startsWith("G:") ? [v.rep || "", k.slice(2), lib, v.date || ""] : k.startsWith("R:") ? [v.rep || "", "", lib, v.date || ""] : [k, "(repère entier)", lib, v.date || ""];
+  }).sort((a, b) => trin(a[0], b[0]));
+}
 async function exportAvancement(csv){
   await chargerAvancement();
   const l = lignesAvancement();
   if (!l.length) { alert("Aucun statut saisi pour ce projet."); return; }
-  if (csv) { telecharger(new Blob(["﻿repère;statut;date\r\n" + l.map(x => x.join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), "Avancement_BCMN.csv"); return; }
-  await exportClasseur("Avancement", "Avancement de l'affaire", [{ nom: "Avancement", lignes: l, colonnes: [{ lib: "Repère", larg: 16 }, { lib: "Statut", larg: 18 }, { lib: "Date", larg: 12 }] }]);
+  if (csv) { telecharger(new Blob(["﻿repère;guid;statut;date\r\n" + l.map(x => x.join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), "Avancement_BCMN.csv"); return; }
+  await exportClasseur("Avancement", "Avancement de l'affaire", [{ nom: "Avancement", lignes: l, colonnes: [{ lib: "Repère", larg: 16 }, { lib: "GUID pièce", larg: 26 }, { lib: "Statut", larg: 18 }, { lib: "Date", larg: 12 }] }]);
 }
 async function importerAvancement(f){
   await chargerAvancement();
   const txt = await f.text(); let n = 0, rejet = 0;
+  const trouveStatut = v => STATUTS.find(x => x.c.toLowerCase() === (v || "").toLowerCase() || (v && x.lib.toLowerCase().startsWith(v.toLowerCase().slice(0, 4))));
   txt.split(/\r?\n/).forEach((ligne, i) => {
-    const c = ligne.split(/[;,\t]/).map(x => x.trim().replace(/^"|"$/g, ""));
-    if (!c[0] || (i === 0 && /rep/i.test(c[0]))) return;
-    const st = STATUTS.find(x => x.c.toLowerCase() === (c[1] || "").toLowerCase() || x.lib.toLowerCase().startsWith((c[1] || "").toLowerCase().slice(0, 4)));
-    if (!st || !c[1]) { rejet++; return; }
-    donneesAv[c[0]] = { s: st.c, date: c[2] || new Date().toISOString().slice(0, 10) }; n++;
+    const c = ligne.split(/[;\t]/).map(x => x.trim().replace(/^"|"$/g, ""));
+    if (!c[0] && !c[1]) return;
+    if (i === 0 && /rep/i.test(c[0])) return;
+    // Formats acceptés : repère;guid;statut;date  ou  repère;statut;date
+    let rep = c[0], guid = "", st, date;
+    if (trouveStatut(c[1]) && c[1]) { st = trouveStatut(c[1]); date = c[2]; }
+    else { guid = c[1] && !/repère entier/i.test(c[1]) ? c[1] : ""; st = trouveStatut(c[2]); date = c[3]; }
+    if (!st || (!rep && !guid)) { rejet++; return; }
+    date = date || new Date().toISOString().slice(0, 10);
+    if (guid) donneesAv["G:" + guid] = { s: st.c, date, rep }; else donneesAv[rep] = { s: st.c, date };
+    n++;
   });
   sauverAvancement();
   alert(`${n} statut(s) importé(s)` + (rejet ? ` · ${rejet} ligne(s) ignorée(s)` : ""));
   await afficherAvancement();
+}
+function effacerAvancement(){
+  if (!confirm("Effacer tous les statuts d'avancement de ce projet sur ce poste ?\nPensez à exporter le CSV avant.")) return;
+  donneesAv = {}; sauverAvancement(); afficherAvancement();
 }
 
 // =====================================================================
@@ -2311,6 +2347,7 @@ function brancherModules(){
   $("btnAvReset").onclick = resetVue;
   $("btnAvXlsx").onclick = () => avecAttente($("btnAvXlsx"), () => exportAvancement(false));
   $("btnAvCsv").onclick = () => exportAvancement(true);
+  $("btnAvEffacer").onclick = effacerAvancement;
   $("fichierAv").onchange = e => { const f = e.target.files[0]; if (f) importerAvancement(f); e.target.value = ""; };
 }
 

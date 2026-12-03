@@ -75,7 +75,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER et MONTAGE</p>
-  <div class="meta">Version de l'extension : v1.5 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v1.6 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -338,10 +338,11 @@
     <ol>
       <li>Sélectionner des pièces dans la 3D.</li>
       <li>Choisir le statut : <span class="pastille" style="background:#C8C8C8"></span>Non commencé, <span class="pastille" style="background:#4363D8"></span>Dessiné, <span class="pastille" style="background:#F58231"></span>Fabriqué, <span class="pastille" style="background:#F2C230"></span>Peint / galva, <span class="pastille" style="background:#911EB4"></span>Expédié, <span class="pastille" style="background:#2E9E44"></span>Monté.</li>
-      <li><span class="btn plein">Appliquer à la sélection 3D</span> : le statut s'applique au <b>repère d'assemblage entier</b>.</li>
+      <li><span class="btn plein">Appliquer à la sélection 3D</span> : le statut s'applique <b>uniquement aux pièces sélectionnées</b>, identifiées par leur GUID IFC (deux poteaux de même repère peuvent avoir des statuts différents).</li>
+      <li>Cocher <b>Appliquer à tout le repère d'assemblage</b> pour marquer d'un coup toutes les pièces identiques.</li>
     </ol>
     <p>La 3D se colore par statut et les indicateurs donnent le <b>% du tonnage</b> fabriqué, expédié et monté.</p>
-    <div class="attention">Les statuts sont gardés <b>dans le navigateur du poste</b>, par projet. Pour les partager : <span class="btn">Export CSV</span> puis <span class="btn">Importer CSV</span> sur l'autre poste. Format : <code>repère ; statut ; date</code> — l'atelier peut aussi remplir ce fichier.</div>
+    <div class="attention">Les statuts sont gardés <b>dans le navigateur du poste</b>, par projet. Pour les partager : <span class="btn">Export CSV</span> puis <span class="btn">Importer CSV</span> sur l'autre poste. Format : <code>repère ; guid ; statut ; date</code> — sans guid, le statut vaut pour tout le repère (pratique pour un fichier rempli par l'atelier). <span class="btn">Tout effacer</span> remet le projet à zéro.</div>
   </div>
   <figure><img src="notice/13_avancement.png" alt=""><figcaption>Suivi d'avancement</figcaption></figure>
 </div>
@@ -370,6 +371,7 @@
   <tr><td>v1.3</td><td>Coloration 3D par profil / nuance avec légende et couleurs mémorisées ; chargement toujours à jour.</td></tr>
   <tr><td>v1.4</td><td>Pôles BE / ATELIER / MONTAGE : recherche, contrôle du modèle, comparaison d'indices, débit et achats, peinture et galva, transport et levage, phases, avancement.</td></tr>
   <tr><td>v1.5</td><td>Charte BC MétalNord (logo, bleu et noir), notice intégrée (bouton ?), nom du profil posé directement sur les pièces dans la 3D.</td></tr>
+  <tr><td>v1.6</td><td>Avancement pièce par pièce (GUID IFC), option « tout le repère », bouton « Tout effacer ».</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>
