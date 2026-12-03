@@ -41,6 +41,9 @@
   .carte td.l{color:var(--gris);width:42%;font-size:12px}
   .carte td.v{font-weight:bold;font-size:14px}
   .defaut{color:var(--rouille)}
+  .estime{font-style:italic;color:#4B5563}
+  .estnote{font-size:10px;font-style:normal;color:var(--gris)}
+  textarea.diag{width:100%;height:160px;font-family:Consolas,monospace;font-size:10px;border:1px solid var(--trait);border-radius:3px}
   .alerte{background:var(--rouille-l);border:1px solid var(--rouille);color:#5c2414;border-radius:4px;padding:8px;margin:8px 0}
   .alerte .ligne{margin:6px 0 0}
   .info{background:var(--baudin-l);border:1px solid #b9c9e0;border-radius:4px;padding:8px;margin:8px 0;font-size:12px}
@@ -116,6 +119,7 @@
     </select>
   </div>
   <label class="cb"><input type="checkbox" id="chkPieces" checked> Pièces seules (ignorer assemblages, boulons, soudures)</label>
+  <label class="cb"><input type="checkbox" id="chkSansProfil"> Ignorer les objets sans profil ni poids</label>
   <div class="ligne">
     <button class="btn" id="btnGenerer">Générer la nomenclature</button>
     <button class="btn sec" id="btnXlsx" disabled>Export XLSX</button>
@@ -140,6 +144,11 @@
   <div class="info">Sélectionnez une pièce dans la 3D puis cliquez « Lire les propriétés » : toutes ses propriétés deviennent disponibles.</div>
   <div class="ligne">
     <button class="btn sec" id="btnLire">Lire les propriétés de la sélection</button>
+    <button class="btn sec" id="btnDiag">Diagnostic de la pièce</button>
+  </div>
+  <div id="zoneDiag" style="display:none">
+    <textarea class="diag" id="txtDiag" readonly></textarea>
+    <div class="ligne"><button class="btn petit" id="btnCopierDiag">Copier</button><span class="resume">À coller dans la conversation avec Claude si un champ reste vide.</span></div>
   </div>
   <div class="ligne">
     <select id="selPropDispo" style="flex:1;min-width:160px"><option value="">— propriétés disponibles —</option></select>
@@ -177,7 +186,7 @@
   </div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Fait par : BCMN · v1.1</div>
+<div class="pied">BC MétalNord — Bureau d'études · Fait par : BCMN · v1.2</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -278,6 +287,8 @@ function aplatir(obj){
   }));
   if (obj.product && obj.product.name) d["$NOM"] = { v: obj.product.name, t: 5 };
   if (obj.class) d["$CLASSE"] = { v: String(obj.class).replace(/^IFC/i, "Ifc"), t: 5 };
+  if (obj.product && obj.product.objectType) d["$TYPE"] = { v: obj.product.objectType, t: 5 };
+  if (obj.product && obj.product.description) d["$DESC"] = { v: obj.product.description, t: 5 };
   return d;
 }
 /** Récupère une valeur brute selon une clé à alternatives "A|B|C" */
@@ -318,6 +329,11 @@ function valeurChamp(d, champ, appliquerDefaut){
   let v = e.v;
   if (typeof v === "string") v = v.replace(/\(\?\)$/, "").trim();   // retire le "(?)" Tekla
   if (/PROFILE/i.test(champ.cle)) v = convTole(String(v));
+  if (typeof v === "number" && e.est) {
+    const pre = "≈ ";
+    if (e.t === 0) return { txt: pre + nombreFr(v, 0) + " mm", num: v, unite: "mm", est: e.est };
+    if (e.t === 3) return { txt: pre + nombreFr(v, 1) + " kg", num: v, unite: "kg", est: e.est };
+  }
   if (typeof v === "number") {
     if (e.t === 0) return { txt: nombreFr(v, 0) + " mm", num: v, unite: "mm" };
     if (e.t === 3) return { txt: nombreFr(v, 1) + " kg", num: v, unite: "kg" };
@@ -326,9 +342,165 @@ function valeurChamp(d, champ, appliquerDefaut){
     if (e.t === 4) return { txt: nombreFr(v, 1) + " °", num: v, unite: "°" };
     return { txt: nombreFr(v, Number.isInteger(v) ? 0 : 2), num: v };
   }
-  return { txt: String(v), defaut: false, num: null };
+  return { txt: String(v), defaut: false, num: null, est: e.est };
 }
 function nombreBrut(d, cle){ const e = brut(d, cle); return e && typeof e.v === "number" ? e.v : (e ? parseFloat(String(e.v).replace(",", ".")) || 0 : 0); }
+
+
+// =====================================================================
+//  ENRICHISSEMENT — IFC d'autres logiciels / fabricants (Advance Steel, SDS/2,
+//  Bocad, Revit…) : profil, nuance, longueur et poids reconstitués si absents
+// =====================================================================
+const RHO = 7850;   // kg/m³
+const K_PROFIL = ["PROFILE","PROFILENAME","PROFILE_NAME","SECTIONNAME","SECTION_NAME","SECTION","CROSSSECTION","CROSS_SECTION","PROFIEL","PROFIL","PROFILTYPE","PROFILETYPE"];
+const K_POIDS  = ["WEIGHT","WEIGHT_GROSS","WEIGHT_NET","NETWEIGHT","GROSSWEIGHT","MASS","NETMASS","GROSSMASS","GEWICHT","POIDS","MASSE","GEWICHT_NETTO"];
+const K_LONG   = ["LENGTH","LENGTH_GROSS","LENGTH_NET","NETLENGTH","GROSSLENGTH","CUTLENGTH","LENGTE","LONGUEUR","LAENGE","LÄNGE"];
+const K_VOL    = ["VOLUME","NETVOLUME","GROSSVOLUME","VOLUME_NET","VOLUME_GROSS","NETTOVOLUME"];
+const K_MAT    = ["MATERIAL","GRADE","STEELGRADE","STEEL_GRADE","MATERIAL_GRADE","NUANCE","KWALITEIT","STAALKWALITEIT","MATERIAU","WERKSTOFF"];
+const K_LIBRE  = ["$NOM","$TYPE","$DESC","NAME","OBJECTTYPE","REFERENCE","DESCRIPTION","TYPE","FAMILY"];
+
+// Masses linéiques (kg/m) — catalogues européens usuels
+const CATALOGUE = {
+  IPE:{80:6.0,100:8.1,120:10.4,140:12.9,160:15.8,180:18.8,200:22.4,220:26.2,240:30.7,270:36.1,300:42.2,330:49.1,360:57.1,400:66.3,450:77.6,500:90.7,550:106,600:122},
+  HEA:{100:16.7,120:19.9,140:24.7,160:30.4,180:35.5,200:42.3,220:50.5,240:60.3,260:68.2,280:76.4,300:88.3,320:97.6,340:105,360:112,400:125,450:140,500:155,550:166,600:178,650:190,700:204,800:224,900:252,1000:272},
+  HEB:{100:20.4,120:26.7,140:33.7,160:42.6,180:51.2,200:61.3,220:71.5,240:83.2,260:93.0,280:103,300:117,320:127,340:134,360:142,400:155,450:171,500:187,550:199,600:212,650:225,700:241,800:262,900:291,1000:314},
+  HEM:{100:41.8,120:52.1,140:63.2,160:76.2,180:88.9,200:103,220:117,240:157,260:172,280:189,300:238,320:245,340:248,360:250,400:256,450:263,500:270,550:278,600:285},
+  UPN:{80:8.64,100:10.6,120:13.4,140:16.0,160:18.8,180:22.0,200:25.3,220:29.4,240:33.2,260:37.9,280:41.8,300:46.2,320:59.5,350:60.6,380:63.1,400:71.8},
+  UPE:{80:7.90,100:9.82,120:12.1,140:14.5,160:17.0,180:19.7,200:22.8,220:26.6,240:30.2,270:35.2,300:44.4,330:53.2,360:61.2,400:72.2}
+};
+const NUM = "(\\d+(?:[.,]\\d+)?)", SEP = "\\s*[*xX×/]\\s*";
+const nf = x => parseFloat(String(x).replace(",", "."));
+
+function valeurDe(d, cles){
+  for (const k of cles) { const e = d[k]; if (e && e.v !== "" && e.v != null && String(e.v).trim() !== "") return e; }
+  // également sous la forme « JEU.PROPRIÉTÉ »
+  for (const key of Object.keys(d)) {
+    const court = key.includes(".") ? key.split(".").pop() : null;
+    if (court && cles.includes(court)) { const e = d[key]; if (e && e.v !== "" && e.v != null) return e; }
+  }
+  return null;
+}
+/** Normalise un nom de profil (HE 300 A → HEA300, IPE 400 → IPE400…) */
+function normProfil(s){
+  let p = String(s).toUpperCase().replace(/\(\?\)$/, "").replace(/\s+/g, "").replace(/,/g, ".");
+  let m = p.match(/^HE(\d+)([ABM])$/); if (m) return "HE" + m[2] + m[1];
+  m = p.match(/^HE([ABM])(\d+)$/); if (m) return "HE" + m[1] + m[2];
+  return p.replace(/(\d)X(\d)/g, "$1*$2").replace(/(\d)×(\d)/g, "$1*$2");
+}
+const RX_PROFIL = /^(IPE|IPN|HEA|HEB|HEM|HE\d|HE[ABM]|UPN|UPE|UAP|UPA|L\d|CAE|CAI|RHS|SHS|CHS|TCAR|TREC|TRON|TUBE|KOKER|PL|PLT|FL|FLT|TOLE|PLAT|BL|PLATE|RD|ROND|T\d|W\d|C\d|Z\d|U\d|IPEA|IPEO|HD|HL|PIPE|ROR|Ø|D\d)/;
+function profilProbable(s){ return s != null && /\d/.test(String(s)) && RX_PROFIL.test(normProfil(s)); }
+
+/** Masse linéique (kg/m) ou tôle (épaisseur, largeur) depuis le nom du profil */
+function analyseProfil(prof){
+  if (!prof) return null;
+  const p = normProfil(prof);
+  let m = p.match(/^(IPE|HEA|HEB|HEM|UPN|UPE)(\d+)$/);
+  if (m && CATALOGUE[m[1]][m[2]]) return { kgm: CATALOGUE[m[1]][m[2]], src: "catalogue" };
+  m = p.match(new RegExp("^(L|CAE|CAI)" + NUM + SEP + NUM + "(?:" + SEP + NUM + ")?$"));
+  if (m) { const a = nf(m[2]), b = m[4] ? nf(m[3]) : a, t = m[4] ? nf(m[4]) : nf(m[3]); return { kgm: (a + b - t) * t * RHO * 1e-6, src: "profil" }; }
+  m = p.match(new RegExp("^(CHS|TRON|PIPE|ROR|Ø|D|TUBE)" + NUM + SEP + NUM + "$"));
+  if (m) { const dd = nf(m[2]), t = nf(m[3]); return { kgm: Math.PI * (dd - t) * t * RHO * 1e-6, src: "profil" }; }
+  m = p.match(new RegExp("^(RHS|SHS|TCAR|TREC|TUBE|KOKER)" + NUM + SEP + NUM + "(?:" + SEP + NUM + ")?$"));
+  if (m) { const h = nf(m[2]), b = m[4] ? nf(m[3]) : h, t = m[4] ? nf(m[4]) : nf(m[3]); return { kgm: (2 * (h + b) - 4 * t) * t * RHO * 1e-6, src: "profil" }; }
+  m = p.match(new RegExp("^(PL|PLT|FL|FLT|TOLE|PLAT|BL|PLATE)" + NUM + "(?:" + SEP + NUM + ")?$"));
+  if (m) {
+    const a = nf(m[2]), b = m[3] ? nf(m[3]) : null;
+    const t = b ? Math.min(a, b) : a, w = b ? Math.max(a, b) : null;
+    return { tole: true, t, w, kgm: w ? t * w * RHO * 1e-6 : null, src: "profil" };
+  }
+  m = p.match(/^(RD|ROND|D)(\d+(?:\.\d+)?)$/);
+  if (m) { const dd = nf(m[2]); return { kgm: Math.PI * dd * dd / 4 * RHO * 1e-6, src: "profil" }; }
+  return null;
+}
+/** Nuance : « STEEL/S235JR » → S235JR ; « / », « STEEL » seuls → absente */
+function normMatiere(v){
+  if (v == null) return null;
+  const s = String(v).toUpperCase().replace(/\(\?\)$/, "").trim();
+  const m = s.match(/S\s?(185|235|275|355|420|450|460|500|550|690)\s?([A-Z0-9+]*)/);
+  if (m) return "S" + m[1] + m[2];
+  const parts = s.split(/[\/\\|;]/).map(x => x.trim()).filter(x => x && x !== "-");
+  const der = parts.length ? parts[parts.length - 1] : "";
+  if (!der || /^(STEEL|ACIER|STAAL|STAHL|METAL|UNKNOWN|INCONNU|NONE|DEFAULT|MATERIAL)$/.test(der)) return null;
+  return der;
+}
+/** Nombre (kg) depuis une valeur de poids : 557, "557 kg", "0,557 t" */
+function enKg(e){
+  if (typeof e.v === "number") return e.v;
+  const s = String(e.v).replace(/\s/g, "").replace(",", ".");
+  const n = parseFloat(s); if (isNaN(n)) return null;
+  return /t$|tonne/i.test(s) ? n * 1000 : n;
+}
+function enMm(e){
+  if (typeof e.v === "number") return e.v;
+  const s = String(e.v).replace(/\s/g, "").replace(",", ".");
+  const n = parseFloat(s); if (isNaN(n)) return null;
+  return /mm$/i.test(s) || !/m$/i.test(s) ? n : n * 1000;
+}
+function enM3(e){
+  if (typeof e.v === "number") return e.t === 2 || e.v < 50 ? e.v : e.v * 1e-9;   // mm³ improbable mais possible
+  const n = nf(String(e.v).replace(/\s/g, "")); return isNaN(n) ? null : n;
+}
+
+/** Complète d[PROFILE|MATERIAL|LENGTH|WEIGHT] quand l'IFC ne les fournit pas sous ces noms */
+function enrichirObjet(d, boite){
+  // Profil
+  if (!brut(d, CHAMPS.PROF.cle)) {
+    let e = valeurDe(d, K_PROFIL), src = "propriété profil";
+    if (!e) for (const k of K_LIBRE) { const x = d[k]; if (x && profilProbable(x.v)) { e = x; src = k; break; } }
+    if (!e) for (const k of Object.keys(d)) { const x = d[k]; if (x && typeof x.v === "string" && x.v.length < 30 && profilProbable(x.v)) { e = x; src = k; break; } }
+    if (e) d["PROFILE"] = { v: normProfil(String(e.v).trim()), t: 5, src };
+  }
+  // Nuance
+  const eMat = brut(d, CLE_MAT) || valeurDe(d, K_MAT);
+  if (eMat) {
+    const n = normMatiere(eMat.v);
+    if (n) d["MATERIAL"] = { v: n, t: 5 }; else d["MATERIAL"] = { v: "", t: 5 };
+  }
+  const prof = brut(d, CHAMPS.PROF.cle);
+  const ana = prof ? analyseProfil(prof.v) : null;
+  const ext = boite ? [boite.max.x - boite.min.x, boite.max.y - boite.min.y, boite.max.z - boite.min.z].map(x => x * 1000).sort((a, b) => a - b) : null;
+
+  // Longueur
+  let lg = null;
+  const eL = brut(d, CLE_LONG) || valeurDe(d, K_LONG);
+  if (eL) { lg = enMm(eL); if (lg != null) d["LENGTH"] = { v: lg, t: 0 }; }
+  // Longueur depuis le volume et la masse linéique (V × ρ / kg/m)
+  const eV0 = valeurDe(d, K_VOL);
+  if (lg == null && eV0 && ana && ana.kgm) { const v = enM3(eV0); if (v > 0) { lg = v * RHO / ana.kgm * 1000; d["LENGTH"] = { v: Math.round(lg), t: 0, est: "volume" }; } }
+  if (lg == null && ext) {
+    if (ana && ana.tole) lg = ext[2];                                   // tôle : plus grande dimension
+    else lg = Math.sqrt(ext[0] ** 2 + ext[1] ** 2 + ext[2] ** 2);       // barre : diagonale de la boîte englobante
+    d["LENGTH"] = { v: Math.round(lg), t: 0, est: "géométrie" };
+  }
+
+  // Poids
+  const eP = brut(d, CLE_POIDS) || valeurDe(d, K_POIDS);
+  if (eP) { const kg = enKg(eP); if (kg != null && kg > 0) { d["WEIGHT"] = { v: kg, t: 3 }; return; } }
+  const eV = valeurDe(d, K_VOL);
+  if (eV) { const v = enM3(eV); if (v && v > 0) { d["WEIGHT"] = { v: v * RHO, t: 3, est: "volume" }; return; } }
+  if (ana && ana.kgm && lg) { d["WEIGHT"] = { v: ana.kgm * lg / 1000, t: 3, est: ana.src }; return; }
+  if (ana && ana.tole && !ana.kgm && ext && ext[0] <= ana.t + 3) {
+    d["WEIGHT"] = { v: ana.t * ext[1] * ext[2] * RHO * 1e-9, t: 3, est: "géométrie" }; return;
+  }
+}
+/** Enrichit une liste d'items { modelId, obj, d } ; lit les boîtes englobantes si nécessaire */
+async function enrichir(items){
+  const besoin = items.filter(it => !brut(it.d, CLE_POIDS) && !valeurDe(it.d, K_POIDS) && !valeurDe(it.d, K_VOL) || !(brut(it.d, CLE_LONG) || valeurDe(it.d, K_LONG)));
+  const boites = new Map();
+  if (besoin.length && !modeDemo && api) {
+    const parMod = {};
+    besoin.forEach(it => (parMod[it.modelId] = parMod[it.modelId] || []).push(it.obj.id));
+    for (const mid of Object.keys(parMod)) {
+      const ids = parMod[mid];
+      for (let i = 0; i < ids.length; i += 500) {
+        try { (await api.viewer.getObjectBoundingBoxes(mid, ids.slice(i, i + 500)) || []).forEach(b => boites.set(mid + "#" + b.id, b.boundingBox)); }
+        catch(e) { console.warn("Boîtes englobantes indisponibles", e); }
+      }
+    }
+  } else if (modeDemo) besoin.forEach(it => { if (it.obj.boite) boites.set(it.modelId + "#" + it.obj.id, it.obj.boite); });
+  items.forEach(it => enrichirObjet(it.d, boites.get(it.modelId + "#" + it.obj.id)));
+}
+const LIB_EST = { volume: "volume × 7 850 kg/m³", catalogue: "masse linéique catalogue × longueur", profil: "section du profil × longueur", "géométrie": "dimensions 3D (boîte englobante)" };
 
 // =====================================================================
 //  ACCÈS TRIMBLE CONNECT (+ mode démo hors Connect)
@@ -392,6 +564,8 @@ async function surSelection(selection){
       if (reste <= 0) break;
     }
     if (seq !== seqSelection) return;
+    await enrichir(objets);
+    if (seq !== seqSelection) return;
     dernierObjetsBulle = objets;
     const total = (selection || []).reduce((n, s) => n + (s.objectRuntimeIds || []).length, 0);
     dernierTotalBulle = total;
@@ -422,7 +596,8 @@ function afficherBulle(objets, total){
     h += `<div class="carte"><div class="tete" data-i="${i}"><span>${esc(titre)}</span><span style="font-weight:normal;font-size:11px">${esc(valeurChamp(o.d, { cle: "$CLASSE" }).txt)}</span></div><table>`;
     champs.forEach(c => {
       const v = valeurChamp(o.d, c, appl);
-      h += `<tr><td class="l">${esc(c.lib)}</td><td class="v ${v.defaut ? "defaut" : ""}">${esc(v.txt || "—")}${v.defaut && appl ? ' <span style="font-size:10px">(défaut)</span>' : ""}</td></tr>`;
+      const noteEst = v.est && LIB_EST[v.est] ? ` <span class="estnote" title="Valeur absente de l'IFC, estimée par ${esc(LIB_EST[v.est])}">(estimé)</span>` : "";
+      h += `<tr><td class="l">${esc(c.lib)}</td><td class="v ${v.defaut ? "defaut" : ""} ${v.est && LIB_EST[v.est] ? "estime" : ""}">${esc(v.txt || "—")}${v.defaut && appl ? ' <span style="font-size:10px">(défaut)</span>' : ""}${noteEst}</td></tr>`;
     });
     h += "</table></div>";
   });
@@ -508,6 +683,10 @@ async function genererNomenclature(){
       objs.forEach(o => { if (!vus.has(o.id)) { vus.add(o.id); items.push({ modelId: g.modelId, obj: o, d: aplatir(o) }); } });
     }
     if (!items.length) { $("resumeNomenc").textContent = "Aucun objet dans le périmètre choisi."; etat("Prêt"); return; }
+    etat("Calcul des poids…");
+    await enrichir(items);
+    if ($("chkSansProfil").checked) items = items.filter(it => brut(it.d, CHAMPS.PROF.cle) || brut(it.d, CLE_POIDS));
+    if (!items.length) { $("resumeNomenc").textContent = "Aucun objet avec profil ou poids dans le périmètre choisi."; etat("Prêt"); return; }
 
     // --- Avertissement matière AVANT d'appliquer le défaut ---
     const sansMat = items.filter(it => matiereAbsente(it.d));
@@ -579,12 +758,14 @@ function construireNomenclature(items, appliquerDefaut, nbSansMat){
     const g = groupes.get(k), it = g[0];
     const poids = g.reduce((s, x) => s + nombreBrut(x.d, CLE_POIDS), 0);
     const lng = g.reduce((s, x) => s + nombreBrut(x.d, CLE_LONG), 0) / 1000;
+    const pEst = g.some(x => { const e = brut(x.d, CLE_POIDS); return e && e.est; });
+    const lEst = g.some(x => { const e = brut(x.d, CLE_LONG); return e && e.est; });
     totQ += g.length; totP += poids; totL += lng;
     const cellules = colonnes.map(col => {
       if (col.type === "n") return { txt: String(i + 1), num: i + 1 };
       if (col.type === "q") return { txt: String(g.length), num: g.length };
-      if (col.type === "pt") return { txt: nombreFr(poids, 1), num: poids, unite: "kg" };
-      if (col.type === "lt") return { txt: nombreFr(lng, 2), num: lng, unite: "m" };
+      if (col.type === "pt") return { txt: (pEst ? "≈ " : "") + nombreFr(poids, 1), num: poids, unite: "kg", est: pEst };
+      if (col.type === "lt") return { txt: (lEst ? "≈ " : "") + nombreFr(lng, 2), num: lng, unite: "m", est: lEst };
       const v = valeurChamp(it.d, col.champ, appliquerDefaut);
       if (g.length > 1) {
         const vals = g.map(x => valeurChamp(x.d, col.champ, appliquerDefaut));
@@ -594,7 +775,7 @@ function construireNomenclature(items, appliquerDefaut, nbSansMat){
           const mn = Math.min(...nums), mx = Math.max(...nums);
           if (nums.length && mx - mn > 1e-6) {
             const fmt = x => valeurChamp({ K: { v: x, t: brut(it.d, col.champ.cle).t } }, { cle: "K" }).txt;
-            return { txt: fmt(mn).replace(/\s*(mm|kg|m²|m³|°)$/, "") + " – " + fmt(mx), num: null, unite: v.unite, defaut: v.defaut };
+            return { txt: (v.est ? "≈ " : "") + fmt(mn).replace(/\s*(mm|kg|m²|m³|°)$/, "") + " – " + fmt(mx), num: null, unite: v.unite, defaut: v.defaut, est: v.est };
           }
         } else {
           // Valeurs texte différentes dans le groupe : on les liste (ex. repères d'un même profil)
@@ -602,13 +783,23 @@ function construireNomenclature(items, appliquerDefaut, nbSansMat){
           if (uniq.length > 1) return { txt: uniq.slice(0, 4).join(", ") + (uniq.length > 4 ? "…" : ""), num: null, defaut: v.defaut };
         }
       }
-      return { txt: v.txt, num: v.num, unite: v.unite, defaut: v.defaut };
+      return { txt: v.txt, num: v.num, unite: v.unite, defaut: v.defaut, est: v.est && LIB_EST[v.est] ? v.est : undefined };
     });
     return { cellules, ids: grouperIds(g) };
   });
   if (!reg) totP = items.reduce((s, x) => s + nombreBrut(x.d, CLE_POIDS), 0);
 
-  derniereNomenc = { colonnes, lignes, totQ, totP, totL, appliquerDefaut, nbSansMat, nbItems: items.length, reg };
+  // Statistiques de provenance des poids
+  const stats = { modele: 0, sans: 0, est: {} };
+  items.forEach(x => {
+    const e = brut(x.d, CLE_POIDS);
+    if (!e) stats.sans++;
+    else if (e.est) stats.est[e.est] = (stats.est[e.est] || 0) + 1;
+    else stats.modele++;
+  });
+  const nbEst = Object.values(stats.est).reduce((a, b) => a + b, 0);
+  const detailEst = Object.keys(stats.est).map(k => `${stats.est[k]} par ${LIB_EST[k] || k}`).join(", ");
+  derniereNomenc = { colonnes, lignes, totQ, totP, totL, appliquerDefaut, nbSansMat, nbItems: items.length, reg, stats, nbEst, detailEst };
   afficherNomenclature();
 }
 
@@ -616,7 +807,7 @@ function afficherNomenclature(){
   const n = derniereNomenc, t = $("tabloNomenc");
   let h = "<thead><tr>" + n.colonnes.map(c => `<th>${esc(c.lib)}</th>`).join("") + "</tr></thead><tbody>";
   n.lignes.forEach((l, i) => {
-    h += `<tr data-i="${i}">` + l.cellules.map(c => `<td class="${c.num != null ? "num" : ""} ${c.defaut ? "defaut" : ""}">${esc(c.txt)}</td>`).join("") + "</tr>";
+    h += `<tr data-i="${i}">` + l.cellules.map(c => `<td class="${c.num != null ? "num" : ""} ${c.defaut ? "defaut" : ""} ${c.est ? "estime" : ""}"${c.est && LIB_EST[c.est] ? ` title="Estimé : ${esc(LIB_EST[c.est])}"` : ""}>${esc(c.txt)}</td>`).join("") + "</tr>";
   });
   h += "</tbody><tfoot><tr>" + n.colonnes.map((c, j) => {
     if (j === 0) return "<td>Total</td>";
@@ -630,7 +821,9 @@ function afficherNomenclature(){
   t.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => selectionnerDans3D(n.lignes[+tr.dataset.i].ids, true));
   $("zoneTablo").style.display = "block";
   $("btnXlsx").disabled = false; $("btnCsv").disabled = false;
-  let r = `${n.nbItems} pièce(s) · ${n.lignes.length} ligne(s) · ${nombreFr(n.totP / 1000, 3)} t`;
+  let r = `${n.nbItems} pièce(s) · ${n.lignes.length} ligne(s) · ${n.nbEst ? "≈ " : ""}${nombreFr(n.totP / 1000, 3)} t`;
+  if (n.nbEst) r += ` · ≈ ${n.nbEst} poids estimé(s) absents de l'IFC (${n.detailEst})`;
+  if (n.stats.sans) r += ` · ⚠ ${n.stats.sans} objet(s) sans poids calculable`;
   if (n.nbSansMat) r += n.appliquerDefaut ? ` · ⚠ ${n.nbSansMat} sans matière → ${cfg.matDefaut} appliqué (en rouille)` : ` · ⚠ ${n.nbSansMat} sans matière (laissée vide)`;
   if (noteNomenc) r += " · " + noteNomenc;
   $("resumeNomenc").textContent = r;
@@ -715,12 +908,13 @@ async function exportXlsx(){
     ["Date", new Date().toLocaleString("fr-FR")], ["Fait par", "BCMN"],
     ["Périmètre", $("perimetre").selectedOptions[0].text + " — " + $("regroupement").selectedOptions[0].text]
   ];
+  if (n.nbEst || n.stats.sans) meta.push(["Poids", (n.nbEst ? `${n.nbEst} poids absents de l'IFC, estimés (${n.detailEst}) — en italique gris` : "") + (n.stats.sans ? `${n.nbEst ? " · " : ""}${n.stats.sans} objet(s) sans poids calculable` : "")]);
   if (n.nbSansMat) meta.push(["Matière", n.appliquerDefaut ? `${n.nbSansMat} pièce(s) sans matière → ${cfg.matDefaut} par défaut (cellules en rouille)` : `${n.nbSansMat} pièce(s) sans matière (laissées vides)`]);
   meta.forEach((m, i) => {
     const r = 2 + i;
     ws.getCell(r, 1).value = m[0]; ws.getCell(r, 1).font = { name: "Arial", size: 9, bold: true, color: { argb: "FF6B7280" } };
     if (nc > 1) ws.mergeCells(r, 2, r, nc);
-    ws.getCell(r, 2).value = m[1]; ws.getCell(r, 2).font = { name: "Arial", size: 9, color: { argb: i === 5 ? ROUILLE : "FF1F2328" } };
+    ws.getCell(r, 2).value = m[1]; ws.getCell(r, 2).font = { name: "Arial", size: 9, color: { argb: i >= 5 ? ROUILLE : "FF1F2328" } };
   });
   ligneDebut = 2 + meta.length + 1;
 
@@ -739,7 +933,7 @@ async function exportXlsx(){
       const cell = r.getCell(j + 1);
       cell.value = c.num != null ? Math.round(c.num * 1000) / 1000 : c.txt;
       if (c.num != null) cell.numFmt = formatXlsx(n.colonnes[j], c);
-      cell.font = { name: "Arial", size: 10, color: { argb: c.defaut ? ROUILLE : "FF1F2328" }, bold: !!c.defaut };
+      cell.font = { name: "Arial", size: 10, color: { argb: c.defaut ? ROUILLE : (c.est ? "FF4B5563" : "FF1F2328") }, bold: !!c.defaut, italic: !!c.est };
       if (i % 2) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRIS } };
       cell.border = { top: bord, left: bord, bottom: bord, right: bord };
     });
@@ -823,6 +1017,34 @@ function ajouterChamp(cible, cle, lib){
   cfg[cible].push({ cle, lib: lib || cle, on: true });
   majCfg(true);
 }
+/** Liste brute de toutes les propriétés de la 1re pièce sélectionnée + valeurs reconstituées */
+async function diagnostic(){
+  const sel = await lireSelection();
+  const s0 = (sel || []).find(s => (s.objectRuntimeIds || []).length);
+  if (!s0) { alert("Sélectionnez d'abord une pièce dans la 3D."); return; }
+  const [o] = await lireProprietes(s0.modelId, [s0.objectRuntimeIds[0]]);
+  if (!o) return;
+  const L = [];
+  L.push("Classe : " + (o.class || "?") + " | Produit : " + JSON.stringify(o.product || {}));
+  (o.properties || []).forEach(ps => {
+    L.push("[" + ps.name + "]");
+    (ps.properties || []).forEach(p => L.push("  " + p.name + " = " + p.value + "  (type " + p.type + ")"));
+  });
+  const it = { modelId: s0.modelId, obj: o, d: aplatir(o) };
+  await enrichir([it]);
+  const r = k => {
+    const e = brut(it.d, k); if (!e) return "—";
+    const v = typeof e.v === "number" ? Math.round(e.v * 10) / 10 : e.v;
+    return v + (e.est ? "  ≈ estimé : " + (LIB_EST[e.est] || e.est) : "") + (e.src ? "  (lu dans " + e.src + ")" : "");
+  };
+  L.push("--- Valeurs retenues par l'extension ---");
+  L.push("Profil : " + r(CHAMPS.PROF.cle));
+  L.push("Nuance : " + (matiereAbsente(it.d) ? "absente" : r(CLE_MAT)));
+  L.push("Longueur (mm) : " + r(CLE_LONG));
+  L.push("Poids (kg) : " + r(CLE_POIDS));
+  $("txtDiag").value = L.join("\n");
+  $("zoneDiag").style.display = "block";
+}
 async function lireProprietesDispo(){
   const sel = await lireSelection();
   proprietesDispo.clear();
@@ -855,6 +1077,12 @@ function brancherUI(){
   dessinerPresets("presetsBulle", PRESETS_BULLE, "bulle");
   dessinerPresets("presetsNomenc", PRESETS_NOMENC, "nomenc");
   $("btnLire").onclick = lireProprietesDispo;
+  $("btnDiag").onclick = diagnostic;
+  $("btnCopierDiag").onclick = async () => {
+    const t = $("txtDiag"); t.select();
+    try { await navigator.clipboard.writeText(t.value); } catch(e) { try { document.execCommand("copy"); } catch(x){} }
+    $("btnCopierDiag").textContent = "Copié ✓"; setTimeout(() => $("btnCopierDiag").textContent = "Copier", 1500);
+  };
   $("btnAjBulle").onclick = () => ajouterChamp("bulle", $("selPropDispo").value);
   $("btnAjNomenc").onclick = () => ajouterChamp("nomenc", $("selPropDispo").value);
   $("btnAjLibreB").onclick = () => ajouterChamp("bulle", $("cleLibre").value.trim());
@@ -908,7 +1136,21 @@ const DEMO = (() => {
     obj(4, "IFCPLATE", "C12", "105", "PLATINE", "PL300*20", "S355J2", 450, 21.2, "RAL 5012", 53),
     obj(5, "IFCMEMBER", "B7", "88", "LIERNE", "L60*6", "", 2850, 15.5, "RAL 5012", 53),
     obj(6, "IFCMEMBER", "B7", "88", "LIERNE", "L60*6", "", 2850, 15.5, "RAL 5012", 53),
-    obj(7, "IFCPLATE", "A45", "112", "GOUSSET", "PL10*180", "S235JR", 320, 4.5, "RAL 5012", 53)
+    obj(7, "IFCPLATE", "A45", "112", "GOUSSET", "PL10*180", "S235JR", 320, 4.5, "RAL 5012", 53),
+    // IFC « autre fabricant » : pas de poids, nuance STEEL/S235JR, profil dans le type IFC
+    { id: 8, class: "IFCBEAM", product: { name: "Beam", objectType: "HE 200 A" }, properties: [
+      { name: "Pset_BeamCommon", properties: [P("Reference", "HE 200 A", 5)] },
+      { name: "Material", properties: [P("Material", "STEEL/S235JR", 5)] },
+      { name: "Qto_BeamBaseQuantities", properties: [P("Length", 6000, 0)] }] },
+    { id: 9, class: "IFCCOLUMN", product: { name: "Column", objectType: "IPE 300" }, properties: [
+      { name: "Material", properties: [P("Material", "STEEL/S355JR", 5)] },
+      { name: "Qto_ColumnBaseQuantities", properties: [P("NetVolume", 0.03224, 2)] }] },
+    { id: 10, class: "IFCMEMBER", product: { name: "Bracing", objectType: "L 70x7" }, properties: [
+      { name: "Material", properties: [P("Material", "/", 5)] }],
+      boite: { min: { x: 0, y: 0, z: 0 }, max: { x: 4.0, y: 0.07, z: 3.0 } } },
+    { id: 11, class: "IFCPLATE", product: { name: "Plate", objectType: "PL 12" }, properties: [
+      { name: "Material", properties: [P("Material", "STEEL/S235JR", 5)] }],
+      boite: { min: { x: 0, y: 0, z: 0 }, max: { x: 0.3, y: 0.012, z: 0.4 } } }
   ];
   return { objets, selection: [{ modelId: "demo", objectRuntimeIds: [1] }] };
 })();
@@ -917,7 +1159,7 @@ function demarrerDemo(){
   const z = document.createElement("div");
   z.className = "info"; z.style.margin = "8px 10px";
   z.innerHTML = `<b>Mode démo</b> (page ouverte hors Trimble Connect). Simuler un clic :
-    <span class="chips">${DEMO.objets.map(o => `<span class="chip" data-id="${o.id}">${o.properties[0].properties[1].value} · ${o.properties[0].properties[3].value}</span>`).join("")}
+    <span class="chips">${DEMO.objets.map(o => `<span class="chip" data-id="${o.id}">${o.product.objectType ? "IFC ext. · " + o.product.objectType : o.properties[0].properties[1].value + " · " + o.properties[0].properties[3].value}</span>`).join("")}
     <span class="chip" data-id="tout">Tout</span></span>`;
   document.querySelector("nav").after(z);
   z.querySelectorAll(".chip").forEach(c => c.onclick = () => {
