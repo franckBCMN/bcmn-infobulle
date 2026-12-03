@@ -22,6 +22,39 @@
   nav{display:flex;border-bottom:1px solid var(--trait);background:var(--gris-l)}
   nav button{flex:1;border:0;background:transparent;padding:8px 4px;font:inherit;font-weight:bold;color:var(--gris);cursor:pointer;border-bottom:3px solid transparent}
   nav button.actif{color:var(--baudin);border-bottom-color:var(--baudin);background:#fff}
+  #navPoles{background:#e9edf3}
+  #navPoles button{letter-spacing:1px;font-size:12px}
+  #navPoles button[data-pole="atelier"].actif{color:var(--rouille);border-bottom-color:var(--rouille)}
+  #navPoles button[data-pole="montage"].actif{color:#374151;border-bottom-color:#374151}
+  nav.sous{flex-wrap:wrap;background:#fff}
+  nav.sous button{flex:1 1 auto;font-size:11px;padding:6px 5px;font-weight:bold}
+  table.tab{border-collapse:collapse;width:100%;font-size:12px}
+  table.tab th{position:sticky;top:0;background:var(--baudin);color:#fff;padding:4px 5px;text-align:left;white-space:nowrap;font-size:11px}
+  table.tab td{padding:3px 5px;border-bottom:1px solid var(--gris-l);white-space:nowrap}
+  table.tab tbody tr{cursor:pointer}
+  table.tab tbody tr:hover td{background:var(--baudin-l)}
+  table.tab tfoot td{font-weight:bold;background:var(--gris-l);border-top:2px solid var(--baudin)}
+  .zoneTab{overflow:auto;max-height:45vh;border:1px solid var(--trait);border-radius:4px;margin-top:6px}
+  .ctl{display:flex;align-items:center;gap:6px;padding:5px 4px;border-top:1px solid var(--gris-l);cursor:pointer}
+  .ctl:first-child{border-top:0}
+  .ctl .ic{width:18px;text-align:center}
+  .ctl .lib{flex:1}
+  .ctl .nb{font-weight:bold}
+  .ctl.ko .nb{color:var(--rouille)}
+  .ctl.ok .nb{color:var(--ok)}
+  .ctl:hover{background:var(--baudin-l)}
+  .detail{font-size:11px;color:#374151;padding:2px 4px 6px 28px;max-height:160px;overflow:auto}
+  .detail div{cursor:pointer;padding:1px 0}
+  .detail div:hover{color:var(--baudin);text-decoration:underline}
+  .kpi{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .kpi div{flex:1 1 70px;border:1px solid var(--trait);border-radius:4px;padding:5px;text-align:center;cursor:pointer;background:#fff}
+  .kpi b{display:block;font-size:17px}
+  .kpi span{font-size:10px;color:var(--gris)}
+  .pastille{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle;border:1px solid rgba(0,0,0,.2)}
+  input[type=number]{font:inherit;font-size:12px;padding:3px;border:1px solid var(--trait);border-radius:3px;width:70px}
+  .grille{display:grid;grid-template-columns:auto auto;gap:4px 8px;align-items:center;font-size:12px;margin:6px 0}
+  .barre{height:8px;background:var(--gris-l);border-radius:4px;overflow:hidden}
+  .barre i{display:block;height:100%;background:var(--ok)}
   section{display:none;padding:10px}
   section.actif{display:block}
   h3{margin:12px 0 6px;font-size:12px;text-transform:uppercase;color:var(--baudin);letter-spacing:.5px}
@@ -93,14 +126,33 @@
 <body>
 <header>
   <span class="logo">BCMN</span>
-  <span class="titre">Info-bulle &amp; Nomenclature</span>
+  <span class="titre">Outils BCMN</span>
   <span class="etat" id="etat">Connexion…</span>
 </header>
-<nav>
+<div id="navs">
+<nav id="navPoles">
+  <button data-pole="be" class="actif">BE</button>
+  <button data-pole="atelier">ATELIER</button>
+  <button data-pole="montage">MONTAGE</button>
+</nav>
+<nav class="sous" data-pole="be">
   <button data-onglet="bulle" class="actif">Bulle</button>
   <button data-onglet="nomenc">Nomenclature</button>
-  <button data-onglet="reglages">Réglages</button>
+  <button data-onglet="recherche">Recherche</button>
+  <button data-onglet="controle">Contrôle</button>
+  <button data-onglet="compar">Comparaison</button>
+  <button data-onglet="reglages" title="Réglages">⚙</button>
 </nav>
+<nav class="sous" data-pole="atelier" style="display:none">
+  <button data-onglet="debit">Débit &amp; achats</button>
+  <button data-onglet="peinture">Peinture / galva</button>
+</nav>
+<nav class="sous" data-pole="montage" style="display:none">
+  <button data-onglet="transport">Transport &amp; levage</button>
+  <button data-onglet="phases">Phases</button>
+  <button data-onglet="avancement">Avancement</button>
+</nav>
+</div>
 
 <!-- ===================== ONGLET BULLE ===================== -->
 <section id="bulle" class="actif">
@@ -216,7 +268,168 @@
   </div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Fait par : BCMN · v1.3</div>
+
+<!-- ===================== BE · RECHERCHE ===================== -->
+<section id="recherche">
+  <h3>Rechercher un repère, un profil…</h3>
+  <div class="ligne">
+    <input type="text" id="rechTxt" placeholder="A45, 76, IPE400, HEA*…" style="flex:1;min-width:140px">
+    <button class="btn" id="btnRech">Rechercher</button>
+  </div>
+  <div class="ligne">
+    <select id="rechChamp">
+      <option value="TOUT">Repères, profil, nom</option>
+      <option value="ASS">Repère d'assemblage</option>
+      <option value="PART">Repère de pièce</option>
+      <option value="PROF">Profil</option>
+      <option value="NAME">Nom</option>
+      <option value="MAT">Nuance</option>
+      <option value="PH">Phase</option>
+    </select>
+    <label class="cb" style="margin:0"><input type="checkbox" id="rechPartiel"> Partielle</label>
+    <label class="cb" style="margin:0"><input type="checkbox" id="rechColorer" checked> Colorer, griser le reste</label>
+  </div>
+  <div class="resume">Plusieurs valeurs séparées par des virgules ; * = n'importe quels caractères. L'index couvre tous les modèles chargés.</div>
+  <div class="ligne"><button class="btn sec petit" id="btnReindex">Réindexer</button><button class="btn sec petit" id="btnRechReset">Réinitialiser l'affichage</button></div>
+  <div id="rechRes"></div>
+</section>
+
+<!-- ===================== BE · CONTRÔLE ===================== -->
+<section id="controle">
+  <h3>Contrôle du modèle</h3>
+  <div class="ligne">
+    <select id="ctlPerim"><option value="visible">Objets visibles</option><option value="tous">Tous les modèles chargés</option><option value="selection">Sélection courante</option></select>
+    <button class="btn" id="btnCtl">Lancer le contrôle</button>
+  </div>
+  <div class="ligne">
+    <button class="btn sec petit" id="btnCtlXlsx" disabled>Rapport XLSX</button>
+    <button class="btn sec petit" id="btnCtlReset">Réinitialiser l'affichage</button>
+  </div>
+  <div class="resume" id="ctlResume">Contrôles : numérotation « (?) », repères manquants, nuance, profil, phase, finition, convention TOLE, repères incohérents, doublons, poids.</div>
+  <div class="champs" id="ctlRes" style="margin-top:6px;display:none"></div>
+</section>
+
+<!-- ===================== BE · COMPARAISON ===================== -->
+<section id="compar">
+  <h3>Comparer deux indices</h3>
+  <div class="info">Chargez les deux IFC (ancien et nouveau) dans la 3D, puis choisissez-les ici.</div>
+  <div class="grille">
+    <span>Ancien (A)</span><select id="cmpA"></select>
+    <span>Nouveau (B)</span><select id="cmpB"></select>
+    <span>Tolérance longueur</span><span><input type="number" id="cmpTolL" value="2"> mm</span>
+    <span>Tolérance position</span><span><input type="number" id="cmpTolP" value="5"> mm</span>
+  </div>
+  <label class="cb"><input type="checkbox" id="cmpPos" checked> Détecter aussi les pièces déplacées</label>
+  <div class="ligne">
+    <button class="btn" id="btnCmp">Comparer</button>
+    <button class="btn sec petit" id="btnCmpModeles">Rafraîchir la liste</button>
+    <button class="btn sec petit" id="btnCmpXlsx" disabled>Rapport XLSX</button>
+    <button class="btn sec petit" id="btnCmpReset">Réinitialiser</button>
+  </div>
+  <div id="cmpRes"></div>
+</section>
+
+<!-- ===================== ATELIER · DÉBIT ===================== -->
+<section id="debit">
+  <h3>Débit barres &amp; liste d'achat</h3>
+  <div class="ligne">
+    <select id="debPerim"><option value="visible">Objets visibles</option><option value="tous">Tous les modèles chargés</option><option value="selection">Sélection courante</option></select>
+  </div>
+  <div class="grille">
+    <span>Barres commerciales</span>
+    <span><label><input type="checkbox" class="debL" value="6000"> 6 m</label> <label><input type="checkbox" class="debL" value="12000" checked> 12 m</label> <label><input type="checkbox" class="debL" value="15000"> 15 m</label> <input type="number" id="debLibre" placeholder="autre mm" style="width:80px"></span>
+    <span>Trait de scie</span><span><input type="number" id="debScie" value="3"> mm</span>
+    <span>Chute d'extrémité / barre</span><span><input type="number" id="debBout" value="20"> mm</span>
+    <span>Chute tôles</span><span><input type="number" id="debTole" value="15"> %</span>
+  </div>
+  <div class="ligne">
+    <button class="btn" id="btnDeb">Calculer</button>
+    <button class="btn sec petit" id="btnDebXlsx" disabled>Export XLSX</button>
+  </div>
+  <div id="debRes"></div>
+</section>
+
+<!-- ===================== ATELIER · PEINTURE / GALVA ===================== -->
+<section id="peinture">
+  <h3>Surfaces de peinture</h3>
+  <div class="ligne">
+    <select id="peiPerim"><option value="visible">Objets visibles</option><option value="tous">Tous les modèles chargés</option><option value="selection">Sélection courante</option></select>
+    <button class="btn" id="btnPei">Calculer</button>
+  </div>
+  <div id="peiRes"></div>
+  <h3>Galvanisation — gabarit du bain</h3>
+  <div class="grille">
+    <span>Bain L × l × H</span><span><input type="number" id="galL" value="7000"> × <input type="number" id="gall" value="1600"> × <input type="number" id="galH" value="3000"> mm</span>
+    <span>Charge maxi</span><span><input type="number" id="galP" value="3000"> kg</span>
+  </div>
+  <label class="cb"><input type="checkbox" id="galDouble" checked> Accepter la double trempe (longueur jusqu'à 1,8 × L)</label>
+  <div class="ligne">
+    <button class="btn" id="btnGal">Contrôler (par assemblage)</button>
+    <button class="btn sec petit" id="btnPeiXlsx" disabled>Export XLSX</button>
+    <button class="btn sec petit" id="btnPeiReset">Réinitialiser l'affichage</button>
+  </div>
+  <div id="galRes"></div>
+</section>
+
+<!-- ===================== MONTAGE · TRANSPORT & LEVAGE ===================== -->
+<section id="transport">
+  <h3>Gabarit transport &amp; levage (par assemblage)</h3>
+  <div class="ligne">
+    <select id="trPerim"><option value="visible">Objets visibles</option><option value="tous">Tous les modèles chargés</option><option value="selection">Sélection courante</option></select>
+  </div>
+  <div class="grille">
+    <span>Longueur standard</span><span><input type="number" id="trL1" value="12000"> mm</span>
+    <span>Longueur maxi semi</span><span><input type="number" id="trL2" value="13600"> mm</span>
+    <span>Largeur maxi</span><span><input type="number" id="trLa" value="2550"> mm</span>
+    <span>Hauteur maxi chargée</span><span><input type="number" id="trH" value="2800"> mm</span>
+    <span>Capacité de levage</span><span><input type="number" id="trP" value="5000"> kg</span>
+  </div>
+  <div class="ligne">
+    <button class="btn" id="btnTr">Analyser</button>
+    <button class="btn sec petit" id="btnTrXlsx" disabled>Export XLSX</button>
+    <button class="btn sec petit" id="btnTrReset">Réinitialiser l'affichage</button>
+  </div>
+  <div id="trRes"></div>
+</section>
+
+<!-- ===================== MONTAGE · PHASES ===================== -->
+<section id="phases">
+  <h3>Phases de montage</h3>
+  <div class="ligne">
+    <span>Séquencer par</span>
+    <input type="text" id="phCle" value="PHASE" style="width:110px">
+    <button class="btn" id="btnPh">Analyser</button>
+  </div>
+  <div class="ligne">
+    <button class="btn sec petit" id="btnPhPlay" disabled>▶ Lecture du montage</button>
+    <select id="phVitesse"><option value="2500">Lent</option><option value="1500" selected>Normal</option><option value="700">Rapide</option></select>
+    <button class="btn sec petit" id="btnPhVues" disabled>Créer une vue par phase</button>
+    <button class="btn sec petit" id="btnPhReset">Tout afficher</button>
+  </div>
+  <div id="phRes"></div>
+</section>
+
+<!-- ===================== MONTAGE · AVANCEMENT ===================== -->
+<section id="avancement">
+  <h3>Avancement de l'affaire</h3>
+  <div class="ligne">
+    <select id="avStatut"></select>
+    <button class="btn" id="btnAvMarquer">Appliquer à la sélection 3D</button>
+  </div>
+  <div class="ligne">
+    <button class="btn sec" id="btnAv">Actualiser &amp; colorer</button>
+    <button class="btn sec petit" id="btnAvReset">Réinitialiser l'affichage</button>
+  </div>
+  <div class="ligne">
+    <button class="btn sec petit" id="btnAvXlsx">Export XLSX</button>
+    <button class="btn sec petit" id="btnAvCsv">Export CSV</button>
+    <label class="btn sec petit">Importer CSV<input type="file" id="fichierAv" accept=".csv,.txt" style="display:none"></label>
+  </div>
+  <div class="resume">Le statut s'applique au repère d'assemblage entier. Données gardées dans ce navigateur, par projet : partagez-les au BE par export / import CSV (colonnes : repère ; statut ; date).</div>
+  <div id="avRes"></div>
+</section>
+
+<div class="pied">BC MétalNord — Bureau d'études · Fait par : BCMN · v1.4</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -538,7 +751,7 @@ const LIB_EST = { volume: "volume × 7 850 kg/m³", catalogue: "masse linéique 
 //  ACCÈS TRIMBLE CONNECT (+ mode démo hors Connect)
 // =====================================================================
 async function lireProprietes(modelId, ids){
-  if (modeDemo) return DEMO.objets.filter(o => ids.includes(o.id));
+  if (modeDemo) return (modelId === "demoB" ? DEMO.objetsB : DEMO.objets).filter(o => ids.includes(o.id));
   const res = [];
   for (let i = 0; i < ids.length; i += 200) {
     const lot = await api.viewer.getObjectProperties(modelId, ids.slice(i, i + 200));
@@ -1218,14 +1431,829 @@ async function lireProprietesDispo(){
   if (!opts.length) alert("Sélectionnez d'abord une pièce dans la 3D.");
 }
 
+
+// =====================================================================
+//  OUTILS COMMUNS AUX MODULES BE / ATELIER / MONTAGE
+// =====================================================================
+const trin = (a, b) => String(a).localeCompare(String(b), "fr", { numeric: true, sensitivity: "base" });
+const estAssO = o => /ELEMENTASSEMBLY/i.test(o.class || "");
+const estExcluO = o => CLASSES_EXCLUES.some(c => String(o.class || "").toUpperCase().includes(c));
+const COUL = { rouge: "#D62828", orange: "#F28C28", vert: "#2E9E44", violet: "#7B2CBF", bleu: "#1F4E8C", gris: "#D9D9D9", rouille: "#B7472A", jaune: "#F2C230" };
+const sansQ = v => String(v == null ? "" : v).replace(/\(\?\)$/, "").trim();
+const rep = it => sansQ((brut(it.d, CHAMPS.ASS.cle) || {}).v) || sansQ((brut(it.d, CHAMPS.PART.cle) || {}).v) || ((valeurChamp(it.d, { cle: "$NOM" }).txt || "Objet") + " #" + it.obj.id);
+/** Dimensions de colis [haut, larg, long] en mm. Pièce seule inclinée (contreventement…) :
+ *  la boîte englobante 3D est faussée, on prend sa longueur et la plus petite dimension de section. */
+function dimsColis(it, b){
+  if (!b) return null;
+  const lg = lgDe(it);
+  if (!it.enfants && lg && b.ext[2] < 0.95 * lg) return { ext: [b.ext[0], Math.min(b.ext[1], b.ext[0] * 3), lg], incline: true };
+  return { ext: b.ext, incline: false };
+}
+const repP = it => sansQ((brut(it.d, CHAMPS.PART.cle) || {}).v);
+const repA = it => sansQ((brut(it.d, CHAMPS.ASS.cle) || {}).v);
+const profilDe = it => valeurChamp(it.d, CHAMPS.PROF).txt;
+const nuanceDe = it => matiereAbsente(it.d) ? "" : valeurChamp(it.d, { cle: CLE_MAT }).txt;
+const kgDe = it => nombreBrut(it.d, CLE_POIDS);
+const lgDe = it => nombreBrut(it.d, CLE_LONG);
+const estPoids = it => { const e = brut(it.d, CLE_POIDS); return !!(e && e.est); };
+const cle = it => it.modelId + "#" + it.obj.id;
+
+/** Lit les pièces (ou les assemblages) d'un périmètre, enrichies (profil, nuance, longueur, poids) */
+async function lireItems(perimVal, opts = {}){
+  const perim = opts.groupes || await lirePerimetre(perimVal);
+  const items = [], vus = new Set();
+  let note = "";
+  for (const g of perim) {
+    if (!g.ids.length) continue;
+    let objs = await lireProprietes(g.modelId, g.ids);
+    if (opts.niveau === "assemblages") {
+      let ass = objs.filter(estAssO);
+      const pieces = objs.filter(o => !estAssO(o) && !estExcluO(o));
+      if (pieces.length && !modeDemo) {
+        try {
+          const par = await api.viewer.getHierarchyParents(g.modelId, pieces.map(o => o.id), 4, false);
+          const deja = new Set(ass.map(a => a.id));
+          const ids = [...new Set((par || []).map(e => e.id))].filter(id => !deja.has(id));
+          if (ids.length) ass = ass.concat((await lireProprietes(g.modelId, ids)).filter(estAssO));
+        } catch(e) { console.warn(e); }
+      }
+      if (ass.length) {
+        const its = ass.map(o => ({ modelId: g.modelId, obj: o, d: aplatir(o), enfants: [] }));
+        // Poids d'assemblage = somme des pièces si l'IFC ne le donne pas
+        await enAssemblages(g.modelId, its);
+        its.forEach(it => { if (!vus.has(cle(it))) { vus.add(cle(it)); items.push(it); } });
+        continue;
+      }
+      note = "Pas d'assemblages dans l'IFC : analyse faite pièce par pièce.";
+      objs = pieces;
+    } else {
+      objs = await deplierAssemblages(g.modelId, objs);
+      objs = objs.filter(o => !estAssO(o) && !estExcluO(o));
+    }
+    objs.forEach(o => { const it = { modelId: g.modelId, obj: o, d: aplatir(o) }; if (!vus.has(cle(it))) { vus.add(cle(it)); items.push(it); } });
+  }
+  await enrichir(items.filter(it => !it.enfants));
+  items.note = note;
+  return items;
+}
+/** Complète chaque assemblage : ids des pièces, poids et profil principal */
+async function enAssemblages(modelId, its){
+  let i = 0;
+  const travail = async () => {
+    while (i < its.length) {
+      const it = its[i++];
+      try {
+        const h = await api.viewer.getHierarchyChildren(modelId, [it.obj.id], 4, true);
+        const ids = (h || []).map(e => e.id).filter(id => id !== it.obj.id);
+        const enf = (await lireProprietes(modelId, ids)).filter(o => !estAssO(o) && !estExcluO(o)).map(o => ({ modelId, obj: o, d: aplatir(o) }));
+        await enrichir(enf);
+        it.enfants = enf;
+        const kg = enf.reduce((s, x) => s + kgDe(x), 0);
+        if (!brut(it.d, CLE_POIDS) && kg > 0) it.d["WEIGHT"] = { v: kg, t: 3, est: enf.some(estPoids) ? "catalogue" : undefined };
+        if (!brut(it.d, CHAMPS.PROF.cle) && enf.length) {
+          const princ = enf.slice().sort((a, b) => kgDe(b) - kgDe(a))[0];
+          const p = brut(princ.d, CHAMPS.PROF.cle); if (p) it.d["PROFILE"] = { v: p.v, t: 5 };
+        }
+      } catch(e) { console.warn("Assemblage", it.obj.id, e); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, its.length) }, travail));
+}
+/** Boîtes englobantes en mm : Map clé → { ext:[petit,moyen,grand], c:{x,y,z}, b } */
+async function lireBoites(items){
+  const res = new Map();
+  if (modeDemo || !api) {
+    items.forEach(it => { const b = it.obj.boite || boiteDemo(it); res.set(cle(it), infosBoite(b)); });
+    return res;
+  }
+  const parMod = {};
+  items.forEach(it => (parMod[it.modelId] = parMod[it.modelId] || []).push(it.obj.id));
+  for (const mid of Object.keys(parMod)) {
+    const ids = parMod[mid];
+    for (let i = 0; i < ids.length; i += 500) {
+      try { (await api.viewer.getObjectBoundingBoxes(mid, ids.slice(i, i + 500)) || []).forEach(b => res.set(mid + "#" + b.id, infosBoite(b.boundingBox))); }
+      catch(e) { console.warn(e); }
+    }
+  }
+  return res;
+}
+function infosBoite(b){
+  if (!b) return null;
+  const dx = (b.max.x - b.min.x) * 1000, dy = (b.max.y - b.min.y) * 1000, dz = (b.max.z - b.min.z) * 1000;
+  return { ext: [dx, dy, dz].sort((a, c) => a - c), dims: { dx, dy, dz }, c: { x: (b.max.x + b.min.x) * 500, y: (b.max.y + b.min.y) * 500, z: (b.max.z + b.min.z) * 500 } };
+}
+function boiteDemo(it){
+  const L = (lgDe(it) || 1000) / 1000, o = (it.obj.id % 20) * 2;
+  const h = /PLATE/i.test(it.obj.class || "") ? 0.02 : 0.3;
+  return { min: { x: o, y: 0, z: 0 }, max: { x: o + L, y: 0.2, z: h } };
+}
+async function colorerGroupes(groupes, griser = true){
+  if (modeDemo || !api) return;
+  await api.viewer.setObjectState(undefined, { color: griser ? "#E3E3E3" : "reset", visible: "reset" });
+  for (const g of groupes) if (g.items && g.items.length) await api.viewer.setObjectState({ modelObjectIds: grouperIds(g.items) }, { color: g.couleur });
+}
+async function resetVue(){
+  etatCoul = null; if ($("chkCouleurs")) { $("chkCouleurs").checked = false; $("legende").innerHTML = ""; ["optCoul", "btnsCoul"].forEach(id => $(id).style.display = "none"); }
+  if (!modeDemo && api) { try { await api.viewer.setObjectState(undefined, { color: "reset", visible: "reset" }); } catch(e){} }
+}
+const fmtKg = kg => kg >= 1000 ? nombreFr(kg / 1000, 2) + " t" : nombreFr(kg, 0) + " kg";
+function tableHtml(colonnes, lignes, total){
+  let h = '<div class="zoneTab"><table class="tab"><thead><tr>' + colonnes.map(c => `<th>${esc(c)}</th>`).join("") + "</tr></thead><tbody>";
+  lignes.forEach((l, i) => { h += `<tr data-i="${i}">` + l.cells.map(c => `<td class="${typeof c === "object" && c && c.num ? "num" : ""}" ${c && c.style ? `style="${c.style}"` : ""}>${c && typeof c === "object" ? c.html : esc(c)}</td>`).join("") + "</tr>"; });
+  h += "</tbody>";
+  if (total) h += "<tfoot><tr>" + total.map(c => `<td>${esc(c)}</td>`).join("") + "</tr></tfoot>";
+  return h + "</table></div>";
+}
+function brancherLignes(zone, lignes){
+  zone.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => { const l = lignes[+tr.dataset.i]; if (l.items && l.items.length) selectionnerDans3D(grouperIds(l.items), true); });
+}
+const N = (v, dec, suffixe) => ({ html: esc(nombreFr(v, dec) + (suffixe || "")), num: true });
+
+/** Export XLSX générique aux couleurs BCMN — feuilles : [{ nom, colonnes:[{lib, fmt, larg}], lignes:[[…]], couleurs:[argb|null], total:[…] }] */
+async function exportClasseur(prefixe, titre, feuilles, metaSup){
+  if (typeof ExcelJS === "undefined") { alert("Bibliothèque XLSX non chargée (réseau)."); return; }
+  const info = await infosProjet();
+  const wb = new ExcelJS.Workbook(); wb.creator = "BCMN";
+  const BAUDIN = "FF1F4E8C", bord = { style: "thin", color: { argb: "FFD1D5DB" } };
+  feuilles.forEach(f => {
+    const ws = wb.addWorksheet(f.nom.slice(0, 30), { pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
+    const nc = Math.max(2, f.colonnes.length);
+    if (cfg.logo) { try { const id = wb.addImage({ base64: cfg.logo, extension: cfg.logo.startsWith("data:image/png") ? "png" : "jpeg" }); ws.addImage(id, { tl: { col: 0, row: 0 }, ext: { width: 120, height: 48 } }); } catch(e){} }
+    ws.getRow(1).height = 40;
+    const ct = Math.min(3, nc); if (nc > ct) ws.mergeCells(1, ct, 1, nc);
+    const t = ws.getCell(1, ct); t.value = titre.toUpperCase() + " — BC MÉTALNORD"; t.font = { name: "Arial", size: 14, bold: true, color: { argb: BAUDIN } }; t.alignment = { vertical: "middle" };
+    const meta = [["Affaire / projet", info.projet], ["Modèle(s)", info.modeles], ["Date", new Date().toLocaleString("fr-FR")], ["Fait par", "BCMN"]].concat(metaSup || []);
+    meta.forEach((m, i) => {
+      const r = 2 + i; ws.getCell(r, 1).value = m[0]; ws.getCell(r, 1).font = { name: "Arial", size: 9, bold: true, color: { argb: "FF6B7280" } };
+      ws.mergeCells(r, 2, r, nc); ws.getCell(r, 2).value = m[1]; ws.getCell(r, 2).font = { name: "Arial", size: 9 };
+    });
+    const l0 = 2 + meta.length + 1, hr = ws.getRow(l0);
+    f.colonnes.forEach((c, j) => {
+      const cell = hr.getCell(j + 1); cell.value = c.lib;
+      cell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BAUDIN } };
+      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; cell.border = { top: bord, left: bord, bottom: bord, right: bord };
+      ws.getColumn(j + 1).width = c.larg || Math.max(10, c.lib.length + 3);
+    });
+    hr.height = 24;
+    f.lignes.forEach((l, i) => {
+      const r = ws.getRow(l0 + 1 + i), coul = f.couleurs && f.couleurs[i];
+      l.forEach((v, j) => {
+        const cell = r.getCell(j + 1); cell.value = v;
+        if (typeof v === "number" && f.colonnes[j].fmt) cell.numFmt = f.colonnes[j].fmt;
+        cell.font = { name: "Arial", size: 10, color: { argb: coul || "FF1F2328" }, bold: !!coul };
+        if (i % 2) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } };
+        cell.border = { top: bord, left: bord, bottom: bord, right: bord };
+      });
+    });
+    if (f.total) {
+      const r = ws.getRow(l0 + 1 + f.lignes.length);
+      f.total.forEach((v, j) => {
+        const cell = r.getCell(j + 1); cell.value = v; if (typeof v === "number" && f.colonnes[j].fmt) cell.numFmt = f.colonnes[j].fmt;
+        cell.font = { name: "Arial", size: 10, bold: true, color: { argb: BAUDIN } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF6" } };
+        cell.border = { top: { style: "medium", color: { argb: BAUDIN } }, bottom: bord, left: bord, right: bord };
+      });
+    }
+    ws.views = [{ state: "frozen", ySplit: l0 }];
+    if (f.lignes.length) ws.autoFilter = { from: { row: l0, column: 1 }, to: { row: l0 + f.lignes.length, column: f.colonnes.length } };
+    ws.headerFooter.oddFooter = "&L&8BC MétalNord — Fait par : BCMN&R&8Page &P / &N";
+  });
+  const d = new Date(), p2 = x => String(x).padStart(2, "0");
+  const buf = await wb.xlsx.writeBuffer();
+  telecharger(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${prefixe}_BCMN_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.xlsx`);
+}
+async function avecAttente(btn, fn){
+  const lib = btn.textContent; btn.disabled = true; btn.textContent = "…";
+  try { await fn(); } catch(e) { console.error(e); alert("Erreur : " + (e.message || e)); }
+  finally { btn.disabled = false; btn.textContent = lib; etat(modeDemo ? "Mode démo" : "Connecté"); }
+}
+
+// =====================================================================
+//  BE · 1. RECHERCHE
+// =====================================================================
+let indexRech = null;
+async function rechercher(){
+  const txt = $("rechTxt").value.trim(); if (!txt) return;
+  if (!indexRech) { etat("Indexation…"); indexRech = await lireItems("tous"); }
+  const champ = $("rechChamp").value, partiel = $("rechPartiel").checked;
+  const termes = txt.split(/[,;]+/).map(t => t.trim()).filter(Boolean).map(t => {
+    const echappe = t.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+    return new RegExp(partiel ? echappe : "^" + echappe + "$", "i");
+  });
+  const valeurs = it => {
+    const v = { ASS: repA(it), PART: repP(it), PROF: profilDe(it), NAME: valeurChamp(it.d, { cle: CHAMPS.NAME.cle }).txt, MAT: nuanceDe(it), PH: valeurChamp(it.d, { cle: CHAMPS.PH.cle }).txt };
+    return champ === "TOUT" ? [v.ASS, v.PART, v.PROF, v.NAME] : [v[champ]];
+  };
+  const trouves = indexRech.filter(it => valeurs(it).some(v => v && termes.some(r => r.test(String(v).replace(/\s+/g, "")) || r.test(String(v)))));
+  const z = $("rechRes");
+  if (!trouves.length) { z.innerHTML = '<div class="vide">Aucun résultat.</div>'; return; }
+  trouves.sort((a, b) => trin(rep(a) + repP(a), rep(b) + repP(b)));
+  const kg = trouves.reduce((s, it) => s + kgDe(it), 0);
+  const lignes = trouves.slice(0, 300).map(it => ({ items: [it], cells: [repA(it), repP(it), profilDe(it), nuanceDe(it), lgDe(it) ? N(lgDe(it), 0) : "", kgDe(it) ? N(kgDe(it), 1) : ""] }));
+  z.innerHTML = `<div class="ligne"><b>${trouves.length} pièce(s)</b> · ${(trouves.some(estPoids) ? "≈ " : "") + fmtKg(kg)}<button class="btn petit" id="btnRechTout">Tout sélectionner</button></div>` +
+    tableHtml(["Rep. ass.", "Rep. pièce", "Profil", "Nuance", "Long. (mm)", "Poids (kg)"], lignes) + (trouves.length > 300 ? '<div class="resume">300 premières lignes affichées.</div>' : "");
+  brancherLignes(z, lignes);
+  $("btnRechTout").onclick = () => selectionnerDans3D(grouperIds(trouves), true);
+  await selectionnerDans3D(grouperIds(trouves), true);
+  if ($("rechColorer").checked) await colorerGroupes([{ items: trouves, couleur: COUL.orange }]);
+}
+
+// =====================================================================
+//  BE · 2. CONTRÔLE DU MODÈLE
+// =====================================================================
+let resCtl = null;
+async function lancerControle(){
+  const items = await lireItems($("ctlPerim").value);
+  if (!items.length) { $("ctlResume").textContent = "Aucune pièce dans le périmètre."; return; }
+  etat("Contrôle…");
+  const boites = await lireBoites(items);
+  const brutTxt = (it, k) => { const e = brut(it.d, k); return e ? String(e.v) : ""; };
+  const aPhase = items.some(it => brut(it.d, CHAMPS.PH.cle)), aFin = items.some(it => brut(it.d, CHAMPS.FIN.cle));
+  const ctl = [];
+  const ajoute = (id, lib, liste, detail, aide) => ctl.push({ id, lib, items: liste, detail: detail || (it => `${rep(it)} · ${repP(it)} · ${profilDe(it)}`), aide });
+  ajoute("num", "Numérotation pas à jour « (?) »", items.filter(it => /\(\?\)/.test(brutTxt(it, CHAMPS.ASS.cle) + brutTxt(it, CHAMPS.PART.cle))), null, "Relancer la numérotation Tekla avant l'export IFC.");
+  ajoute("rep", "Pièces sans repère", items.filter(it => !repA(it) && !repP(it)), it => `${valeurChamp(it.d, { cle: "$CLASSE" }).txt} · ${profilDe(it) || "sans profil"} · objet ${it.obj.id}`);
+  ajoute("mat", "Pièces sans nuance", items.filter(it => matiereAbsente(it.d)));
+  ajoute("prof", "Pièces sans profil", items.filter(it => !brut(it.d, CHAMPS.PROF.cle)), it => `${rep(it)} · ${valeurChamp(it.d, { cle: "$CLASSE" }).txt}`);
+  if (aPhase) ajoute("ph", "Pièces sans phase", items.filter(it => !brut(it.d, CHAMPS.PH.cle)));
+  if (aFin) ajoute("fin", "Pièces sans finition", items.filter(it => !brut(it.d, CHAMPS.FIN.cle)));
+  ajoute("tole", "Tôles hors convention TOLE (Zinser)", items.filter(it => {
+    const p = normProfil(brutTxt(it, CHAMPS.PROF.cle));
+    if (/^(PL|PLT|FL|FLT|BL|PLATE)\d/.test(p)) return true;
+    const m = p.match(/^TOLE(\d+(?:\.\d+)?)\*(\d+(?:\.\d+)?)$/); return !!(m && parseFloat(m[1]) > parseFloat(m[2]));
+  }), it => `${rep(it)} · ${repP(it)} · ${brutTxt(it, CHAMPS.PROF.cle)} → ${convTole(normProfil(brutTxt(it, CHAMPS.PROF.cle)).replace(/^(PLT|FLT|FL|BL|PLATE)/, "PL"))}`, "Écrire TOLE + épaisseur en premier (ex. TOLE10*200).");
+  // Même repère de pièce, géométrie différente
+  const parRep = new Map();
+  items.forEach(it => { const r = repP(it); if (r) { if (!parRep.has(r)) parRep.set(r, []); parRep.get(r).push(it); } });
+  const incoh = [];
+  parRep.forEach((g, r) => { const sig = new Set(g.map(it => profilDe(it) + "|" + Math.round(lgDe(it) / 2))); if (sig.size > 1) incoh.push(...g); });
+  ajoute("inc", "Même repère, profil ou longueur différents", incoh, it => `${repP(it)} · ${profilDe(it)} · ${nombreFr(lgDe(it), 0)} mm`, "Numérotation à revoir : deux pièces différentes portent le même repère.");
+  // Doublons : même profil, même boîte englobante (à 5 mm près)
+  const parPos = new Map();
+  items.forEach(it => {
+    const b = boites.get(cle(it)); if (!b) return;
+    const k = profilDe(it) + "|" + [b.c.x, b.c.y, b.c.z, ...b.ext].map(v => Math.round(v / 5)).join(",");
+    if (!parPos.has(k)) parPos.set(k, []); parPos.get(k).push(it);
+  });
+  const doubl = []; parPos.forEach(g => { if (g.length > 1) doubl.push(...g); });
+  ajoute("dbl", "Pièces en double (superposées)", doubl, null, "Deux pièces identiques au même endroit : risque de double fabrication.");
+  ajoute("kg", "Poids non calculable", items.filter(it => !brut(it.d, CLE_POIDS)));
+  resCtl = { ctl, items, aPhase, aFin };
+  afficherControle();
+}
+function afficherControle(){
+  const { ctl, items } = resCtl, z = $("ctlRes");
+  const nbKo = ctl.filter(c => c.items.length).length;
+  $("ctlResume").innerHTML = `${items.length} pièces contrôlées · <b style="color:${nbKo ? "var(--rouille)" : "var(--ok)"}">${nbKo ? nbKo + " point(s) à corriger" : "aucune anomalie"}</b>` +
+    (!resCtl.aPhase ? " · pas de PHASE dans l'IFC" : "") + (!resCtl.aFin ? " · pas de FINISH dans l'IFC" : "");
+  z.style.display = "block";
+  z.innerHTML = ctl.map((c, i) => `<div class="ctl ${c.items.length ? "ko" : "ok"}" data-i="${i}"><span class="ic">${c.items.length ? "⚠" : "✔"}</span><span class="lib">${esc(c.lib)}</span><span class="nb">${c.items.length}</span></div><div class="detail" id="ctlD${i}" style="display:none"></div>`).join("");
+  z.querySelectorAll(".ctl").forEach(d => d.onclick = async () => {
+    const c = ctl[+d.dataset.i], det = $("ctlD" + d.dataset.i);
+    if (!c.items.length) return;
+    const ouvert = det.style.display === "block";
+    z.querySelectorAll(".detail").forEach(x => x.style.display = "none");
+    if (ouvert) return;
+    det.style.display = "block";
+    det.innerHTML = (c.aide ? `<i>${esc(c.aide)}</i>` : "") + c.items.slice(0, 200).map((it, j) => `<div data-j="${j}">${esc(c.detail(it))}</div>`).join("") + (c.items.length > 200 ? `<i>… et ${c.items.length - 200} autres</i>` : "");
+    det.querySelectorAll("div[data-j]").forEach(x => x.onclick = e => { e.stopPropagation(); selectionnerDans3D(grouperIds([c.items[+x.dataset.j]]), true); });
+    await selectionnerDans3D(grouperIds(c.items), true);
+    await colorerGroupes([{ items: c.items, couleur: COUL.rouge }]);
+  });
+  $("btnCtlXlsx").disabled = false;
+}
+async function exportControle(){
+  if (!resCtl) return;
+  const synth = resCtl.ctl.map(c => [c.lib, c.items.length, c.items.length ? "À corriger" : "OK", c.aide || ""]);
+  const det = [];
+  resCtl.ctl.forEach(c => c.items.forEach(it => det.push([c.lib, repA(it), repP(it), profilDe(it), nuanceDe(it) || "—", Math.round(lgDe(it)) || "", Math.round(kgDe(it) * 10) / 10 || "", valeurChamp(it.d, { cle: "$CLASSE" }).txt])));
+  await exportClasseur("Controle_modele", "Contrôle du modèle", [
+    { nom: "Synthèse", colonnes: [{ lib: "Contrôle", larg: 44 }, { lib: "Nb", fmt: "0" }, { lib: "État", larg: 12 }, { lib: "Action", larg: 60 }], lignes: synth, couleurs: synth.map(l => l[1] ? "FFB7472A" : null) },
+    { nom: "Détail", colonnes: [{ lib: "Contrôle", larg: 40 }, { lib: "Rep. ass." }, { lib: "Rep. pièce" }, { lib: "Profil", larg: 16 }, { lib: "Nuance" }, { lib: "Long. (mm)", fmt: "#,##0" }, { lib: "Poids (kg)", fmt: "#,##0.0" }, { lib: "Type IFC", larg: 16 }], lignes: det }
+  ], [["Pièces contrôlées", resCtl.items.length]]);
+}
+
+// =====================================================================
+//  BE · 3. COMPARAISON DE DEUX INDICES
+// =====================================================================
+let resCmp = null;
+async function listerModeles(){
+  let mods = [];
+  if (modeDemo) mods = [{ id: "demo", name: "2526256-CTR-EXE-DSLevage-A.ifc" }, { id: "demoB", name: "2526256-CTR-EXE-DSLevage-B.ifc" }];
+  else { try { mods = await api.viewer.getModels("loaded"); } catch(e) { console.warn(e); } }
+  const opts = mods.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("") || '<option value="">— aucun modèle chargé —</option>';
+  $("cmpA").innerHTML = opts; $("cmpB").innerHTML = opts;
+  if (mods.length > 1) { const tri = mods.slice().sort((a, b) => trin(a.name, b.name)); $("cmpA").value = tri[0].id; $("cmpB").value = tri[tri.length - 1].id; }
+}
+async function idsExternes(modelId, items){
+  const m = new Map();
+  if (modeDemo) { items.forEach(it => m.set(it.obj.id, "G" + (it.obj.guid || it.obj.id))); return m; }
+  const ids = items.map(it => it.obj.id);
+  for (let i = 0; i < ids.length; i += 500) {
+    try { const lot = ids.slice(i, i + 500), ext = await api.viewer.convertToObjectIds(modelId, lot); lot.forEach((id, j) => m.set(id, ext[j])); } catch(e) { console.warn(e); }
+  }
+  return m;
+}
+async function comparer(){
+  const mA = $("cmpA").value, mB = $("cmpB").value;
+  if (!mA || !mB || mA === mB) { alert("Choisissez deux modèles différents."); return; }
+  const tolL = +$("cmpTolL").value || 2, tolP = +$("cmpTolP").value || 5, avecPos = $("cmpPos").checked;
+  const lire = async mid => {
+    let ids;
+    if (modeDemo) ids = (mid === "demoB" ? DEMO.objetsB : DEMO.objets).map(o => o.id);
+    else {
+      let mo = [];
+      try { mo = await api.viewer.getObjects({ modelObjectIds: [{ modelId: mid }] }); } catch(e) { console.warn(e); }
+      let m = (mo || []).find(x => x.modelId === mid);
+      if (!m || !(m.objects || []).length) m = ((await api.viewer.getObjects()) || []).find(x => x.modelId === mid);
+      ids = ((m && m.objects) || []).map(o => o.id);
+    }
+    return lireItems(null, { groupes: [{ modelId: mid, ids }] });
+  };
+  etat("Lecture de l'indice A…"); const A = await lire(mA);
+  etat("Lecture de l'indice B…"); const B = await lire(mB);
+  const [gA, gB] = [await idsExternes(mA, A), await idsExternes(mB, B)];
+  const bA = avecPos ? await lireBoites(A) : new Map(), bB = avecPos ? await lireBoites(B) : new Map();
+  // Appariement par GUID, sinon par repère + profil
+  let cleDe = (it, g) => g.get(it.obj.id);
+  const setA = new Set(A.map(it => gA.get(it.obj.id)));
+  const communs = B.filter(it => setA.has(gB.get(it.obj.id))).length;
+  let methode = "GUID IFC";
+  if (communs < 0.2 * Math.min(A.length, B.length)) {
+    methode = "repère + profil (GUID différents entre les deux fichiers)";
+    const compteur = new Map();
+    const k = it => { const b = repA(it) + "|" + repP(it) + "|" + profilDe(it); const n = (compteur.get(b) || 0) + 1; compteur.set(b, n); return b + "#" + n; };
+    const kA = new Map(A.map(it => [it.obj.id, k(it)])); compteur.clear();
+    const kB = new Map(B.map(it => [it.obj.id, k(it)]));
+    cleDe = (it, g) => (g === gA ? kA : kB).get(it.obj.id);
+  }
+  const mapA = new Map(A.map(it => [cleDe(it, gA), it]));
+  const ajout = [], modif = [], ident = [], vusA = new Set();
+  B.forEach(it => {
+    const k = cleDe(it, gB), a = mapA.get(k);
+    if (!a) { ajout.push(it); return; }
+    vusA.add(k);
+    const diffs = [];
+    const cmpTxt = (lib, f) => { const x = f(a), y = f(it); if (x !== y) diffs.push(`${lib} : ${x || "—"} → ${y || "—"}`); };
+    cmpTxt("Profil", profilDe); cmpTxt("Nuance", nuanceDe); cmpTxt("Rep. pièce", repP); cmpTxt("Rep. ass.", repA);
+    if (Math.abs(lgDe(a) - lgDe(it)) > tolL) diffs.push(`Longueur : ${nombreFr(lgDe(a), 0)} → ${nombreFr(lgDe(it), 0)} mm`);
+    if (Math.abs(kgDe(a) - kgDe(it)) > Math.max(0.5, 0.01 * kgDe(a))) diffs.push(`Poids : ${nombreFr(kgDe(a), 1)} → ${nombreFr(kgDe(it), 1)} kg`);
+    if (avecPos) {
+      const p = bA.get(cle(a)), q = bB.get(cle(it));
+      if (p && q) { const d = Math.hypot(p.c.x - q.c.x, p.c.y - q.c.y, p.c.z - q.c.z); if (d > tolP) diffs.push(`Déplacée de ${nombreFr(d, 0)} mm`); }
+    }
+    if (diffs.length) modif.push({ it, a, diffs }); else ident.push({ it, a });
+  });
+  const suppr = A.filter(it => !vusA.has(cleDe(it, gA)));
+  resCmp = { A, B, ajout, suppr, modif, ident, methode, mA, mB, nomA: $("cmpA").selectedOptions[0].text, nomB: $("cmpB").selectedOptions[0].text };
+  afficherComparaison();
+  await peindreComparaison();
+}
+function afficherComparaison(){
+  const r = resCmp, z = $("cmpRes");
+  const kg = l => l.reduce((s, x) => s + kgDe(x.it || x), 0);
+  z.innerHTML = `<div class="resume">Appariement : ${esc(r.methode)}</div>
+    <div class="kpi">
+      <div data-k="ajout" style="border-color:${COUL.vert}"><b style="color:${COUL.vert}">${r.ajout.length}</b><span>ajoutées · ${fmtKg(kg(r.ajout))}</span></div>
+      <div data-k="suppr" style="border-color:${COUL.rouge}"><b style="color:${COUL.rouge}">${r.suppr.length}</b><span>supprimées · ${fmtKg(kg(r.suppr))}</span></div>
+      <div data-k="modif" style="border-color:${COUL.orange}"><b style="color:${COUL.orange}">${r.modif.length}</b><span>modifiées</span></div>
+      <div data-k="ident"><b style="color:var(--gris)">${r.ident.length}</b><span>identiques</span></div>
+    </div>
+    <div class="resume">Écart de tonnage B − A : ${(kg(r.B) - kg(r.A) >= 0 ? "+" : "−") + fmtKg(Math.abs(kg(r.B) - kg(r.A)))}</div>`;
+  const lignes = [
+    ...r.modif.map(m => ({ items: [m.it], cells: [{ html: `<span class="pastille" style="background:${COUL.orange}"></span>Modifiée` }, repA(m.it), repP(m.it), profilDe(m.it), m.diffs.join(" · ")] })),
+    ...r.ajout.map(it => ({ items: [it], cells: [{ html: `<span class="pastille" style="background:${COUL.vert}"></span>Ajoutée` }, repA(it), repP(it), profilDe(it), ""] })),
+    ...r.suppr.map(it => ({ items: [it], cells: [{ html: `<span class="pastille" style="background:${COUL.rouge}"></span>Supprimée` }, repA(it), repP(it), profilDe(it), ""] }))
+  ];
+  if (lignes.length) { z.innerHTML += tableHtml(["État", "Rep. ass.", "Rep. pièce", "Profil", "Détail"], lignes); brancherLignes(z, lignes); }
+  z.querySelectorAll(".kpi div").forEach(d => d.onclick = () => {
+    const l = r[d.dataset.k].map(x => x.it || x); if (l.length) selectionnerDans3D(grouperIds(l), true);
+  });
+  $("btnCmpXlsx").disabled = false;
+}
+async function peindreComparaison(){
+  if (modeDemo || !api || !resCmp) return;
+  const r = resCmp;
+  await api.viewer.setObjectState(undefined, { color: "reset", visible: "reset" });
+  const st = (l, s) => l.length ? api.viewer.setObjectState({ modelObjectIds: grouperIds(l) }, s) : null;
+  // Indice A : on ne garde visibles que les pièces supprimées (en rouge)
+  await st(r.A.filter(it => !r.suppr.includes(it)), { visible: false });
+  await st(r.suppr, { color: COUL.rouge });
+  await st(r.ident.map(x => x.it), { color: "#D9D9D9" });
+  await st(r.modif.map(x => x.it), { color: COUL.orange });
+  await st(r.ajout, { color: COUL.vert });
+}
+async function exportComparaison(){
+  const r = resCmp; if (!r) return;
+  const lignes = [], couleurs = [];
+  const push = (etat, it, det, c) => { lignes.push([etat, repA(it), repP(it), profilDe(it), nuanceDe(it) || "—", Math.round(lgDe(it)) || "", Math.round(kgDe(it) * 10) / 10 || "", det]); couleurs.push(c); };
+  r.modif.forEach(m => push("Modifiée", m.it, m.diffs.join(" · "), "FFC2410C"));
+  r.ajout.forEach(it => push("Ajoutée", it, "", "FF2E9E44"));
+  r.suppr.forEach(it => push("Supprimée", it, "", "FFD62828"));
+  await exportClasseur("Comparaison_indices", "Comparaison d'indices", [{
+    nom: "Différences", lignes, couleurs,
+    colonnes: [{ lib: "État" }, { lib: "Rep. ass." }, { lib: "Rep. pièce" }, { lib: "Profil", larg: 16 }, { lib: "Nuance" }, { lib: "Long. (mm)", fmt: "#,##0" }, { lib: "Poids (kg)", fmt: "#,##0.0" }, { lib: "Détail des modifications", larg: 70 }]
+  }], [["Ancien (A)", r.nomA], ["Nouveau (B)", r.nomB], ["Appariement", r.methode], ["Bilan", `${r.ajout.length} ajoutées · ${r.suppr.length} supprimées · ${r.modif.length} modifiées · ${r.ident.length} identiques`]]);
+}
+
+// =====================================================================
+//  ATELIER · 4. DÉBIT BARRES & LISTE D'ACHAT
+// =====================================================================
+let resDeb = null;
+/** Rangement First-Fit Decreasing dans des barres de longueur L */
+function ranger(longueurs, L, scie, bout){
+  const util = L - bout, barres = [];
+  longueurs.slice().sort((a, b) => b.l - a.l).forEach(p => {
+    let b = barres.find(x => x.reste >= p.l + (x.pieces.length ? scie : 0));
+    if (!b) { b = { reste: util, pieces: [] }; barres.push(b); }
+    b.reste -= p.l + (b.pieces.length ? scie : 0); b.pieces.push(p);
+  });
+  return barres;
+}
+async function calculerDebit(){
+  const items = await lireItems($("debPerim").value);
+  const scie = +$("debScie").value || 0, bout = +$("debBout").value || 0, txTole = (+$("debTole").value || 0) / 100;
+  let Ls = [...document.querySelectorAll(".debL:checked")].map(x => +x.value);
+  if (+$("debLibre").value > 0) Ls.push(+$("debLibre").value);
+  if (!Ls.length) Ls = [12000];
+  const Lmax = Math.max(...Ls);
+  const prof = new Map(), toles = new Map(); let ignores = 0;
+  items.forEach(it => {
+    const p = profilDe(it), ana = p ? analyseProfil(p) : null, n = nuanceDe(it) || "—";
+    if (!p) { ignores++; return; }
+    if (ana && ana.tole) {
+      const k = ana.t + "|" + n; if (!toles.has(k)) toles.set(k, { t: ana.t, nuance: n, items: [] }); toles.get(k).items.push(it); return;
+    }
+    if (!lgDe(it)) { ignores++; return; }
+    const k = p + "|" + n; if (!prof.has(k)) prof.set(k, { profil: p, nuance: n, items: [], kgm: ana && ana.kgm }); prof.get(k).items.push(it);
+  });
+  const lignesP = [...prof.values()].sort((a, b) => trin(a.profil, b.profil)).map(g => {
+    if (!g.kgm) { const kg = g.items.reduce((s, it) => s + kgDe(it), 0), lg = g.items.reduce((s, it) => s + lgDe(it), 0); g.kgm = lg ? kg / (lg / 1000) : 0; }
+    const pieces = g.items.map(it => ({ l: Math.round(lgDe(it)), it }));
+    const longues = pieces.filter(p => p.l > Lmax - bout), normales = pieces.filter(p => p.l <= Lmax - bout);
+    let meilleur = null;
+    Ls.forEach(L => {
+      if (normales.some(p => p.l > L - bout)) return;
+      const barres = ranger(normales, L, scie, bout), tot = barres.length * L;
+      if (!meilleur || tot < meilleur.tot) meilleur = { L, barres, tot };
+    });
+    if (!meilleur) meilleur = { L: Lmax, barres: [], tot: 0 };
+    const speciales = longues.map(p => ({ L: Math.ceil((p.l + bout) / 100) * 100, pieces: [p] }));
+    const lNet = pieces.reduce((s, p) => s + p.l, 0);
+    const lBrut = meilleur.tot + speciales.reduce((s, b) => s + b.L, 0);
+    return { g, L: meilleur.L, barres: meilleur.barres, speciales, lNet, lBrut, chute: lBrut ? 1 - lNet / lBrut : 0,
+      kgNet: g.items.reduce((s, it) => s + kgDe(it), 0), kgCmd: lBrut / 1000 * g.kgm, items: g.items };
+  });
+  const lignesT = [...toles.values()].sort((a, b) => a.t - b.t || trin(a.nuance, b.nuance)).map(g => {
+    const kg = g.items.reduce((s, it) => s + kgDe(it), 0), surf = kg / (RHO * g.t / 1000);
+    return { g, kg, surf, surfB: surf * (1 + txTole), kgB: kg * (1 + txTole), items: g.items };
+  });
+  resDeb = { lignesP, lignesT, ignores, Ls, scie, bout, txTole, nb: items.length };
+  afficherDebit();
+}
+function afficherDebit(){
+  const r = resDeb, z = $("debRes");
+  const tP = r.lignesP.reduce((s, l) => s + l.kgCmd, 0), tN = r.lignesP.reduce((s, l) => s + l.kgNet, 0);
+  const tTB = r.lignesT.reduce((s, l) => s + l.kgB, 0), tTN = r.lignesT.reduce((s, l) => s + l.kg, 0);
+  let h = `<div class="kpi"><div><b>${fmtKg(tP + tTB)}</b><span>à commander</span></div><div><b>${fmtKg(tN + tTN)}</b><span>net modèle</span></div><div><b>${(tP + tTB) ? nombreFr((1 - (tN + tTN) / (tP + tTB)) * 100, 1) : 0} %</b><span>chute globale</span></div></div>`;
+  h += "<h3>Profilés</h3>";
+  const lp = r.lignesP.map(l => ({ items: l.items, cells: [l.g.profil, l.g.nuance, N(l.items.length, 0), N(l.lNet / 1000, 2), (l.barres.length ? `${l.barres.length} × ${l.L / 1000} m` : "") + (l.speciales.length ? `${l.barres.length ? " + " : ""}${l.speciales.length} spéc.` : ""), { html: nombreFr(l.chute * 100, 1) + " %", num: true, style: l.chute > 0.15 ? "color:var(--rouille);font-weight:bold" : "" }, N(l.kgCmd, 0)] }));
+  h += tableHtml(["Profil", "Nuance", "Nb", "Net (m)", "Barres", "Chute", "Cde (kg)"], lp, ["Total", "", String(r.lignesP.reduce((s, l) => s + l.items.length, 0)), "", "", "", nombreFr(tP, 0)]);
+  h += '<div class="resume">Clic sur une ligne : sélection des pièces. « spéc. » = pièce plus longue que la plus grande barre (longueur spéciale ou aboutage).</div>';
+  if (r.lignesT.length) {
+    h += "<h3>Tôles</h3>";
+    const lt = r.lignesT.map(l => ({ items: l.items, cells: ["TOLE" + nombreFr(l.g.t, l.g.t % 1 ? 1 : 0), l.g.nuance, N(l.items.length, 0), N(l.surf, 2), N(l.surfB, 2), N(l.kgB, 0)] }));
+    h += tableHtml(["Épaisseur", "Nuance", "Nb", "Net (m²)", `Brut +${Math.round(r.txTole * 100)} % (m²)`, "Brut (kg)"], lt, ["Total", "", String(r.lignesT.reduce((s, l) => s + l.items.length, 0)), "", "", nombreFr(tTB, 0)]);
+  }
+  if (r.ignores) h += `<div class="resume">⚠ ${r.ignores} objet(s) ignoré(s) : sans profil ou sans longueur.</div>`;
+  z.innerHTML = h;
+  const tabs = z.querySelectorAll(".zoneTab");
+  if (tabs[0]) brancherLignes(tabs[0], lp);
+  if (tabs[1]) brancherLignes(tabs[1], r.lignesT.map(l => ({ items: l.items })));
+  $("btnDebXlsx").disabled = false;
+}
+async function exportDebit(){
+  const r = resDeb; if (!r) return;
+  const achats = r.lignesP.map(l => [l.g.profil, l.g.nuance, l.items.length, Math.round(l.lNet) / 1000, l.L / 1000, l.barres.length, l.speciales.map(b => b.L / 1000 + " m").join(", "), Math.round(l.chute * 1000) / 10, Math.round(l.g.kgm * 100) / 100, Math.round(l.kgNet), Math.round(l.kgCmd)]);
+  const coupe = [];
+  r.lignesP.forEach(l => {
+    l.barres.forEach((b, i) => coupe.push([l.g.profil, l.g.nuance, `Barre ${i + 1}`, l.L, b.pieces.map(p => `${repP(p.it) || rep(p.it)} (${p.l})`).join(" + "), Math.round(b.reste)]));
+    l.speciales.forEach((b, i) => coupe.push([l.g.profil, l.g.nuance, `Spéciale ${i + 1}`, b.L, `${repP(b.pieces[0].it) || rep(b.pieces[0].it)} (${b.pieces[0].l})`, b.L - b.pieces[0].l]));
+  });
+  const toles = r.lignesT.map(l => ["TOLE" + l.g.t, l.g.nuance, l.items.length, Math.round(l.kg), Math.round(l.surf * 100) / 100, Math.round(l.surfB * 100) / 100, Math.round(l.kgB)]);
+  const feuilles = [
+    { nom: "Achats profilés", lignes: achats, colonnes: [{ lib: "Profil", larg: 16 }, { lib: "Nuance" }, { lib: "Nb pièces", fmt: "0" }, { lib: "Long. nette (m)", fmt: "#,##0.00" }, { lib: "Barre (m)", fmt: "0.0" }, { lib: "Nb barres", fmt: "0" }, { lib: "Longueurs spéciales", larg: 20 }, { lib: "Chute (%)", fmt: "0.0" }, { lib: "kg/m", fmt: "0.00" }, { lib: "Poids net (kg)", fmt: "#,##0" }, { lib: "Poids commande (kg)", fmt: "#,##0" }],
+      total: ["TOTAL", "", r.lignesP.reduce((s, l) => s + l.items.length, 0), "", "", r.lignesP.reduce((s, l) => s + l.barres.length, 0), "", "", "", Math.round(r.lignesP.reduce((s, l) => s + l.kgNet, 0)), Math.round(r.lignesP.reduce((s, l) => s + l.kgCmd, 0))] },
+    { nom: "Plan de coupe", lignes: coupe, colonnes: [{ lib: "Profil", larg: 16 }, { lib: "Nuance" }, { lib: "Barre" }, { lib: "Longueur barre (mm)", fmt: "#,##0" }, { lib: "Pièces (repère et longueur en mm)", larg: 80 }, { lib: "Chute (mm)", fmt: "#,##0" }] }
+  ];
+  if (toles.length) feuilles.push({ nom: "Tôles", lignes: toles, colonnes: [{ lib: "Épaisseur" }, { lib: "Nuance" }, { lib: "Nb", fmt: "0" }, { lib: "Poids net (kg)", fmt: "#,##0" }, { lib: "Surface nette (m²)", fmt: "#,##0.00" }, { lib: "Surface brute (m²)", fmt: "#,##0.00" }, { lib: "Poids brut (kg)", fmt: "#,##0" }],
+    total: ["TOTAL", "", r.lignesT.reduce((s, l) => s + l.items.length, 0), Math.round(r.lignesT.reduce((s, l) => s + l.kg, 0)), "", "", Math.round(r.lignesT.reduce((s, l) => s + l.kgB, 0))] });
+  await exportClasseur("Debit_achats", "Débit et liste d'achat", feuilles, [["Hypothèses", `Barres ${r.Ls.map(x => x / 1000 + " m").join(" / ")} · trait de scie ${r.scie} mm · chute d'extrémité ${r.bout} mm · chute tôles ${Math.round(r.txTole * 100)} %`]]);
+}
+
+// =====================================================================
+//  ATELIER · 5. PEINTURE & GALVANISATION
+// =====================================================================
+let resPei = null, resGal = null;
+const K_SURF = ["AREA", "SURFACE", "PAINTAREA", "PAINT_AREA", "NETSURFACEAREA", "OUTERSURFACEAREA", "GROSSSURFACEAREA", "AREA_NET", "AREA_GROSS"];
+function surfaceDe(it){
+  const e = valeurDe(it.d, K_SURF);
+  if (e) { const v = typeof e.v === "number" ? e.v : nf(e.v); if (v > 0) return { m2: v > 1e4 ? v / 1e6 : v, est: false }; }
+  const ana = analyseProfil(profilDe(it));
+  if (ana && ana.tole && kgDe(it)) { const face = kgDe(it) / (RHO * ana.t / 1000); return { m2: face * 2, est: true }; }
+  return null;
+}
+async function calculerPeinture(){
+  const items = await lireItems($("peiPerim").value);
+  const g = new Map(); let sansSurf = 0;
+  items.forEach(it => {
+    const f = valeurChamp(it.d, { cle: CHAMPS.FIN.cle }).txt || "— sans finition";
+    if (!g.has(f)) g.set(f, { fin: f, items: [], kg: 0, m2: 0, est: false, manque: 0 });
+    const x = g.get(f), s = surfaceDe(it);
+    x.items.push(it); x.kg += kgDe(it);
+    if (s) { x.m2 += s.m2; x.est = x.est || s.est; } else { x.manque++; sansSurf++; }
+  });
+  resPei = { lignes: [...g.values()].sort((a, b) => trin(a.fin, b.fin)), sansSurf };
+  const z = $("peiRes");
+  const lignes = resPei.lignes.map(l => ({ items: l.items, cells: [l.fin, N(l.items.length, 0), N(l.kg / 1000, 2), { html: (l.est ? "≈ " : "") + nombreFr(l.m2, 1), num: true }, l.kg ? N(l.m2 / (l.kg / 1000), 1) : "", l.manque ? { html: `<span style="color:var(--rouille)">${l.manque}</span>`, num: true } : ""] }));
+  z.innerHTML = tableHtml(["Finition", "Nb", "Poids (t)", "Surface (m²)", "m²/t", "Sans surf."], lignes,
+    ["Total", String(items.length), nombreFr(resPei.lignes.reduce((s, l) => s + l.kg, 0) / 1000, 2), nombreFr(resPei.lignes.reduce((s, l) => s + l.m2, 0), 1), "", String(sansSurf)]) +
+    (sansSurf ? `<div class="resume">⚠ ${sansSurf} pièce(s) sans surface dans l'IFC (propriété AREA absente). Les tôles sont estimées (≈ 2 faces).</div>` : "");
+  brancherLignes(z, lignes);
+  $("btnPeiXlsx").disabled = false;
+}
+async function controlerGalva(){
+  const items = await lireItems($("peiPerim").value, { niveau: "assemblages" });
+  const boites = await lireBoites(items);
+  const bain = [+$("gall").value, +$("galH").value, +$("galL").value].sort((a, b) => a - b), Lb = +$("galL").value, Pmax = +$("galP").value, dbl = $("galDouble").checked;
+  const res = items.map(it => {
+    const b = dimsColis(it, boites.get(cle(it))), kg = kgDe(it);
+    if (!b) return { it, etat: "?", motif: "dimensions inconnues", b };
+    const [a, m, l] = b.ext, motifs = [];
+    let etat = "ok";
+    if (a > bain[0] || m > bain[1]) { etat = "ko"; motifs.push(`section ${nombreFr(m, 0)} × ${nombreFr(a, 0)} mm trop grande`); }
+    if (l > bain[2]) {
+      if (dbl && l <= 1.8 * Lb && etat !== "ko") { etat = "dbl"; motifs.push(`longueur ${nombreFr(l, 0)} mm : double trempe`); }
+      else { etat = "ko"; motifs.push(`longueur ${nombreFr(l, 0)} mm > bain`); }
+    }
+    if (kg > Pmax) { etat = "ko"; motifs.push(`poids ${fmtKg(kg)} > charge maxi`); }
+    return { it, etat, motif: motifs.join(" · "), b };
+  });
+  resGal = { res, note: items.note };
+  const ko = res.filter(r => r.etat === "ko"), db = res.filter(r => r.etat === "dbl"), ok = res.filter(r => r.etat === "ok");
+  const z = $("galRes");
+  z.innerHTML = (items.note ? `<div class="resume">${esc(items.note)}</div>` : "") +
+    `<div class="kpi"><div data-k="ok"><b style="color:${COUL.vert}">${ok.length}</b><span>passent au bain</span></div><div data-k="dbl"><b style="color:${COUL.orange}">${db.length}</b><span>double trempe</span></div><div data-k="ko"><b style="color:${COUL.rouge}">${ko.length}</b><span>hors gabarit</span></div></div>`;
+  const lignes = ko.concat(db).map(r => ({ items: [r.it], cells: [{ html: `<span class="pastille" style="background:${r.etat === "ko" ? COUL.rouge : COUL.orange}"></span>${esc(rep(r.it))}` }, profilDe(r.it), N(r.b.ext[2], 0), N(kgDe(r.it), 0), r.motif] }));
+  if (lignes.length) { z.innerHTML += tableHtml(["Repère", "Profil princ.", "Long. (mm)", "Poids (kg)", "Motif"], lignes); brancherLignes(z, lignes); }
+  const cat = { ok, dbl: db, ko };
+  z.querySelectorAll(".kpi div").forEach(d => d.onclick = () => { const l = cat[d.dataset.k]; if (l.length) selectionnerDans3D(grouperIds(l.map(r => r.it)), true); });
+  await colorerGroupes([{ items: ok.map(r => r.it), couleur: COUL.vert }, { items: db.map(r => r.it), couleur: COUL.orange }, { items: ko.map(r => r.it), couleur: COUL.rouge }]);
+  $("btnPeiXlsx").disabled = false;
+}
+async function exportPeinture(){
+  const f = [];
+  if (resPei) f.push({ nom: "Surfaces peinture", lignes: resPei.lignes.map(l => [l.fin, l.items.length, Math.round(l.kg), Math.round(l.m2 * 10) / 10, l.kg ? Math.round(l.m2 / (l.kg / 1000) * 10) / 10 : "", l.manque, l.est ? "tôles estimées" : ""]),
+    colonnes: [{ lib: "Finition", larg: 22 }, { lib: "Nb", fmt: "0" }, { lib: "Poids (kg)", fmt: "#,##0" }, { lib: "Surface (m²)", fmt: "#,##0.0" }, { lib: "m²/t", fmt: "0.0" }, { lib: "Sans surface", fmt: "0" }, { lib: "Remarque", larg: 18 }],
+    total: ["TOTAL", resPei.lignes.reduce((s, l) => s + l.items.length, 0), Math.round(resPei.lignes.reduce((s, l) => s + l.kg, 0)), Math.round(resPei.lignes.reduce((s, l) => s + l.m2, 0) * 10) / 10, "", resPei.sansSurf, ""] });
+  if (resGal) {
+    const lib = { ok: "OK", dbl: "Double trempe", ko: "Hors gabarit", "?": "Inconnu" }, col = { ok: null, dbl: "FFC2410C", ko: "FFD62828", "?": null };
+    const tri = resGal.res.slice().sort((a, b) => "ko dbl ? ok".indexOf(a.etat) - "ko dbl ? ok".indexOf(b.etat));
+    f.push({ nom: "Galvanisation", lignes: tri.map(r => [rep(r.it), profilDe(r.it), r.b ? Math.round(r.b.ext[2]) : "", r.b ? Math.round(r.b.ext[1]) : "", r.b ? Math.round(r.b.ext[0]) : "", Math.round(kgDe(r.it)), lib[r.etat], r.motif]), couleurs: tri.map(r => col[r.etat]),
+      colonnes: [{ lib: "Repère" }, { lib: "Profil princ.", larg: 16 }, { lib: "Long. (mm)", fmt: "#,##0" }, { lib: "Larg. (mm)", fmt: "#,##0" }, { lib: "Haut. (mm)", fmt: "#,##0" }, { lib: "Poids (kg)", fmt: "#,##0" }, { lib: "État", larg: 14 }, { lib: "Motif", larg: 50 }] });
+  }
+  if (!f.length) return;
+  await exportClasseur("Peinture_galva", "Peinture et galvanisation", f, [["Bain", `${$("galL").value} × ${$("gall").value} × ${$("galH").value} mm · charge maxi ${$("galP").value} kg`]]);
+}
+
+// =====================================================================
+//  MONTAGE · 6. TRANSPORT & LEVAGE
+// =====================================================================
+let resTr = null;
+async function analyserTransport(){
+  const items = await lireItems($("trPerim").value, { niveau: "assemblages" });
+  const boites = await lireBoites(items);
+  const L1 = +$("trL1").value, L2 = +$("trL2").value, La = +$("trLa").value, H = +$("trH").value, P = +$("trP").value;
+  const res = items.map(it => {
+    const b = dimsColis(it, boites.get(cle(it))), kg = kgDe(it);
+    if (!b) return { it, cat: "?", motif: "dimensions inconnues" };
+    const [h, l, L] = b.ext, motifs = []; let cat = "ok";
+    if (L > L1) { cat = "long"; motifs.push(`longueur ${nombreFr(L, 0)} mm`); }
+    if (L > L2 || l > La || h > H) { cat = "hors"; if (L > L2) motifs.push(`> ${L2} mm`); if (l > La) motifs.push(`largeur ${nombreFr(l, 0)} mm`); if (h > H) motifs.push(`hauteur ${nombreFr(h, 0)} mm`); }
+    const lourd = kg > P; if (lourd) motifs.push(`poids ${fmtKg(kg)}`);
+    if (b.incline && motifs.length) motifs.push("pièce inclinée : section estimée");
+    return { it, cat, lourd, motif: motifs.join(" · "), b, kg };
+  });
+  resTr = { res, note: items.note };
+  const c = k => res.filter(r => r.cat === k), lourds = res.filter(r => r.lourd);
+  const z = $("trRes");
+  z.innerHTML = (items.note ? `<div class="resume">${esc(items.note)}</div>` : "") + `<div class="kpi">
+    <div data-k="ok"><b style="color:${COUL.vert}">${c("ok").length}</b><span>standard</span></div>
+    <div data-k="long"><b style="color:${COUL.orange}">${c("long").length}</b><span>&gt; ${L1 / 1000} m (semi)</span></div>
+    <div data-k="hors"><b style="color:${COUL.rouge}">${c("hors").length}</b><span>convoi except.</span></div>
+    <div data-k="lourd"><b style="color:${COUL.violet}">${lourds.length}</b><span>&gt; capacité levage</span></div></div>`;
+  const pb = res.filter(r => r.cat !== "ok" || r.lourd).sort((a, b) => b.kg - a.kg);
+  const lignes = pb.map(r => ({ items: [r.it], cells: [{ html: `<span class="pastille" style="background:${r.cat === "hors" ? COUL.rouge : r.lourd ? COUL.violet : COUL.orange}"></span>${esc(rep(r.it))}` }, r.b ? N(r.b.ext[2], 0) : "", r.b ? N(r.b.ext[1], 0) : "", N(r.kg, 0), r.motif] }));
+  if (lignes.length) { z.innerHTML += tableHtml(["Repère", "Long. (mm)", "Larg. (mm)", "Poids (kg)", "Motif"], lignes); brancherLignes(z, lignes); }
+  const lourdMax = res.slice().sort((a, b) => b.kg - a.kg)[0];
+  if (lourdMax) z.innerHTML += `<div class="resume">Colis le plus lourd : ${esc(rep(lourdMax.it))} — ${fmtKg(lourdMax.kg)} · ${res.length} colis analysés. Dimensions tirées de l'encombrement 3D : un assemblage incliné dans le modèle peut paraître plus large qu'une fois couché sur le camion.</div>`;
+  brancherLignes(z, lignes);
+  const cat = { ok: c("ok"), long: c("long"), hors: c("hors"), lourd: lourds };
+  z.querySelectorAll(".kpi div").forEach(d => d.onclick = () => { const l = cat[d.dataset.k]; if (l.length) selectionnerDans3D(grouperIds(l.map(r => r.it)), true); });
+  await colorerGroupes([{ items: c("ok").map(r => r.it), couleur: COUL.vert }, { items: c("long").map(r => r.it), couleur: COUL.orange }, { items: lourds.map(r => r.it), couleur: COUL.violet }, { items: c("hors").map(r => r.it), couleur: COUL.rouge }]);
+  $("btnTrXlsx").disabled = false;
+}
+async function exportTransport(){
+  const r = resTr; if (!r) return;
+  const lib = { ok: "Standard", long: "Semi / plateau extensible", hors: "Convoi exceptionnel", "?": "Inconnu" };
+  const tri = r.res.slice().sort((a, b) => (b.kg || 0) - (a.kg || 0));
+  await exportClasseur("Transport_levage", "Transport et levage", [{
+    nom: "Colis", lignes: tri.map(x => [rep(x.it), profilDe(x.it), x.b ? Math.round(x.b.ext[2]) : "", x.b ? Math.round(x.b.ext[1]) : "", x.b ? Math.round(x.b.ext[0]) : "", Math.round(x.kg || 0), lib[x.cat] + (x.lourd ? " + levage lourd" : ""), x.motif]),
+    couleurs: tri.map(x => x.cat === "hors" ? "FFD62828" : x.lourd ? "FF7B2CBF" : x.cat === "long" ? "FFC2410C" : null),
+    colonnes: [{ lib: "Repère" }, { lib: "Profil princ.", larg: 16 }, { lib: "Long. (mm)", fmt: "#,##0" }, { lib: "Larg. (mm)", fmt: "#,##0" }, { lib: "Haut. (mm)", fmt: "#,##0" }, { lib: "Poids (kg)", fmt: "#,##0" }, { lib: "Transport", larg: 30 }, { lib: "Motif", larg: 40 }],
+    total: ["TOTAL", tri.length + " colis", "", "", "", Math.round(tri.reduce((s, x) => s + (x.kg || 0), 0)), "", ""]
+  }], [["Seuils", `Longueur ${$("trL1").value} / ${$("trL2").value} mm · largeur ${$("trLa").value} mm · hauteur ${$("trH").value} mm · levage ${$("trP").value} kg`]]);
+}
+
+// =====================================================================
+//  MONTAGE · 7. PHASES DE MONTAGE
+// =====================================================================
+let resPh = null, lecturePh = false;
+async function analyserPhases(){
+  const k = $("phCle").value.trim() || "PHASE";
+  const items = await lireItems("tous");
+  const g = new Map();
+  items.forEach(it => { const v = valeurChamp(it.d, { cle: k }).txt || "— sans phase"; if (!g.has(v)) g.set(v, []); g.get(v).push(it); });
+  const phases = [...g.keys()].sort((a, b) => a.startsWith("—") ? 1 : b.startsWith("—") ? -1 : trin(a, b)).map(v => ({ v, items: g.get(v), kg: g.get(v).reduce((s, it) => s + kgDe(it), 0) }));
+  const tot = phases.reduce((s, p) => s + p.kg, 0) || 1;
+  let cum = 0; phases.forEach(p => { cum += p.kg; p.cum = cum / tot; });
+  resPh = { phases, k, tot };
+  const z = $("phRes");
+  if (phases.length === 1 && phases[0].v.startsWith("—")) { z.innerHTML = `<div class="alerte">Aucune propriété « ${esc(k)} » dans l'IFC. Essayez une autre clé (ex. LOT, SEQUENCE…) — bouton « Lire les propriétés » dans ⚙.</div>`; return; }
+  const lignes = phases.map((p, i) => ({ items: p.items, cells: [p.v, N(p.items.length, 0), N(p.kg / 1000, 2), N(p.kg / tot * 100, 1, " %"),
+    { html: `<div class="barre" style="width:70px"><i style="width:${Math.round(p.cum * 100)}%"></i></div>` }, { html: `<button class="btn petit" data-iso="${i}">Isoler</button> <button class="btn sec petit" data-cum="${i}">Jusqu'ici</button>` }] }));
+  z.innerHTML = tableHtml(["Phase", "Nb", "Poids (t)", "%", "Cumul", ""], lignes, ["Total", String(items.length), nombreFr(tot / 1000, 2), "100 %", "", ""]);
+  brancherLignes(z, lignes);
+  z.querySelectorAll("[data-iso]").forEach(b => b.onclick = e => { e.stopPropagation(); montrerPhase(+b.dataset.iso, false); });
+  z.querySelectorAll("[data-cum]").forEach(b => b.onclick = e => { e.stopPropagation(); montrerPhase(+b.dataset.cum, true); });
+  $("btnPhPlay").disabled = false; $("btnPhVues").disabled = false;
+}
+async function montrerPhase(i, cumul){
+  if (modeDemo || !api || !resPh) { etat(`Démo : phase ${resPh.phases[i].v}`); return; }
+  const ph = resPh.phases;
+  await api.viewer.setObjectState(undefined, { visible: false, color: "reset" });
+  const avant = cumul ? ph.slice(0, i).flatMap(p => p.items) : [];
+  if (avant.length) await api.viewer.setObjectState({ modelObjectIds: grouperIds(avant) }, { visible: true, color: "#BDBDBD" });
+  await api.viewer.setObjectState({ modelObjectIds: grouperIds(ph[i].items) }, { visible: true, color: COUL.rouille });
+  etat(`Phase ${ph[i].v} (${i + 1}/${ph.length})`);
+}
+async function lireMontage(){
+  if (lecturePh) { lecturePh = false; return; }
+  lecturePh = true; $("btnPhPlay").textContent = "■ Arrêter";
+  try {
+    for (let i = 0; i < resPh.phases.length && lecturePh; i++) {
+      await montrerPhase(i, true);
+      await new Promise(r => setTimeout(r, +$("phVitesse").value));
+    }
+  } finally { lecturePh = false; $("btnPhPlay").textContent = "▶ Lecture du montage"; }
+}
+async function creerVuesPhases(){
+  if (!resPh) return;
+  if (!confirm(`Créer ${resPh.phases.length} vue(s) Connect (une par phase, montage cumulé) ?`)) return;
+  if (modeDemo || !api) { alert("Démo : les vues seraient créées dans Connect."); return; }
+  for (let i = 0; i < resPh.phases.length; i++) {
+    await montrerPhase(i, true);
+    try { await api.view.createView({ name: `Montage — ${resPh.k} ${resPh.phases[i].v} (${i + 1}/${resPh.phases.length})`, description: `Cumul ${Math.round(resPh.phases[i].cum * 100)} % du tonnage — extension BCMN` }); }
+    catch(e) { console.warn(e); alert("Création de vue impossible (droits du projet ?)."); return; }
+  }
+  alert("Vues créées : panneau Vues de Connect.");
+}
+
+// =====================================================================
+//  MONTAGE · 8. AVANCEMENT
+// =====================================================================
+const STATUTS = [
+  { c: "NC", lib: "Non commencé", coul: "#C8C8C8" }, { c: "DES", lib: "Dessiné", coul: "#4363D8" }, { c: "FAB", lib: "Fabriqué", coul: "#F58231" },
+  { c: "PEI", lib: "Peint / galva", coul: "#F2C230" }, { c: "EXP", lib: "Expédié", coul: "#911EB4" }, { c: "MON", lib: "Monté", coul: "#2E9E44" }
+];
+let cleAv = null, donneesAv = {};
+async function chargerAvancement(){
+  if (cleAv) return;
+  let pid = "demo"; if (!modeDemo && api) { try { pid = (await api.project.getProject()).id; } catch(e){} }
+  cleAv = "bcmn-avancement-" + pid;
+  try { donneesAv = JSON.parse(localStorage.getItem(cleAv) || "{}"); } catch(e) { donneesAv = {}; }
+}
+function sauverAvancement(){ try { localStorage.setItem(cleAv, JSON.stringify(donneesAv)); } catch(e){} }
+const cleRep = it => repA(it) || repP(it) || ("ID" + it.obj.id);
+const statutDe = it => (donneesAv[cleRep(it)] || {}).s || "NC";
+async function marquerSelection(){
+  await chargerAvancement();
+  const sel = (await lireSelection()).map(s => ({ modelId: s.modelId, ids: s.objectRuntimeIds || [] }));
+  if (!sel.some(s => s.ids.length)) { alert("Sélectionnez d'abord des pièces dans la 3D."); return; }
+  const items = await lireItems(null, { groupes: sel });
+  const s = $("avStatut").value, date = new Date().toISOString().slice(0, 10);
+  const reps = new Set(items.map(cleRep));
+  reps.forEach(r => donneesAv[r] = { s, date });
+  sauverAvancement();
+  etat(`${reps.size} repère(s) → ${STATUTS.find(x => x.c === s).lib}`);
+  await afficherAvancement();
+}
+async function afficherAvancement(){
+  await chargerAvancement();
+  const items = await lireItems("tous");
+  const tot = items.reduce((s, it) => s + kgDe(it), 0) || 1;
+  const par = STATUTS.map(st => { const l = items.filter(it => statutDe(it) === st.c); return { st, items: l, kg: l.reduce((s, it) => s + kgDe(it), 0) }; });
+  const rang = c => STATUTS.findIndex(x => x.c === c);
+  const auMoins = c => items.filter(it => rang(statutDe(it)) >= rang(c)).reduce((s, it) => s + kgDe(it), 0) / tot * 100;
+  const z = $("avRes");
+  z.innerHTML = `<div class="kpi"><div><b>${nombreFr(auMoins("FAB"), 0)} %</b><span>fabriqué</span></div><div><b>${nombreFr(auMoins("EXP"), 0)} %</b><span>expédié</span></div><div><b style="color:${COUL.vert}">${nombreFr(auMoins("MON"), 0)} %</b><span>monté</span></div></div>`;
+  const lignes = par.map(p => ({ items: p.items, cells: [{ html: `<span class="pastille" style="background:${p.st.coul}"></span>${esc(p.st.lib)}` }, N(p.items.length, 0), N(p.kg / 1000, 2), N(p.kg / tot * 100, 1, " %")] }));
+  z.innerHTML += tableHtml(["Statut", "Pièces", "Poids (t)", "%"], lignes, ["Total", String(items.length), nombreFr(tot / 1000, 2), "100 %"]) + '<div class="resume">% calculés sur le tonnage. Clic sur un statut : sélection des pièces.</div>';
+  brancherLignes(z, lignes);
+  await colorerGroupes(par.map(p => ({ items: p.items, couleur: p.st.coul })), false);
+}
+function lignesAvancement(){ return Object.keys(donneesAv).sort(trin).map(r => [r, (STATUTS.find(x => x.c === donneesAv[r].s) || {}).lib || donneesAv[r].s, donneesAv[r].date || ""]); }
+async function exportAvancement(csv){
+  await chargerAvancement();
+  const l = lignesAvancement();
+  if (!l.length) { alert("Aucun statut saisi pour ce projet."); return; }
+  if (csv) { telecharger(new Blob(["﻿repère;statut;date\r\n" + l.map(x => x.join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), "Avancement_BCMN.csv"); return; }
+  await exportClasseur("Avancement", "Avancement de l'affaire", [{ nom: "Avancement", lignes: l, colonnes: [{ lib: "Repère", larg: 16 }, { lib: "Statut", larg: 18 }, { lib: "Date", larg: 12 }] }]);
+}
+async function importerAvancement(f){
+  await chargerAvancement();
+  const txt = await f.text(); let n = 0, rejet = 0;
+  txt.split(/\r?\n/).forEach((ligne, i) => {
+    const c = ligne.split(/[;,\t]/).map(x => x.trim().replace(/^"|"$/g, ""));
+    if (!c[0] || (i === 0 && /rep/i.test(c[0]))) return;
+    const st = STATUTS.find(x => x.c.toLowerCase() === (c[1] || "").toLowerCase() || x.lib.toLowerCase().startsWith((c[1] || "").toLowerCase().slice(0, 4)));
+    if (!st || !c[1]) { rejet++; return; }
+    donneesAv[c[0]] = { s: st.c, date: c[2] || new Date().toISOString().slice(0, 10) }; n++;
+  });
+  sauverAvancement();
+  alert(`${n} statut(s) importé(s)` + (rejet ? ` · ${rejet} ligne(s) ignorée(s)` : ""));
+  await afficherAvancement();
+}
+
+// =====================================================================
+//  BRANCHEMENT DES MODULES
+// =====================================================================
+function brancherModules(){
+  // Pôles et onglets
+  const ouvrir = id => {
+    document.querySelectorAll("nav.sous button").forEach(x => x.classList.toggle("actif", x.dataset.onglet === id));
+    document.querySelectorAll("section").forEach(s => s.classList.toggle("actif", s.id === id));
+    if (id === "compar" && !$("cmpA").options.length) listerModeles();
+  };
+  document.querySelectorAll("#navPoles button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("#navPoles button").forEach(x => x.classList.toggle("actif", x === b));
+    document.querySelectorAll("nav.sous").forEach(n => n.style.display = n.dataset.pole === b.dataset.pole ? "flex" : "none");
+    const nav = document.querySelector(`nav.sous[data-pole="${b.dataset.pole}"]`);
+    ouvrir((nav.querySelector("button.actif") || nav.querySelector("button")).dataset.onglet);
+  });
+  document.querySelectorAll("nav.sous button").forEach(b => b.onclick = () => ouvrir(b.dataset.onglet));
+  // BE
+  $("btnRech").onclick = () => avecAttente($("btnRech"), rechercher);
+  $("rechTxt").onkeydown = e => { if (e.key === "Enter") $("btnRech").click(); };
+  $("btnReindex").onclick = () => { indexRech = null; avecAttente($("btnReindex"), async () => { indexRech = await lireItems("tous"); etat(`Index : ${indexRech.length} pièces`); }); };
+  $("btnRechReset").onclick = resetVue;
+  $("btnCtl").onclick = () => avecAttente($("btnCtl"), lancerControle);
+  $("btnCtlXlsx").onclick = () => avecAttente($("btnCtlXlsx"), exportControle);
+  $("btnCtlReset").onclick = resetVue;
+  $("btnCmp").onclick = () => avecAttente($("btnCmp"), comparer);
+  $("btnCmpModeles").onclick = listerModeles;
+  $("btnCmpXlsx").onclick = () => avecAttente($("btnCmpXlsx"), exportComparaison);
+  $("btnCmpReset").onclick = resetVue;
+  // ATELIER
+  $("btnDeb").onclick = () => avecAttente($("btnDeb"), calculerDebit);
+  $("btnDebXlsx").onclick = () => avecAttente($("btnDebXlsx"), exportDebit);
+  $("btnPei").onclick = () => avecAttente($("btnPei"), calculerPeinture);
+  $("btnGal").onclick = () => avecAttente($("btnGal"), controlerGalva);
+  $("btnPeiXlsx").onclick = () => avecAttente($("btnPeiXlsx"), exportPeinture);
+  $("btnPeiReset").onclick = resetVue;
+  // MONTAGE
+  $("btnTr").onclick = () => avecAttente($("btnTr"), analyserTransport);
+  $("btnTrXlsx").onclick = () => avecAttente($("btnTrXlsx"), exportTransport);
+  $("btnTrReset").onclick = resetVue;
+  $("btnPh").onclick = () => avecAttente($("btnPh"), analyserPhases);
+  $("btnPhPlay").onclick = lireMontage;
+  $("btnPhVues").onclick = () => avecAttente($("btnPhVues"), creerVuesPhases);
+  $("btnPhReset").onclick = () => { lecturePh = false; resetVue(); };
+  $("avStatut").innerHTML = STATUTS.map(s => `<option value="${s.c}">${esc(s.lib)}</option>`).join("");
+  $("avStatut").value = "FAB";
+  $("btnAvMarquer").onclick = () => avecAttente($("btnAvMarquer"), marquerSelection);
+  $("btnAv").onclick = () => avecAttente($("btnAv"), afficherAvancement);
+  $("btnAvReset").onclick = resetVue;
+  $("btnAvXlsx").onclick = () => avecAttente($("btnAvXlsx"), () => exportAvancement(false));
+  $("btnAvCsv").onclick = () => exportAvancement(true);
+  $("fichierAv").onchange = e => { const f = e.target.files[0]; if (f) importerAvancement(f); e.target.value = ""; };
+}
+
 // =====================================================================
 //  INITIALISATION
 // =====================================================================
 function brancherUI(){
-  document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-    document.querySelectorAll("nav button").forEach(x => x.classList.toggle("actif", x === b));
-    document.querySelectorAll("section").forEach(s => s.classList.toggle("actif", s.id === b.dataset.onglet));
-  });
   $("chk3d").onchange = async e => { cfg.bulle3d = e.target.checked; sauverCfg(); if (cfg.bulle3d) await bulle3D(dernierObjetsBulle); else await effacerBulles3D(); };
   $("btnEffacer3d").onclick = effacerBulles3D;
   remplirCriteres();
@@ -1318,7 +2346,13 @@ const DEMO = (() => {
       { name: "Material", properties: [P("Material", "STEEL/S235JR", 5)] }],
       boite: { min: { x: 0, y: 0, z: 0 }, max: { x: 0.3, y: 0.012, z: 0.4 } } }
   ];
-  return { objets, selection: [{ modelId: "demo", objectRuntimeIds: [1] }] };
+  // Indice B de démonstration : 1 profil changé, 1 longueur changée, 1 pièce supprimée, 1 ajoutée
+  const objetsB = JSON.parse(JSON.stringify(objets.filter(o => o.id !== 6)));
+  const pr = (o, n) => o.properties[0].properties.find(x => x.name === n);
+  pr(objetsB.find(o => o.id === 2), "PROFILE").value = "IPE450"; pr(objetsB.find(o => o.id === 2), "WEIGHT").value = 651;
+  pr(objetsB.find(o => o.id === 3), "LENGTH").value = 6250; pr(objetsB.find(o => o.id === 3), "WEIGHT").value = 552.4;
+  objetsB.push(obj(20, "IFCMEMBER", "B8", "90", "CONTREVENTEMENT", "L80*8", "S235JR", 4200, 40.7, "RAL 5012", 54));
+  return { objets, objetsB, selection: [{ modelId: "demo", objectRuntimeIds: [1] }] };
 })();
 function demarrerDemo(){
   modeDemo = true; etat("Mode démo");
@@ -1327,7 +2361,7 @@ function demarrerDemo(){
   z.innerHTML = `<b>Mode démo</b> (page ouverte hors Trimble Connect). Simuler un clic :
     <span class="chips">${DEMO.objets.map(o => `<span class="chip" data-id="${o.id}">${o.product.objectType ? "IFC ext. · " + o.product.objectType : o.properties[0].properties[1].value + " · " + o.properties[0].properties[3].value}</span>`).join("")}
     <span class="chip" data-id="tout">Tout</span></span>`;
-  document.querySelector("nav").after(z);
+  $("navs").after(z);
   z.querySelectorAll(".chip").forEach(c => c.onclick = () => {
     DEMO.selection = [{ modelId: "demo", objectRuntimeIds: c.dataset.id === "tout" ? DEMO.objets.map(o => o.id) : [+c.dataset.id] }];
     surSelection(DEMO.selection);
@@ -1336,6 +2370,7 @@ function demarrerDemo(){
 }
 
 brancherUI();
+brancherModules();
 connecter();
 </script>
 </body>
