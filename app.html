@@ -161,7 +161,7 @@
 <section id="bulle" class="actif">
   <div class="ligne">
     <label class="cb"><input type="checkbox" id="chk3d"> Bulle dans la 3D</label>
-    <button class="btn sec petit" id="btnEffacer3d">Effacer les bulles 3D</button>
+    <button class="btn sec petit" id="btnEffacer3d">Effacer bulles et étiquettes</button>
   </div>
   <div class="ligne">
     <label class="cb" style="margin:0"><input type="checkbox" id="chkSurPiece"> Nom du profil posé sur la pièce</label>
@@ -822,6 +822,7 @@ async function surSelection(selection){
     const total = (selection || []).reduce((n, s) => n + (s.objectRuntimeIds || []).length, 0);
     dernierTotalBulle = total;
     afficherBulle(objets, total);
+    if (cfg.bulleSurPiece) await etiqProfils(objets);
     if (cfg.bulle3d) await bulle3D(objets);
   } catch(e) { console.error(e); etat("Erreur lecture propriétés"); }
 }
@@ -863,13 +864,13 @@ function afficherBulle(objets, total){
 /** Annotations texte dans la 3D, ancrées au centre de chaque pièce */
 async function bulle3D(objets){
   if (modeDemo || !api) return;
-  await effacerBulles3D();
+  await effacerBulles3D(false);
   const appl = accordS235Session === true || !cfg.demander;
   const champs = champsActifs(cfg.bulle);
   const marques = [];
   const parModele = {};
-  const surPiece = !!cfg.bulleSurPiece;
-  objets.slice(0, surPiece ? 400 : 10).forEach(o => (parModele[o.modelId] = parModele[o.modelId] || []).push(o));
+  const surPiece = false;
+  objets.slice(0, 10).forEach(o => (parModele[o.modelId] = parModele[o.modelId] || []).push(o));
   for (const modelId of Object.keys(parModele)) {
     const liste = parModele[modelId];
     let boites = [];
@@ -910,13 +911,46 @@ async function etiqueterVisibles(){
   if (modeDemo || !api) { etat("Démo : étiquettes posées dans Connect"); return; }
   const items = await lireItems("visible");
   if (items.length > 400) alert(`${items.length} pièces visibles : seules les 400 premières seront étiquetées. Masquez une partie du modèle pour cibler une zone.`);
-  const ancien = cfg.bulleSurPiece; cfg.bulleSurPiece = true;
-  try { await bulle3D(items.slice(0, 400)); } finally { cfg.bulleSurPiece = ancien; }
+  await etiqProfils(items, 400);
 }
-async function effacerBulles3D(){
-  if (modeDemo || !api || !marquesBulle3d.length) return;
-  try { await api.markup.removeMarkups(marquesBulle3d); } catch(e){}
+async function effacerBulles3D(tout = true){
+  if (modeDemo || !api) return;
+  const ids = marquesBulle3d.concat(tout ? [...etiqProfil.values()] : []);
+  if (ids.length) { try { await api.markup.removeMarkups(ids); } catch(e){} }
   marquesBulle3d = [];
+  if (tout) etiqProfil.clear();
+}
+/** Nom du profil posé sur chaque pièce sélectionnée — les étiquettes s'ajoutent sélection après sélection */
+const etiqProfil = new Map();   // "modèle#objet" → id de l'annotation
+async function etiqProfils(objets, maxi = 400){
+  if (modeDemo || !api) return;
+  const neufs = objets.filter(o => !etiqProfil.has(o.modelId + "#" + o.obj.id)).slice(0, maxi);
+  if (!neufs.length) return;
+  const parModele = {};
+  neufs.forEach(o => (parModele[o.modelId] = parModele[o.modelId] || []).push(o));
+  const marques = [], cles = [];
+  for (const modelId of Object.keys(parModele)) {
+    const liste = parModele[modelId];
+    let boites = [];
+    for (let i = 0; i < liste.length; i += 500) {
+      try { boites = boites.concat(await api.viewer.getObjectBoundingBoxes(modelId, liste.slice(i, i + 500).map(o => o.obj.id)) || []); } catch(e){ console.warn(e); }
+    }
+    liste.forEach(o => {
+      const b = (boites.find(x => x.id === o.obj.id) || {}).boundingBox;
+      const prof = valeurChamp(o.d, CHAMPS.PROF).txt;
+      if (!b || !prof) return;
+      const cx = (b.min.x + b.max.x) / 2 * 1000, cy = (b.min.y + b.max.y) / 2 * 1000, dessus = b.max.z * 1000;
+      marques.push({ text: prof, color: COULEUR_ETIQ,
+        start: { positionX: cx, positionY: cy, positionZ: dessus + 5, modelId, objectId: o.obj.id },
+        end:   { positionX: cx, positionY: cy, positionZ: dessus + 40 } });
+      cles.push(modelId + "#" + o.obj.id);
+    });
+  }
+  if (!marques.length) return;
+  try {
+    const cree = await api.markup.addTextMarkup(marques);
+    (cree || []).forEach((m, i) => { if (m && m.id != null && cles[i]) etiqProfil.set(cles[i], m.id); });
+  } catch(e) { console.warn("Étiquette profil impossible", e); etat("Étiquette 3D non disponible"); }
 }
 
 // =====================================================================
@@ -2284,14 +2318,13 @@ function brancherModules(){
 //  INITIALISATION
 // =====================================================================
 function brancherUI(){
-  $("chk3d").onchange = async e => { cfg.bulle3d = e.target.checked; sauverCfg(); if (cfg.bulle3d) await bulle3D(dernierObjetsBulle); else await effacerBulles3D(); };
+  $("chk3d").onchange = async e => { cfg.bulle3d = e.target.checked; sauverCfg(); if (cfg.bulle3d) await bulle3D(dernierObjetsBulle); else await effacerBulles3D(false); };
   $("btnEffacer3d").onclick = effacerBulles3D;
   $("chkSurPiece").checked = !!cfg.bulleSurPiece;
   $("chkSurPiece").onchange = async e => {
     cfg.bulleSurPiece = e.target.checked;
-    if (cfg.bulleSurPiece) { cfg.bulle3d = true; $("chk3d").checked = true; }
     sauverCfg();
-    if (dernierObjetsBulle.length) await bulle3D(dernierObjetsBulle);
+    if (cfg.bulleSurPiece && dernierObjetsBulle.length) await etiqProfils(dernierObjetsBulle);
   };
   $("btnEtiqVisibles").onclick = () => avecAttente($("btnEtiqVisibles"), etiqueterVisibles);
   remplirCriteres();
