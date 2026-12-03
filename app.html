@@ -1202,7 +1202,7 @@ async function exportXlsx(){
     try {
       const ext = logoX.startsWith("data:image/png") ? "png" : "jpeg";
       const idImg = wb.addImage({ base64: logoX, extension: ext });
-      ws.addImage(idImg, { tl: { col: 0, row: 0 }, ext: { width: 152, height: 45 } });
+      ws.addImage(idImg, { tl: { col: 0, row: 0 }, ext: { width: 160, height: 43 } });
     } catch(e){}
   }
   ws.getRow(1).height = 40;
@@ -1642,7 +1642,7 @@ async function exportClasseur(prefixe, titre, feuilles, metaSup){
     const ws = wb.addWorksheet(f.nom.slice(0, 30), { pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
     const nc = Math.max(2, f.colonnes.length);
     const logoX = cfg.logo || LOGO_DEFAUT;
-    if (logoX) { try { const id = wb.addImage({ base64: logoX, extension: logoX.startsWith("data:image/png") ? "png" : "jpeg" }); ws.addImage(id, { tl: { col: 0, row: 0 }, ext: { width: 152, height: 45 } }); } catch(e){} }
+    if (logoX) { try { const id = wb.addImage({ base64: logoX, extension: logoX.startsWith("data:image/png") ? "png" : "jpeg" }); ws.addImage(id, { tl: { col: 0, row: 0 }, ext: { width: 160, height: 43 } }); } catch(e){} }
     ws.getRow(1).height = 40;
     const ct = Math.min(3, nc); if (nc > ct) ws.mergeCells(1, ct, 1, nc);
     const t = ws.getCell(1, ct); t.value = titre.toUpperCase() + " — BC MÉTALNORD"; t.font = { name: "Arial", size: 14, bold: true, color: { argb: BAUDIN } }; t.alignment = { vertical: "middle" };
