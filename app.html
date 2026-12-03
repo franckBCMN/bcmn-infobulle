@@ -163,6 +163,10 @@
     <label class="cb"><input type="checkbox" id="chk3d"> Bulle dans la 3D</label>
     <button class="btn sec petit" id="btnEffacer3d">Effacer les bulles 3D</button>
   </div>
+  <div class="ligne">
+    <label class="cb" style="margin:0"><input type="checkbox" id="chkSurPiece"> Nom du profil posé sur la pièce</label>
+    <button class="btn sec petit" id="btnEtiqVisibles" title="Pose le nom du profil sur toutes les pièces visibles (400 maxi)">Étiqueter les pièces visibles</button>
+  </div>
   <div class="blocCoul">
     <div class="ligne">
       <label class="cb" style="margin:0"><input type="checkbox" id="chkCouleurs"> Colorer la 3D par</label>
@@ -432,7 +436,7 @@
   <div id="avRes"></div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.4</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.5</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -864,15 +868,27 @@ async function bulle3D(objets){
   const champs = champsActifs(cfg.bulle);
   const marques = [];
   const parModele = {};
-  objets.slice(0, 10).forEach(o => (parModele[o.modelId] = parModele[o.modelId] || []).push(o));
+  const surPiece = !!cfg.bulleSurPiece;
+  objets.slice(0, surPiece ? 400 : 10).forEach(o => (parModele[o.modelId] = parModele[o.modelId] || []).push(o));
   for (const modelId of Object.keys(parModele)) {
     const liste = parModele[modelId];
     let boites = [];
-    try { boites = await api.viewer.getObjectBoundingBoxes(modelId, liste.map(o => o.obj.id)); } catch(e){ console.warn(e); }
+    for (let i = 0; i < liste.length; i += 500) {
+      try { boites = boites.concat(await api.viewer.getObjectBoundingBoxes(modelId, liste.slice(i, i + 500).map(o => o.obj.id)) || []); } catch(e){ console.warn(e); }
+    }
     liste.forEach(o => {
       const b = (boites.find(x => x.id === o.obj.id) || {}).boundingBox;
       if (!b) return;
       const cx = (b.min.x + b.max.x) / 2 * 1000, cy = (b.min.y + b.max.y) / 2 * 1000, cz = (b.min.z + b.max.z) / 2 * 1000;
+      if (surPiece) {
+        // Étiquette « dans le fer » : nom du profil seul, posé au milieu de la face supérieure, sans ligne de rappel
+        const prof = valeurChamp(o.d, CHAMPS.PROF).txt; if (!prof) return;
+        const dessus = b.max.z * 1000 + 5;
+        marques.push({ text: prof, color: COULEUR_ETIQ,
+          start: { positionX: cx, positionY: cy, positionZ: dessus, modelId, objectId: o.obj.id },
+          end:   { positionX: cx, positionY: cy, positionZ: dessus + 1 } });
+        return;
+      }
       const haut = b.max.z * 1000 + 600;
       const texte = champs.map(c => valeurChamp(o.d, c, appl).txt).filter(Boolean).join("  ·  ");
       marques.push({
@@ -887,6 +903,15 @@ async function bulle3D(objets){
     const cree = await api.markup.addTextMarkup(marques);
     marquesBulle3d = (cree || []).map(m => m.id).filter(x => x != null);
   } catch(e) { console.warn("Annotation 3D impossible", e); etat("Bulle 3D non disponible"); }
+}
+const COULEUR_ETIQ = { r: 17, g: 17, b: 17, a: 255 };
+/** Étiquette le nom du profil sur toutes les pièces visibles */
+async function etiqueterVisibles(){
+  if (modeDemo || !api) { etat("Démo : étiquettes posées dans Connect"); return; }
+  const items = await lireItems("visible");
+  if (items.length > 400) alert(`${items.length} pièces visibles : seules les 400 premières seront étiquetées. Masquez une partie du modèle pour cibler une zone.`);
+  const ancien = cfg.bulleSurPiece; cfg.bulleSurPiece = true;
+  try { await bulle3D(items.slice(0, 400)); } finally { cfg.bulleSurPiece = ancien; }
 }
 async function effacerBulles3D(){
   if (modeDemo || !api || !marquesBulle3d.length) return;
@@ -2261,6 +2286,14 @@ function brancherModules(){
 function brancherUI(){
   $("chk3d").onchange = async e => { cfg.bulle3d = e.target.checked; sauverCfg(); if (cfg.bulle3d) await bulle3D(dernierObjetsBulle); else await effacerBulles3D(); };
   $("btnEffacer3d").onclick = effacerBulles3D;
+  $("chkSurPiece").checked = !!cfg.bulleSurPiece;
+  $("chkSurPiece").onchange = async e => {
+    cfg.bulleSurPiece = e.target.checked;
+    if (cfg.bulleSurPiece) { cfg.bulle3d = true; $("chk3d").checked = true; }
+    sauverCfg();
+    if (dernierObjetsBulle.length) await bulle3D(dernierObjetsBulle);
+  };
+  $("btnEtiqVisibles").onclick = () => avecAttente($("btnEtiqVisibles"), etiqueterVisibles);
   remplirCriteres();
   const montrerCoul = on => ["optCoul", "btnsCoul"].forEach(id => $(id).style.display = on ? "flex" : "none");
   $("chkCouleurs").onchange = async e => { montrerCoul(e.target.checked); if (e.target.checked) await appliquerCouleurs(); else await reinitCouleurs(); };
