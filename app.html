@@ -457,6 +457,15 @@
       Ses exports CSV d'avancement se relisent ici avec <b>Importer CSV</b>.<br>
       <a href="chantier/" target="_blank" rel="noopener">Ouvrir BCMN Chantier ↗</a></div>
   </div>
+  <h3>📇 Intervenants à prévenir (mail / WhatsApp)</h3>
+  <div class="ligne">
+    <button class="btn sec petit" id="btnInterv">Lire l'équipe du projet</button>
+    <button class="btn sec petit" id="btnIntervExport">Exporter pour BCMN Chantier</button>
+  </div>
+  <textarea id="intervColle" rows="2" style="width:100%;box-sizing:border-box;font-size:12px;font-family:inherit;margin-top:4px" placeholder="… ou collez des adresses mail (une par ligne, ou séparées par ; ) puis « Ajouter »"></textarea>
+  <div class="ligne"><button class="btn sec petit" id="btnIntervColle">Ajouter les adresses collées</button></div>
+  <div id="intervListe"></div>
+  <div class="resume">Liste lue dans l'équipe du projet Trimble Connect (noms + mails). Complétez les téléphones (WhatsApp) et les rôles, puis exportez le fichier <b>Intervenants_….json</b> et envoyez-le au téléphone du chef de chantier : BCMN Chantier › Échanges › Annuaire › Importer (BE).</div>
 </section>
 
 <!-- ===================== RENDU 3D ===================== -->
@@ -478,7 +487,7 @@
   <div class="resume">Le fichier IFC est lu dans votre navigateur : il n'est envoyé sur aucun serveur.</div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.14</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.15</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -2240,6 +2249,61 @@ async function creerVuesPhases(){
   alert("Vues créées : panneau Vues de Connect.");
 }
 
+
+// =====================================================================
+//  MONTAGE · INTERVENANTS (pour les notifications de BCMN Chantier)
+// =====================================================================
+let jetonTC = null, intervenants = [];
+const ROLES_INT = ["BE", "Conducteur de travaux", "Chef de chantier", "Atelier", "Montage", "Client / MOE", "Autre"];
+async function obtenirJeton(){
+  if (jetonTC) return jetonTC;
+  const r = await api.extension.requestPermission("accesstoken");
+  if (r && typeof r === "string" && r.length > 60) jetonTC = r;            // certaines versions renvoient directement le jeton
+  for (let i = 0; i < 40 && !jetonTC; i++) await new Promise(ok => setTimeout(ok, 250));   // sinon il arrive par l'événement « extension.accessToken »
+  if (!jetonTC) throw new Error("accès refusé ou non accordé (statut : " + r + ")");
+  return jetonTC;
+}
+async function lireEquipe(){
+  if (modeDemo || !api) return [{ nom: "Franck Maniez", email: "f.maniez@bcmetalnord.fr", role: "BE" }, { nom: "Chef de chantier", email: "chantier@bcmetalnord.fr", role: "Chef de chantier" }, { nom: "Client", email: "client@exemple.fr", role: "Client / MOE" }];
+  const projet = await api.project.getProject(), jeton = await obtenirJeton();
+  const loc = String(projet.location || projet.region || "").toLowerCase();
+  // serveur régional du projet (Europe = app21) puis les autres
+  const hotes = ["app21", "app", "app31", "app32"].sort((a, b) => ((loc.includes("eu") && b === "app21") || (loc.includes("north") && b === "app")) - ((loc.includes("eu") && a === "app21") || (loc.includes("north") && a === "app")));
+  let derniere = null;
+  for (const h of hotes) for (const chemin of ["users", "members"]) {
+    try {
+      const rep = await fetch(`https://${h}.connect.trimble.com/tc/api/2.0/projects/${projet.id}/${chemin}`, { headers: { Authorization: "Bearer " + jeton } });
+      if (!rep.ok) { derniere = h + "/" + chemin + " → HTTP " + rep.status; continue; }
+      const d = await rep.json(), l = Array.isArray(d) ? d : (d.items || d.users || d.members || []);
+      if (!l.length) continue;
+      return l.map(u => ({ nom: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.name || u.userName || "", email: (u.email || u.emailAddress || "").toLowerCase(),
+        role: /admin/i.test(u.role || "") ? "BE" : "Autre", tel: u.phone || u.phoneNumber || "" })).filter(u => u.email);
+    } catch (e) { derniere = h + "/" + chemin + " → " + (e.message || e); }
+  }
+  throw new Error("équipe illisible par l'API (" + derniere + ")");
+}
+function afficherIntervenants(){
+  const z = $("intervListe");
+  if (!intervenants.length) { z.innerHTML = ""; return; }
+  z.innerHTML = '<table class="tab" style="width:100%;font-size:11.5px;border-collapse:collapse"><tr style="background:#1F4E8C;color:#fff"><th></th><th style="text-align:left">Nom / mail</th><th>Téléphone</th><th>Rôle</th></tr>' +
+    intervenants.map((c, i) => `<tr style="border-bottom:1px solid #e5e7eb"><td><input type="checkbox" data-ic="${i}" ${c.garder !== false ? "checked" : ""}></td>
+      <td><b>${esc(c.nom || "—")}</b><br><span style="color:#6B7280">${esc(c.email)}</span></td>
+      <td><input data-it="${i}" value="${esc(c.tel || "")}" placeholder="06…" style="width:92px;font-size:11.5px"></td>
+      <td><select data-ir="${i}" style="font-size:11px;max-width:96px">${ROLES_INT.map(r => `<option ${r === c.role ? "selected" : ""}>${r}</option>`).join("")}</select></td></tr>`).join("") + "</table>";
+  z.querySelectorAll("[data-ic]").forEach(x => x.onchange = () => intervenants[+x.dataset.ic].garder = x.checked);
+  z.querySelectorAll("[data-it]").forEach(x => x.oninput = () => intervenants[+x.dataset.it].tel = x.value.trim());
+  z.querySelectorAll("[data-ir]").forEach(x => x.onchange = () => intervenants[+x.dataset.ir].role = x.value);
+}
+function fusionnerIntervenants(l){ let n = 0; l.forEach(c => { if (!c.email || intervenants.some(x => x.email === c.email)) return; intervenants.push(c); n++; }); afficherIntervenants(); return n; }
+async function exporterIntervenants(){
+  const l = intervenants.filter(c => c.garder !== false);
+  if (!l.length) { alert("Aucun intervenant : lisez l'équipe du projet ou collez des adresses."); return; }
+  let projet = "projet"; try { if (!modeDemo && api) projet = (await api.project.getProject()).name || projet; } catch(e){}
+  const ab = r => ({ probleme: !/client/i.test(r), bilan: /^BE$|conduct|client|chef/i.test(r) });
+  telecharger(new Blob([JSON.stringify({ format: "bcmn-contacts", version: 1, projet, date: new Date().toISOString(), contacts: l.map(c => ({ nom: c.nom, email: c.email, tel: c.tel || "", role: c.role, ab: ab(c.role) })) }, null, 1)], { type: "application/json" }),
+    "Intervenants_" + projet.replace(/[^\w\-]+/g, "_") + ".json");
+}
+
 // =====================================================================
 //  MONTAGE · 8. AVANCEMENT
 // =====================================================================
@@ -2394,6 +2458,11 @@ function brancherModules(){
   $("btnAvXlsx").onclick = () => avecAttente($("btnAvXlsx"), () => exportAvancement(false));
   $("btnAvCsv").onclick = () => exportAvancement(true);
   $("btnAvEffacer").onclick = effacerAvancement;
+  $("btnInterv").onclick = async () => { etat("Lecture de l'équipe du projet…"); try { const n = fusionnerIntervenants(await lireEquipe()); etat(n + " intervenant(s) lu(s) dans l'équipe du projet"); }
+    catch (e) { console.warn(e); alert("Impossible de lire l'équipe automatiquement : " + (e.message || e) + "\n\nSolution : dans Trimble Connect, onglet Équipe, copiez les adresses mail et collez-les dans la zone prévue."); } };
+  $("btnIntervColle").onclick = () => { const l = ($("intervColle").value.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || []).map(m => ({ nom: "", email: m.toLowerCase(), role: "Autre" }));
+    const n = fusionnerIntervenants(l); $("intervColle").value = ""; etat(n + " adresse(s) ajoutée(s)"); };
+  $("btnIntervExport").onclick = exporterIntervenants;
   $("fichierAv").onchange = e => { const f = e.target.files[0]; if (f) importerAvancement(f); e.target.value = ""; };
 }
 
@@ -2461,6 +2530,7 @@ async function connecter(){
     api = await TrimbleConnectWorkspace.connect(window.parent, (evt, args) => {
       if (evt === "viewer.onSelectionChanged") surSelection(args && args.data);
       if (evt === "extension.command") { /* commande de menu : rien à faire */ }
+      if (evt === "extension.accessToken") jetonTC = args && args.data;
     }, 30000);
     etat("Connecté");
     try { surSelection(await api.viewer.getSelection()); } catch(e){}

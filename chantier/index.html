@@ -58,9 +58,27 @@ body.panneau #vues{opacity:0;pointer-events:none}
 @media (min-width:760px){body.panneau #vues{opacity:1;pointer-events:auto;right:452px}}
 #vues button{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.95);box-shadow:0 2px 6px rgba(20,36,59,.15);font-size:12px;font-weight:700;color:var(--baudin)}
 /* ---------- bandeau saisie rapide ---------- */
-#rapide{position:fixed;left:10px;right:10px;z-index:25;top:calc(var(--sat) + 100px);display:none;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;color:#fff;box-shadow:0 4px 14px rgba(20,36,59,.25)}
+#rapide{position:fixed;left:10px;right:10px;z-index:25;top:calc(var(--sat) + 100px);display:none;flex-direction:column;gap:8px;padding:10px 12px;border-radius:14px;color:#fff;box-shadow:0 4px 14px rgba(20,36,59,.25)}
+#rapide .l1{display:flex;align-items:center;gap:10px}
 #rapide b{flex:1;font-size:14px}
-#rapide button{background:rgba(255,255,255,.22);padding:8px 12px;border-radius:10px;font-weight:700}
+#rapide .l1 button{background:rgba(255,255,255,.22);padding:8px 12px;border-radius:10px;font-weight:700}
+.granu{display:flex;background:rgba(0,0,0,.18);border-radius:11px;padding:3px;gap:3px}
+.granu button{flex:1;padding:8px 4px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.85)}
+.granu button.on{background:#fff;color:var(--nuit)}
+#zoneRect{position:fixed;z-index:24;border:2px dashed #fff;background:rgba(7,120,200,.18);box-shadow:0 0 0 1px rgba(20,36,59,.5);display:none;pointer-events:none;border-radius:4px}
+.note.pb{background:#FDECEA;border-left:4px solid var(--rouge)}
+.note.pb.leve{background:#EAF6EC;border-left-color:var(--vert)}
+.note .etat{display:inline-block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--rouge);margin-right:6px}
+.note.leve .etat{color:var(--vert)}
+.contact{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--trait)}
+.contact input[type=checkbox]{width:22px;height:22px;accent-color:var(--baudin);flex:none}
+.contact .t{flex:1;min-width:0}.contact .t b{display:block}.contact .t small{display:block;color:var(--gris);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.tags span{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--fond);color:var(--gris)}
+.champ{display:block;margin:8px 0}.champ small{display:block;font-size:12px;color:var(--gris);font-weight:700;margin-bottom:3px}
+.champ input,.champ select{width:100%;padding:11px 12px;border-radius:11px;border:1.5px solid var(--trait);font-size:16px;background:#fff}
+#dlg .boite{max-height:88vh;overflow-y:auto}
+.envoi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btn.wa{background:#25D366;color:#fff}
 /* ---------- barre d'onglets ---------- */
 #onglets{position:fixed;left:0;right:0;bottom:0;z-index:40;height:calc(var(--nav) + var(--sab));padding-bottom:var(--sab);display:flex;
   background:#fff;border-top:1px solid var(--trait)}
@@ -172,6 +190,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris
 #toast{position:fixed;left:50%;transform:translate(-50%,-14px);z-index:70;top:calc(var(--sat) + 104px);background:var(--nuit);color:#fff;border-radius:14px;
   padding:11px 14px;font-size:14px;display:flex;align-items:center;gap:12px;opacity:0;pointer-events:none;transition:all .22s;max-width:92vw}
 #toast.vu{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+body.rapideOn #toast{top:calc(var(--sat) + 196px)}
+body.rapideOn #legende{top:calc(var(--sat) + 196px)}
 #toast button{color:#7FC1FF;font-weight:800}
 #menu{position:fixed;z-index:80;inset:0;background:rgba(20,36,59,.35);display:none}
 #menu .boite{position:absolute;right:10px;top:calc(var(--sat) + 54px);background:#fff;border-radius:16px;min-width:250px;box-shadow:0 12px 30px rgba(20,36,59,.25);overflow:hidden}
@@ -204,6 +224,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris
   <button class="puce" data-col="livraison">Livraison</button>
   <button class="puce" data-col="profil">Profils</button>
   <button class="puce" data-col="phase">Phases</button>
+  <button class="puce" data-col="probleme">⚠ Problèmes</button>
   <button class="puce" data-col="neutre">Neutre</button>
   <button class="puce alerte cache" id="btnToutAfficher">✕ Tout afficher</button>
 </div>
@@ -213,7 +234,9 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris
   <button id="vDessus" aria-label="Vue de dessus">Dess.</button>
   <button id="vSel" aria-label="Cadrer la sélection">◎</button>
 </div>
-<div id="rapide"><b id="rapideTxt"></b><button id="rapideFin">Terminer</button></div>
+<div id="rapide"><div class="l1"><b id="rapideTxt"></b><button id="rapideFin">Terminer</button></div>
+  <div class="granu" id="granu"><button data-g="piece">Pièce</button><button data-g="assemblage" class="on">Assemblage</button><button data-g="phase">Phase</button><button data-g="zone">▢ Zone</button></div></div>
+<div id="zoneRect"></div>
 
 <!-- ============ Fiche pièce ============ -->
 <section class="feuille" id="fiche">
@@ -245,10 +268,9 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris
     <div class="jauge" id="jAv"></div>
     <div class="barres" id="bAv"></div>
     <h3>Saisie rapide</h3>
-    <p class="aide">Choisissez un statut, puis touchez les pièces dans la 3D : le statut est posé à chaque touche.</p>
+    <p class="aide">1. Choisissez un statut (ou ⚠ Problème). 2. En haut de l'écran, choisissez la portée : <b>Pièce</b> seule, <b>Assemblage</b> entier (poteau + platine…), <b>Phase</b> entière (zone de montage de l'IFC) ou <b>▢ Zone</b> (tracez un rectangle au doigt sur la 3D). 3. Touchez la 3D.</p>
     <div class="pinceaux" id="pinceaux"></div>
-    <label class="interrupteur"><input type="checkbox" id="avAssemblage" checked> Appliquer à toute la pièce assemblée (poteau + platine…)</label>
-    <p class="aide">Pour la saisie des pièces une à une, décochez la case. Les statuts sont compatibles avec l'onglet Avancement de l'extension Trimble Connect (export / import CSV).</p>
+    <p class="aide">Statuts compatibles avec l'onglet Avancement de l'extension Trimble Connect (export / import CSV). En fin de saisie, « Prévenir » envoie le bilan par mail ou WhatsApp.</p>
   </div>
 </section>
 
@@ -283,6 +305,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris
       <div class="btns"><button class="btn prim" id="exAv">⬇ Exporter CSV</button><label class="btn contour">⬆ Importer CSV<input type="file" id="imAv" accept=".csv,.txt,text/csv" hidden></label></div></div>
     <div class="carte"><h4>Livraison</h4><p>Liste des colis par repère d'assemblage, reçus ou non, avec date et poids.</p>
       <div class="btns"><button class="btn prim" id="exLiv">⬇ Exporter CSV</button><span></span></div></div>
+    <div class="carte"><h4>📣 Prévenir les intervenants</h4><p id="nbContacts">Bilan du jour (monté, reçu, problèmes) par mail ou WhatsApp, aux intervenants de l'annuaire.</p>
+      <div class="btns"><button class="btn prim" id="btnBilan">📣 Envoyer le bilan</button><button class="btn contour" id="btnAnnuaire">📇 Annuaire</button></div></div>
     <div class="carte"><h4>Photos et remarques</h4><p id="nbNotes">Rapport de chantier (page web) + photos + tableau des remarques, en un seul ZIP.</p>
       <div class="btns"><button class="btn prim" id="exNotes">⬇ Rapport ZIP</button><span></span></div></div>
     <div class="carte"><h4>Sauvegarde complète</h4><p>Tout ce qui a été saisi sur ce téléphone pour cette maquette (statuts, livraison, photos). Pour changer de téléphone ou passer la main à un collègue.</p>
@@ -317,7 +341,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris
     <div><b>Échanges</b>CSV et rapport pour le BE</div>
   </div>
   <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
-  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.0</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.1</div>
 </section>
 
 <div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
@@ -329,12 +353,14 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris
   <button id="mInstaller" class="cache">📲 Installer sur l'écran d'accueil</button>
   <button id="mIos" class="cache">📲 Ajouter à l'écran d'accueil (iPhone)</button>
   <button id="mAide">❓ Mode d'emploi</button>
-  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v1.0</div>
+  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v1.1</div>
 </div></div>
 
 <div id="dlg"><div class="boite" id="dlgBoite"></div></div>
 
 <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="photoPb" accept="image/*" capture="environment" hidden>
+<input type="file" id="imContacts" accept=".json,.csv,.txt,application/json,text/csv" hidden>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script type="module">
@@ -368,7 +394,9 @@ const COUL_NEUTRE = new THREE.Color("#AEB7C1"), COUL_AUTRE = new THREE.Color("#D
 let elements = [], parEid = new Map(), assemblages = new Map(), nomModele = "";
 let av = {}, liv = {}, notes = [];
 let selection = null;             // élément sélectionné
-let colorMode = "statut", isole = null, rapide = null;   // rapide : { type:"statut", s } | { type:"livraison" }
+let colorMode = "statut", isole = null, rapide = null;   // rapide : { type:"statut", s } | { type:"livraison" } | { type:"probleme" }
+let granu = "assemblage";        // portée de la saisie rapide : piece | assemblage | phase | zone
+let journal = [], annuaire = [];  // journal des saisies (pour le bilan) · intervenants à prévenir
 
 // ===================================================================== stockage local (IndexedDB)
 const DB = (() => { let p = null; const ouvrir = () => p || (p = new Promise((ok, ko) => { const r = indexedDB.open("bcmn-chantier", 1);
@@ -378,7 +406,8 @@ const DB = (() => { let p = null; const ouvrir = () => p || (p = new Promise((ok
   return { get: (st, k) => tx(st, "readonly", s => s.get(k)), put: (st, v, k) => tx(st, "readwrite", s => k === undefined ? s.put(v) : s.put(v, k)), del: (st, k) => tx(st, "readwrite", s => s.delete(k)),
     all: st => tx(st, "readonly", s => s.getAll()), parModele: m => tx("notes", "readonly", s => s.index("modele").getAll(m)) };
 })();
-async function sauver() { try { await DB.put("donnees", { av, liv, maj: new Date().toISOString() }, nomModele); } catch (e) { console.warn(e); } }
+async function sauver() { try { await DB.put("donnees", { av, liv, j: journal.slice(-3000), maj: new Date().toISOString() }, nomModele); } catch (e) { console.warn(e); } }
+async function sauverAnnuaire() { try { await DB.put("donnees", { contacts: annuaire }, "__annuaire"); } catch (e) { console.warn(e); } }
 
 // ===================================================================== 3D
 const conteneur = $("vue3d");
@@ -451,8 +480,21 @@ function toucher(x, y) {
 }
 // Touche courte = sélection (un glissement ou un pincement ne sélectionne pas)
 let appui = null, multi = false;
-renderer.domElement.addEventListener("pointerdown", e => { if (!e.isPrimary) { multi = true; return; } multi = false; appui = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+let zone = null;
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (!e.isPrimary) { multi = true; zone = null; $("zoneRect").style.display = "none"; return; }
+  multi = false; appui = { x: e.clientX, y: e.clientY, t: performance.now() };
+  if (rapide && granu === "zone") zone = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY };
+});
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!zone || !e.isPrimary || multi) return; zone.x1 = e.clientX; zone.y1 = e.clientY;
+  const r = $("zoneRect"), x = Math.min(zone.x0, zone.x1), y = Math.min(zone.y0, zone.y1);
+  Object.assign(r.style, { display: "block", left: x + "px", top: y + "px", width: Math.abs(zone.x1 - zone.x0) + "px", height: Math.abs(zone.y1 - zone.y0) + "px" });
+});
 renderer.domElement.addEventListener("pointerup", e => {
+  if (zone && e.isPrimary && !multi) { const z = zone; zone = null; $("zoneRect").style.display = "none"; appui = null;
+    if (Math.abs(z.x1 - z.x0) > 12 && Math.abs(z.y1 - z.y0) > 12) return appliquerCible(dansZone(z), "zone");
+    const el = toucher(e.clientX, e.clientY); if (el) appliquerCible(el.A.parts, "assemblage"); return; }
   if (!e.isPrimary || !appui || multi) return;
   const d = Math.hypot(e.clientX - appui.x, e.clientY - appui.y), dt = performance.now() - appui.t; appui = null;
   if (d > 9 || dt > 450) return;
@@ -587,7 +629,7 @@ async function chargerModele(nom, buffer, garder = true) {
     isole = null; selection = null; rapide = null; $("rapide").style.display = "none"; $("btnToutAfficher").classList.add("cache");
     prog("Affichage…", 92); await pause();
     construireMaillage();
-    const d = await DB.get("donnees", nomModele).catch(() => null); av = (d && d.av) || {}; liv = (d && d.liv) || {};
+    const d = await DB.get("donnees", nomModele).catch(() => null); av = (d && d.av) || {}; liv = (d && d.liv) || {}; journal = (d && d.j) || [];
     notes = await DB.parModele(nomModele).catch(() => []) || [];
     peindre(); vueType("iso"); anim.d = 1;
     if (garder) DB.put("modeles", { nom, taille: buffer.byteLength, date: new Date().toISOString(), buf: buffer }, nom).catch(e => toast("Maquette non gardée hors ligne (mémoire pleine ?)"));
@@ -604,12 +646,16 @@ async function chargerModele(nom, buffer, garder = true) {
 const statutDe = e => (av["G:" + e.guid] || av[e.rep] || {}).s || "NC";
 const infoStatut = c => STATUTS.find(s => s.c === c) || STATUTS[0];
 const recu = A => !!liv["G:" + A.guid];
+const notesDe = e => notes.filter(n => n.guid === e.guid || (n.guids && n.guids.includes(e.guid)) || (!n.probleme && n.aguid && n.aguid === e.A.guid));
+// état « problème » d'une pièce : ouvert (au moins un non levé), leve, ou rien
+function pbDe(e) { let leve = false; for (const n of notes) if (n.probleme && (n.guid === e.guid || (n.guids && n.guids.includes(e.guid)))) { if (n.ouvert) return "ouvert"; leve = true; } return leve ? "leve" : ""; }
 let clesProfil = new Map(), clesPhase = new Map();
 function couleurDe(e) {
   if (colorMode === "statut") { const s = statutDe(e); return s === "NC" ? COUL_NEUTRE : new THREE.Color(infoStatut(s).coul); }
   if (colorMode === "livraison") return recu(e.A) ? new THREE.Color("#2E9E44") : new THREE.Color("#D9473A");
   if (colorMode === "profil") return e.prof ? new THREE.Color(clesProfil.get(e.prof)) : COUL_AUTRE;
   if (colorMode === "phase") return e.phase ? new THREE.Color(clesPhase.get(e.phase)) : COUL_AUTRE;
+  if (colorMode === "probleme") { const p = pbDe(e); return p === "ouvert" ? new THREE.Color("#D9473A") : p === "leve" ? new THREE.Color("#2E9E44") : COUL_AUTRE; }
   return COUL_NEUTRE;
 }
 function peindre() {
@@ -630,6 +676,8 @@ function legende() {
   if (colorMode === "statut") h = STATUTS.map(s => { const n = elements.filter(e => statutDe(e) === s.c).length; return n ? `<div><i style="background:${s.c === "NC" ? "#AEB7C1" : s.coul}"></i>${s.lib} · ${n}</div>` : ""; }).join("");
   else if (colorMode === "livraison") { const A = [...assemblages.values()], r = A.filter(recu).length; h = `<div><i style="background:#2E9E44"></i>Reçu · ${r}</div><div><i style="background:#D9473A"></i>À recevoir · ${A.length - r}</div>`; }
   else if (colorMode === "profil") h = [...clesProfil].map(([p, c]) => `<div><i style="background:${c}"></i>${esc(p)}</div>`).join("");
+  else if (colorMode === "probleme") { const o = elements.filter(e => pbDe(e) === "ouvert").length, l = elements.filter(e => pbDe(e) === "leve").length;
+    h = `<div><i style="background:#D9473A"></i>Problème ouvert · ${o}</div><div><i style="background:#2E9E44"></i>Problème levé · ${l}</div>`; }
   else if (colorMode === "phase") h = [...clesPhase].map(([p, c]) => `<div><i style="background:${c}"></i>Phase ${esc(p)}</div>`).join("") || "<div>Aucune phase dans l'IFC</div>";
   z.innerHTML = h; z.style.display = h && maillage ? "block" : "none";
 }
@@ -647,7 +695,7 @@ function libPiece(e) { return { IFCBEAM: "Poutre", IFCCOLUMN: "Poteau", IFCPLATE
 const fmtLg = e => (e.lgEst ? '<em class="est">≈</em> ' : "") + nf(e.lg, 0) + " mm";
 const fmtKg = (kg, est) => (est ? '<em class="est">≈</em> ' : "") + nf(kg, 1) + " kg";
 function afficherFiche() {
-  const e = selection; if (!e) return; const A = e.A, s = statutDe(e), mesNotes = notes.filter(n => n.guid === e.guid || (n.aguid && n.aguid === A.guid));
+  const e = selection; if (!e) return; const A = e.A, s = statutDe(e), mesNotes = notesDe(e).sort((a, b) => (b.probleme && b.ouvert) - (a.probleme && a.ouvert) || b.date.localeCompare(a.date));
   $("fTitre").innerHTML = `${esc(libPiece(e))}`;
   $("fCorps").innerHTML = `
     <div class="repere"><span class="grand">${esc(A.rep)}</span>${A.nb > 1 ? `<span class="badge">${A.n} / ${A.nb}</span>` : ""}
@@ -664,13 +712,17 @@ function afficherFiche() {
     ${e.kgEst || e.lgEst ? '<p class="aide"><em class="est">≈</em> valeur estimée : absente de l\'IFC, calculée sur la géométrie (acier 7 850 kg/m³).</p>' : ""}
     <h3>Statut d'avancement</h3>
     <div class="statuts">${STATUTS.map(x => `<button data-s="${x.c}" class="${x.c === s ? "on" : ""}"><i style="background:${x.coul}"></i>${x.lib}</button>`).join("")}</div>
-    ${A.parts.length > 1 ? `<label class="interrupteur"><input type="checkbox" id="fToutA" ${$("avAssemblage").checked ? "checked" : ""}> Toute la pièce assemblée ${esc(A.rep)} (${A.parts.length} pièces)</label>` : ""}
+    ${A.parts.length > 1 ? `<label class="interrupteur"><input type="checkbox" id="fToutA" ${granu !== "piece" ? "checked" : ""}> Toute la pièce assemblée ${esc(A.rep)} (${A.parts.length} pièces)</label>` : ""}
     <label class="interrupteur"><input type="checkbox" id="fRecu" ${recu(A) ? "checked" : ""}> Colis ${esc(A.rep)}${A.nb > 1 ? " " + A.n + "/" + A.nb : ""} reçu sur chantier</label>
-    <h3>Photos et remarques ${mesNotes.length ? "(" + mesNotes.length + ")" : ""}</h3>
-    <div class="notes" id="fNotes">${mesNotes.map(n => `<div class="note">${n.photo ? `<img data-nid="${n.id}" alt="">` : ""}<div>${esc(n.texte || "(photo)")}<small>${esc(n.date.slice(0, 16).replace("T", " "))}</small></div><button data-suppr="${n.id}" aria-label="Supprimer">🗑</button></div>`).join("")}</div>
+    <h3>Problèmes, photos et remarques ${mesNotes.length ? "(" + mesNotes.length + ")" : ""}</h3>
+    <div class="notes" id="fNotes">${mesNotes.map(n => `<div class="note ${n.probleme ? "pb" + (n.ouvert ? "" : " leve") : ""}">${n.photo ? `<img data-nid="${n.id}" alt="">` : ""}<div>${n.probleme ? `<span class="etat">${n.ouvert ? "⚠ Problème" : "✓ Levé"}</span>` : ""}${esc(n.texte || "(photo)")}
+      <small>${esc(n.date.slice(0, 16).replace("T", " "))}${n.reps && n.reps.length > 1 ? " · " + n.reps.length + " repères" : ""}${n.leveLe ? " · levé le " + esc(n.leveLe) : ""}</small>
+      ${n.probleme ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="btn contour" style="min-height:34px;padding:4px 10px;font-size:12.5px" data-lever="${n.id}">${n.ouvert ? "✓ Lever" : "↺ Rouvrir"}</button><button class="btn contour" style="min-height:34px;padding:4px 10px;font-size:12.5px" data-prev="${n.id}">📣 Prévenir</button></div>` : ""}</div>
+      <button data-suppr="${n.id}" aria-label="Supprimer">🗑</button></div>`).join("")}</div>
     <div class="actions">
       <button class="btn prim" id="fPhoto">📷 Photo</button><button class="btn" id="fNote">✎ Remarque</button><button class="btn" id="fIsoler">◐ Isoler</button>
-    </div>`;
+    </div>
+    <button class="btn" id="fPb" style="width:100%;margin-top:8px;background:#FDECEA;color:var(--rouge)">⚠ Signaler un problème sur ${esc(A.rep)}</button>`;
   // vignettes
   $("fCorps").querySelectorAll("img[data-nid]").forEach(img => { const n = notes.find(x => x.id === +img.dataset.nid); if (n && n.photo) { const u = URL.createObjectURL(n.photo); img.src = u; img.onclick = () => voirPhoto(u, n); } });
   $("fCorps").querySelectorAll(".statuts button").forEach(b => b.onclick = () => { const tout = $("fToutA") ? $("fToutA").checked : false; poserStatut(tout ? e.A.parts : [e], b.dataset.s); afficherFiche(); });
@@ -678,38 +730,246 @@ function afficherFiche() {
   $("fPhoto").onclick = () => { cibleNote = e; $("photoIn").value = ""; $("photoIn").click(); };
   $("fNote").onclick = () => editerNote(e, null);
   $("fIsoler").onclick = () => isoler(e.A.parts);
+  $("fPb").onclick = () => editerProbleme(A.parts.length > 1 && granu !== "piece" ? A.parts : [e]);
+  $("fCorps").querySelectorAll("[data-lever]").forEach(b => b.onclick = async () => { const n = notes.find(x => x.id === +b.dataset.lever); n.ouvert = !n.ouvert; n.leveLe = n.ouvert ? null : aujourdhui();
+    await DB.put("notes", n); journaliser(n.ouvert ? "probleme" : "leve", null, cibleNoteParts(n), n.texte); peindre(); afficherFiche(); toast(n.ouvert ? "Problème rouvert" : "Problème levé", null); });
+  $("fCorps").querySelectorAll("[data-prev]").forEach(b => b.onclick = () => { const n = notes.find(x => x.id === +b.dataset.prev); prevenir("probleme", messageProbleme(n), n.photo); });
   $("fCorps").querySelectorAll("[data-suppr]").forEach(b => b.onclick = async () => { if (!confirm("Supprimer cette photo / remarque ?")) return; await DB.del("notes", +b.dataset.suppr); notes = notes.filter(n => n.id !== +b.dataset.suppr); afficherFiche(); });
 }
 
 // ===================================================================== statuts / livraison (avec « Annuler »)
+// Journal des saisies : sert au « bilan du jour » envoyé aux intervenants
+const cibleNoteParts = n => elements.filter(e => (n.guids || [n.guid]).includes(e.guid));
+function journaliser(t, s, parts, texte) {
+  const A = [...new Set(parts.map(e => e.A))];
+  const j = { d: new Date().toISOString(), t, s, reps: A.map(a => a.rep + (a.nb > 1 ? " (" + a.n + "/" + a.nb + ")" : "")), kg: Math.round(parts.reduce((x, e) => x + e.kg, 0)), texte: texte || "" };
+  journal.push(j); return j;
+}
+function annulerJournal(j) { const i = journal.lastIndexOf(j); if (i >= 0) journal.splice(i, 1); }
 function poserStatut(parts, s, silencieux) {
+  parts = parts.filter(e => e.guid); if (!parts.length) return;
   const avant = parts.map(e => ["G:" + e.guid, av["G:" + e.guid]]); const date = aujourdhui();
-  parts.forEach(e => { if (!e.guid) return; if (s === "NC" && !av[e.rep]) delete av["G:" + e.guid]; else av["G:" + e.guid] = { s, date, rep: e.rep }; });
+  parts.forEach(e => { if (s === "NC" && !av[e.rep]) delete av["G:" + e.guid]; else av["G:" + e.guid] = { s, date, rep: e.rep }; });
+  const j = journaliser("statut", s, parts);
   sauver(); peindre();
-  if (!silencieux) toast(`${parts.length > 1 ? parts.length + " pièces" : esc(parts[0].rep)} → ${infoStatut(s).lib}`, () => { avant.forEach(([k, val]) => { if (val) av[k] = val; else delete av[k]; }); sauver(); peindre(); if (selection) afficherFiche(); });
+  const nA = new Set(parts.map(e => e.A)).size, t = parts.reduce((x, e) => x + e.kg, 0);
+  if (!silencieux) toast(`${nA > 1 ? nA + " repères · " + nf(t / 1000, 1) + " t" : esc(parts[0].rep)} → ${infoStatut(s).lib}`, () => { avant.forEach(([k, val]) => { if (val) av[k] = val; else delete av[k]; }); annulerJournal(j); sauver(); peindre(); if (selection) afficherFiche(); });
 }
 function poserLivraison(liste, on) {
   const avant = liste.map(A => ["G:" + A.guid, liv["G:" + A.guid]]); const date = aujourdhui();
   liste.forEach(A => { if (on) liv["G:" + A.guid] = { date, rep: A.rep, n: A.parts.length, kg: Math.round(A.kg * 10) / 10 }; else delete liv["G:" + A.guid]; });
+  const j = journaliser(on ? "recu" : "nonrecu", null, liste.flatMap(A => A.parts));
   sauver(); peindre();
-  toast(`${liste.length > 1 ? liste.length + " colis" : esc(liste[0].rep)} ${on ? "reçu" : "à recevoir"}`, () => { avant.forEach(([k, val]) => { if (val) liv[k] = val; else delete liv[k]; }); sauver(); peindre(); majLivraison(); if (selection) afficherFiche(); });
+  toast(`${liste.length > 1 ? liste.length + " colis" : esc(liste[0].rep)} ${on ? "reçu" + (liste.length > 1 ? "s" : "") : "à recevoir"}`, () => { avant.forEach(([k, val]) => { if (val) liv[k] = val; else delete liv[k]; }); annulerJournal(j); sauver(); peindre(); majLivraison(); if (selection) afficherFiche(); });
   if ($("pLivraison").classList.contains("ouverte")) majLivraison();
 }
-function appliquerRapide(e) {
-  selection = e;
-  if (rapide.type === "statut") poserStatut($("avAssemblage").checked ? e.A.parts : [e], rapide.s);
-  else poserLivraison([e.A], !recu(e.A));
+// Portée d'une touche selon le mode choisi (pièce / assemblage / phase)
+function portee(e) {
+  if (granu === "piece" && rapide.type !== "livraison") return [e];
+  if (granu === "phase" && e.phase) return elements.filter(x => x.phase === e.phase && (!isole || isole.has(x)));
+  return e.A.parts;
+}
+// Zone : pièces dont le centre tombe dans le rectangle tracé, complétées par leur assemblage (poteau + platine…)
+function dansZone(z) {
+  const x0 = Math.min(z.x0, z.x1), x1 = Math.max(z.x0, z.x1), y0 = Math.min(z.y0, z.y1), y1 = Math.max(z.y0, z.y1);
+  const v = new THREE.Vector3(), A = new Set();
+  for (const e of visibles) { v.copy(e.min).add(e.max).multiplyScalar(0.5).project(camera); if (v.z > 1) continue;
+    const sx = (v.x + 1) / 2 * innerWidth, sy = (1 - v.y) / 2 * innerHeight; if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) A.add(e.A); }
+  return [...A].flatMap(a => a.parts.filter(p => !isole || isole.has(p)));
+}
+function appliquerCible(parts, quoi) {
+  if (!parts.length) return toast("Aucune pièce dans la zone");
+  if (rapide.type === "statut") poserStatut(parts, rapide.s);
+  else if (rapide.type === "livraison") { const A = [...new Set(parts.map(e => e.A))]; poserLivraison(A, quoi === "zone" ? true : !A.every(recu)); }
+  else if (rapide.type === "probleme") editerProbleme(parts);
   selection = null; peindre();
   if (navigator.vibrate) navigator.vibrate(25);
 }
-function lancerRapide(r) {
-  rapide = r; fermerPanneaux(); const b = $("rapide");
-  if (r.type === "statut") { const s = infoStatut(r.s); b.style.background = s.c === "NC" ? "#6B7685" : s.coul; $("rapideTxt").textContent = `Saisie rapide : ${s.lib} — touchez les pièces`; colorMode = "statut"; }
-  else { b.style.background = "var(--vert)"; $("rapideTxt").textContent = "Pointage livraison — touchez les colis reçus"; colorMode = "livraison"; }
-  document.querySelectorAll("#puces [data-col]").forEach(x => x.classList.toggle("on", x.dataset.col === colorMode));
-  b.style.display = "flex"; selection = null; peindre();
+function appliquerRapide(e) { appliquerCible(portee(e), granu); }
+function majGranu() {
+  const phases = elements.some(e => e.phase);
+  document.querySelectorAll("#granu button").forEach(b => {
+    b.classList.toggle("on", b.dataset.g === granu);
+    b.style.display = (b.dataset.g === "phase" && !phases) || (b.dataset.g === "piece" && rapide && rapide.type === "livraison") ? "none" : "";
+  });
+  // en mode Zone, un doigt trace le rectangle ; deux doigts zooment et déplacent toujours la vue
+  const z = rapide && granu === "zone";
+  controles.touches.ONE = z ? null : THREE.TOUCH.ROTATE; controles.mouseButtons.LEFT = z ? null : THREE.MOUSE.ROTATE;
+  const txt = { piece: "touchez une pièce", assemblage: "touchez un assemblage", phase: "touchez une pièce : toute sa phase", zone: "tracez un rectangle au doigt" }[granu];
+  if (rapide) $("rapideTxt").textContent = (rapide.type === "statut" ? `${infoStatut(rapide.s).lib}` : rapide.type === "livraison" ? "Livraison reçue" : "⚠ Problème") + " — " + txt;
 }
-$("rapideFin").onclick = () => { rapide = null; $("rapide").style.display = "none"; };
+document.querySelectorAll("#granu button").forEach(b => b.onclick = () => { granu = b.dataset.g; if (granu === "piece" && rapide && rapide.type === "livraison") granu = "assemblage"; majGranu(); });
+let debutRapide = 0;
+function lancerRapide(r) {
+  rapide = r; fermerPanneaux(); const b = $("rapide"); debutRapide = journal.length;
+  if (r.type === "statut") { const s = infoStatut(r.s); b.style.background = s.c === "NC" ? "#6B7685" : s.coul; colorMode = "statut"; }
+  else if (r.type === "livraison") { b.style.background = "var(--vert)"; colorMode = "livraison"; if (granu === "piece") granu = "assemblage"; }
+  else { b.style.background = "var(--rouge)"; colorMode = "probleme"; }
+  document.querySelectorAll("#puces [data-col]").forEach(x => x.classList.toggle("on", x.dataset.col === colorMode));
+  b.style.display = "flex"; document.body.classList.add("rapideOn"); selection = null; majGranu(); peindre();
+}
+function finRapide() { rapide = null; $("rapide").style.display = "none"; document.body.classList.remove("rapideOn"); majGranu(); }
+$("rapideFin").onclick = () => {
+  const n = journal.length - debutRapide; finRapide();
+  if (n > 0) toast(`${n} saisie(s) enregistrée(s) <button onclick="window.__chantier.bilan()" style="color:#7FC1FF;font-weight:800;margin-left:8px">📣 Prévenir</button>`, null, 6000);
+};
+
+
+// ===================================================================== problèmes
+let photoPbBlob = null;
+function editerProbleme(parts) {
+  if (!parts.length) return;
+  const A = [...new Set(parts.map(e => e.A))].sort((a, b) => trin(a.rep, b.rep)); photoPbBlob = null;
+  const titre = A.length === 1 ? esc(A[0].rep) + (parts.length === 1 && A[0].parts.length > 1 ? ` <span class="badge">pièce ${esc(parts[0].pm)}</span>` : "") : `${A.length} repères <span class="badge">${nf(parts.reduce((x, e) => x + e.kg, 0) / 1000, 1)} t</span>`;
+  $("dlgBoite").innerHTML = `<h2 style="color:var(--rouge)">⚠ Problème · ${titre}</h2>
+    ${A.length > 1 ? `<p class="aide">${esc(A.slice(0, 25).map(a => a.rep).join(", "))}${A.length > 25 ? "…" : ""}</p>` : ""}
+    <img class="apercu" id="dApercu" alt="">
+    <textarea id="dTexte" placeholder="Décrivez le problème (ex. platine voilée, trou manquant, cote fausse, pièce absente du colis, retouche peinture…)"></textarea>
+    <div class="actions" style="grid-template-columns:1fr 1fr 1fr"><button class="btn" id="dPhoto">📷 Photo</button><button class="btn" id="dAnnuler">Annuler</button><button class="btn prim" id="dOk" style="background:var(--rouge)">Enregistrer</button></div>`;
+  $("dlg").style.display = "flex"; setTimeout(() => $("dTexte").focus(), 60);
+  $("dPhoto").onclick = () => { $("photoPb").value = ""; $("photoPb").click(); };
+  $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
+  $("dOk").onclick = async () => {
+    const texte = $("dTexte").value.trim(); if (!texte) { $("dTexte").focus(); $("dTexte").style.borderColor = "var(--rouge)"; return; }
+    const n = { modele: nomModele, probleme: true, ouvert: true, guids: parts.map(e => e.guid), reps: A.map(a => a.rep), guid: parts[0].guid, aguid: A[0].guid,
+      rep: A.length === 1 ? A[0].rep : `${A[0].rep} … (${A.length} repères)`, pm: parts.length === 1 ? parts[0].pm : "", prof: [...new Set(parts.map(e => e.prof).filter(Boolean))].slice(0, 4).join(" + "),
+      date: new Date().toISOString(), texte, photo: photoPbBlob };
+    try { n.id = await DB.put("notes", n); notes.push(n); } catch (er) { return alert("Enregistrement impossible : " + er.message); }
+    journaliser("probleme", null, parts, texte); sauver();
+    $("dlg").style.display = "none"; if (rapide) finRapide(); colorMode = "probleme";
+    document.querySelectorAll("#puces [data-col]").forEach(x => x.classList.toggle("on", x.dataset.col === colorMode)); peindre();
+    if (selection) afficherFiche();
+    prevenir("probleme", messageProbleme(n), n.photo);
+  };
+}
+$("photoPb").onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { photoPbBlob = await compresser(f); const i = $("dApercu"); if (i) { i.src = URL.createObjectURL(photoPbBlob); i.style.display = "block"; } } catch (e) { alert("Photo illisible : " + e.message); } };
+const affaire = () => nomModele.replace(/\.ifc$/i, "");
+const dateFr = iso => new Date(iso).toLocaleDateString("fr-FR") + " à " + new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+function listeReps(l, max = 30) { const u = [...new Set(l)].sort(trin); return u.slice(0, max).join(", ") + (u.length > max ? ` + ${u.length - max} autres` : ""); }
+function messageProbleme(n) {
+  return `⚠ PROBLÈME CHANTIER — ${affaire()}\n` +
+    `Repère${(n.reps || []).length > 1 ? "s" : ""} : ${listeReps(n.reps || [n.rep])}\n` + (n.pm ? `Pièce : ${n.pm}${n.prof ? " · " + n.prof : ""}\n` : (n.prof ? `Profils : ${n.prof}\n` : "")) +
+    `Description : ${n.texte}\n` + `Signalé le ${dateFr(n.date)}` + (n.ouvert ? "" : ` · levé le ${n.leveLe}`) + (n.photo ? "\n(photo disponible)" : "") +
+    `\n\n— BCMN Chantier · BC MétalNord`;
+}
+
+// ===================================================================== bilan du jour
+function bilanTexte(jour = aujourdhui()) {
+  const l = journal.filter(j => j.d.slice(0, 10) === jour), lignes = [];
+  const icone = { MON: "✅", EXP: "🚚", PEI: "🎨", FAB: "🏭", DES: "📐", NC: "↩" };
+  // dernier statut posé dans la journée pour chaque repère (une correction remplace la saisie précédente)
+  const dernier = new Map(); l.filter(j => j.t === "statut").forEach(j => { const kgR = j.kg / Math.max(1, j.reps.length); j.reps.forEach(r => dernier.set(r, { s: j.s, kg: kgR })); });
+  for (const st of [...STATUTS].reverse()) {
+    const reps = [...dernier].filter(([, v]) => v.s === st.c).map(([r]) => r); if (!reps.length) continue;
+    const kg = [...dernier].filter(([, v]) => v.s === st.c).reduce((x, [, v]) => x + v.kg, 0);
+    lignes.push(`${icone[st.c] || "•"} ${st.lib} : ${listeReps(reps)} (${reps.length} repère(s) · ≈ ${nf(kg / 1000, 2)} t)`);
+  }
+  const r = l.filter(j => j.t === "recu"); if (r.length) { const reps = r.flatMap(j => j.reps); lignes.push(`📦 Reçus sur chantier : ${listeReps(reps)} (${new Set(reps).size} colis · ${nf(r.reduce((x, j) => x + j.kg, 0) / 1000, 2)} t)`); }
+  l.filter(j => j.t === "probleme").forEach(j => lignes.push(`⚠ Problème ${listeReps(j.reps, 8)} : ${j.texte}`));
+  l.filter(j => j.t === "leve").forEach(j => lignes.push(`✓ Problème levé ${listeReps(j.reps, 8)} : ${j.texte}`));
+  const tot = elements.reduce((x, e) => x + e.kg, 0) || 1, mon = elements.filter(e => statutDe(e) === "MON").reduce((x, e) => x + e.kg, 0);
+  const ouverts = notes.filter(n => n.probleme && n.ouvert).length, A = [...assemblages.values()];
+  return `BCMN Chantier — ${affaire()}\nBilan du ${new Date(jour).toLocaleDateString("fr-FR")}\n\n` +
+    (lignes.length ? lignes.join("\n") : "Aucune saisie aujourd'hui.") +
+    `\n\nAvancement global : ${nf(mon / tot * 100, 0)} % monté (${nf(mon / 1000, 1)} t / ${nf(tot / 1000, 1)} t)` +
+    `\nLivraison : ${A.filter(recu).length} / ${A.length} colis reçus` + (ouverts ? `\nProblèmes ouverts : ${ouverts}` : "") +
+    `\n\n— BCMN Chantier · BC MétalNord`;
+}
+$("btnBilan").onclick = () => prevenir("bilan", bilanTexte());
+
+// ===================================================================== prévenir (mail / WhatsApp / partage)
+const ABOS = { probleme: "Problèmes", bilan: "Bilans d'avancement" };
+const ROLES = ["BE", "Conducteur de travaux", "Chef de chantier", "Atelier", "Montage", "Client / MOE", "Autre"];
+const telWa = t => { let d = String(t || "").replace(/[^\d+]/g, ""); if (d.startsWith("+")) d = d.slice(1); else if (d.startsWith("00")) d = d.slice(2); else if (/^0\d{9}$/.test(d)) d = "33" + d.slice(1); return d; };
+function prevenir(type, texte, photo) {
+  const abo = c => c.ab && c.ab[type];
+  const sujet = type === "probleme" ? `⚠ Problème chantier — ${affaire()}` : `Bilan chantier — ${affaire()} — ${new Date().toLocaleDateString("fr-FR")}`;
+  $("dlgBoite").innerHTML = `<h2>📣 Prévenir · ${ABOS[type]}</h2>
+    ${annuaire.length ? `<div id="pDest">${annuaire.map((c, i) => `<label class="contact"><input type="checkbox" data-i="${i}" ${abo(c) ? "checked" : ""}><span class="t"><b>${esc(c.nom || c.email || c.tel)}</b>
+      <small>${esc(c.role || "")}${c.email ? " · ✉ " + esc(c.email) : ""}${c.tel ? " · ☎ " + esc(c.tel) : ""}</small></span></label>`).join("")}</div>`
+      : `<p class="aide">L'annuaire est vide : ajoutez les intervenants de l'affaire (ou importez la liste préparée par le BE depuis Trimble Connect).</p>`}
+    <h3>Message</h3><textarea id="pTexte" style="min-height:150px;font-size:14px">${esc(texte)}</textarea>
+    ${photo ? `<p class="aide">📷 Le mail ne peut pas joindre la photo automatiquement : utilisez <b>Partager</b> pour l'envoyer avec la photo (Mail, WhatsApp, Teams…).</p>` : ""}
+    <div class="envoi"><button class="btn prim" id="pMail">✉ Mail</button><button class="btn wa" id="pWa">WhatsApp</button>
+      ${navigator.share ? `<button class="btn contour" id="pPartage">⤴ Partager${photo ? " + photo" : ""}</button>` : ""}<button class="btn contour" id="pAnnuaire">📇 Annuaire</button></div>
+    <div class="actions" style="grid-template-columns:1fr"><button class="btn" id="dAnnuler">Fermer</button></div>`;
+  $("dlg").style.display = "flex";
+  const choisis = () => [...$("dlgBoite").querySelectorAll("#pDest input:checked")].map(x => annuaire[+x.dataset.i]);
+  $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
+  $("pAnnuaire").onclick = () => { const t = $("pTexte").value; gererAnnuaire(() => prevenir(type, t, photo)); };
+  $("pMail").onclick = () => {
+    const to = choisis().map(c => c.email).filter(Boolean);
+    if (!to.length && !confirm("Aucun destinataire avec une adresse mail n'est coché. Ouvrir le mail quand même ?")) return;
+    location.href = `mailto:${to.map(encodeURIComponent).join(",")}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent($("pTexte").value)}`;
+  };
+  $("pWa").onclick = () => {
+    const tels = choisis().map(c => telWa(c.tel)).filter(Boolean), txt = encodeURIComponent($("pTexte").value);
+    // un seul destinataire : conversation directe · sinon WhatsApp demande la conversation ou le groupe (ex. groupe de l'affaire)
+    if (tels.length > 1) toast("WhatsApp : choisissez le groupe de l'affaire (un lien ne peut viser qu'un seul numéro)", null, 5000);
+    window.open(tels.length === 1 ? `https://wa.me/${tels[0]}?text=${txt}` : `https://wa.me/?text=${txt}`, "_blank");
+  };
+  if ($("pPartage")) $("pPartage").onclick = async () => {
+    const d = { title: sujet, text: $("pTexte").value };
+    if (photo) { const f = new File([photo], `Photo_${affaire().replace(/[^\w\-]+/g, "_")}.jpg`, { type: "image/jpeg" }); if (navigator.canShare && navigator.canShare({ files: [f] })) d.files = [f]; }
+    try { await navigator.share(d); } catch (e) {}
+  };
+}
+
+// ===================================================================== annuaire des intervenants
+function gererAnnuaire(retour) {
+  const contactsTel = "contacts" in navigator && navigator.contacts && "select" in navigator.contacts;
+  $("dlgBoite").innerHTML = `<h2>📇 Annuaire des intervenants</h2>
+    <p class="aide">Les étiquettes indiquent ce que chacun reçoit par défaut (modifiable à chaque envoi). L'annuaire est gardé sur ce téléphone, pour toutes les maquettes.</p>
+    <div id="aListe">${annuaire.length ? annuaire.map((c, i) => `<div class="contact"><span class="t" data-e="${i}"><b>${esc(c.nom || "(sans nom)")}</b><small>${esc(c.role || "")}${c.email ? " · " + esc(c.email) : ""}${c.tel ? " · " + esc(c.tel) : ""}</small>
+      <span class="tags">${Object.keys(ABOS).filter(k => c.ab && c.ab[k]).map(k => `<span>${ABOS[k]}</span>`).join("")}</span></span><button class="fermer" data-x="${i}" aria-label="Retirer">✕</button></div>`).join("") : '<div class="vide">Aucun intervenant pour l\'instant.</div>'}</div>
+    <div class="envoi"><button class="btn prim" id="aAjout">＋ Ajouter</button><button class="btn contour" id="aImport">⬆ Importer (BE)</button>
+      ${contactsTel ? '<button class="btn contour" id="aTel">📱 Contacts du téléphone</button>' : ""}<button class="btn contour" id="aExport">⬇ Exporter</button></div>
+    <p class="aide">« Importer (BE) » : fichier <b>Intervenants_….json</b> préparé dans l'extension Trimble Connect (MONTAGE › Avancement › Intervenants), ou un CSV « nom ; email ; téléphone ; rôle ».</p>
+    <div class="actions" style="grid-template-columns:1fr"><button class="btn" id="dAnnuler">${retour ? "← Retour" : "Fermer"}</button></div>`;
+  $("dlg").style.display = "flex";
+  $("dAnnuler").onclick = () => { if (retour) retour(); else $("dlg").style.display = "none"; };
+  $("aAjout").onclick = () => editerContact(null, retour);
+  $("dlgBoite").querySelectorAll("[data-e]").forEach(b => b.onclick = () => editerContact(+b.dataset.e, retour));
+  $("dlgBoite").querySelectorAll("[data-x]").forEach(b => b.onclick = async () => { const c = annuaire[+b.dataset.x]; if (!confirm(`Retirer ${c.nom || c.email} de l'annuaire ?`)) return; annuaire.splice(+b.dataset.x, 1); await sauverAnnuaire(); gererAnnuaire(retour); });
+  $("aImport").onclick = () => { $("imContacts").value = ""; $("imContacts").onchange = async ev => { const f = ev.target.files[0]; if (f) { const n = importerContacts(await f.text()); await sauverAnnuaire(); toast(`${n} intervenant(s) ajouté(s)`); gererAnnuaire(retour); } }; $("imContacts").click(); };
+  if ($("aTel")) $("aTel").onclick = async () => { try { const l = await navigator.contacts.select(["name", "email", "tel"], { multiple: true }); let n = 0;
+      l.forEach(c => { if (ajouterContact({ nom: (c.name || [])[0] || "", email: (c.email || [])[0] || "", tel: (c.tel || [])[0] || "", role: "Autre" })) n++; }); await sauverAnnuaire(); toast(`${n} contact(s) ajouté(s)`); gererAnnuaire(retour); } catch (e) {} };
+  $("aExport").onclick = () => telecharger(new Blob([JSON.stringify({ format: "bcmn-contacts", version: 1, date: new Date().toISOString(), contacts: annuaire }, null, 1)], { type: "application/json" }), `Intervenants_BCMN_Chantier_${aujourdhui()}.json`);
+}
+function aboDefaut(role) { const r = (role || "").toLowerCase(); return { probleme: !/client/.test(r), bilan: /^be$|conduct|client|chef|autre/.test(r) || !r }; }
+function ajouterContact(c) {
+  c.email = (c.email || "").trim().toLowerCase(); c.tel = (c.tel || "").trim(); c.nom = (c.nom || "").trim();
+  if (!c.email && !c.tel) return false;
+  const ex = annuaire.find(x => (c.email && x.email === c.email) || (c.tel && x.tel && telWa(x.tel) === telWa(c.tel)));
+  if (ex) { ex.nom = ex.nom || c.nom; ex.tel = ex.tel || c.tel; ex.email = ex.email || c.email; ex.role = ex.role || c.role; return false; }
+  annuaire.push({ nom: c.nom, email: c.email, tel: c.tel, role: c.role || "Autre", ab: c.ab || aboDefaut(c.role) }); return true;
+}
+function importerContacts(txt) {
+  let n = 0;
+  try { const d = JSON.parse(txt); (d.contacts || d || []).forEach(c => { if (ajouterContact({ nom: c.nom || c.name, email: c.email, tel: c.tel || c.phone, role: c.role, ab: c.ab })) n++; }); return n; } catch (e) {}
+  txt.replace(/^﻿/, "").split(/\r?\n/).forEach((l, i) => { const c = l.split(/[;\t]/).map(x => x.trim().replace(/^"|"$/g, "")); if (!c.join("") || (i === 0 && /nom|name|mail/i.test(l))) return;
+    const email = c.find(x => /@/.test(x)) || "", tel = c.find(x => /^\+?[\d\s.]{9,}$/.test(x)) || "", role = c.find(x => ROLES.includes(x)) || "", nom = c.find(x => x && x !== email && x !== tel && x !== role) || "";
+    if (ajouterContact({ nom, email, tel, role })) n++; });
+  return n;
+}
+function editerContact(i, retour) {
+  const c = i == null ? { nom: "", email: "", tel: "", role: "Chef de chantier", ab: aboDefaut("Chef de chantier") } : annuaire[i];
+  $("dlgBoite").innerHTML = `<h2>${i == null ? "Nouvel intervenant" : "Intervenant"}</h2>
+    <label class="champ"><small>Nom</small><input id="cNom" value="${esc(c.nom)}" autocomplete="name"></label>
+    <label class="champ"><small>Rôle</small><select id="cRole">${ROLES.map(r => `<option ${r === c.role ? "selected" : ""}>${r}</option>`).join("")}</select></label>
+    <label class="champ"><small>Mail</small><input id="cMail" type="email" value="${esc(c.email)}" autocomplete="email" inputmode="email"></label>
+    <label class="champ"><small>Téléphone (WhatsApp)</small><input id="cTel" type="tel" value="${esc(c.tel)}" autocomplete="tel" inputmode="tel" placeholder="06 12 34 56 78"></label>
+    <h3>Reçoit par défaut</h3>${Object.entries(ABOS).map(([k, l]) => `<label class="interrupteur"><input type="checkbox" data-ab="${k}" ${c.ab && c.ab[k] ? "checked" : ""}> ${l}</label>`).join("")}
+    <div class="actions" style="grid-template-columns:1fr 1fr"><button class="btn" id="cAnnuler">Annuler</button><button class="btn prim" id="cOk">Enregistrer</button></div>`;
+  $("cAnnuler").onclick = () => gererAnnuaire(retour);
+  $("cOk").onclick = async () => {
+    const n = { nom: $("cNom").value.trim(), role: $("cRole").value, email: $("cMail").value.trim().toLowerCase(), tel: $("cTel").value.trim(), ab: {} };
+    $("dlgBoite").querySelectorAll("[data-ab]").forEach(x => n.ab[x.dataset.ab] = x.checked);
+    if (!n.email && !n.tel) return alert("Indiquez au moins un mail ou un téléphone.");
+    if (i == null) annuaire.push(n); else annuaire[i] = n; await sauverAnnuaire(); gererAnnuaire(retour);
+  };
+}
+$("btnAnnuaire").onclick = () => gererAnnuaire(null);
 
 // ===================================================================== isolement
 function isoler(parts) { isole = new Set(parts); construireIndex(); $("btnToutAfficher").classList.remove("cache"); cadrer(parts, 1.5); fermerPanneaux(); }
@@ -744,8 +1004,9 @@ function majAvancement() {
   $("jAv").innerHTML = par.filter(p => p.s.c !== "NC").map(p => `<i style="width:${p.kg / tot * 100}%;background:${p.s.coul}"></i>`).join("");
   $("bAv").innerHTML = par.map(p => `<div class="l"><span>${p.s.lib}</span><span class="b"><i style="width:${p.kg / tot * 100}%;background:${p.s.c === "NC" ? "#AEB7C1" : p.s.coul}"></i></span><span>${nf(p.kg / 1000, 2)} t</span></div>`).join("") +
     '<p class="aide">Tonnage par statut, calculé sur le poids des pièces.</p>';
-  $("pinceaux").innerHTML = STATUTS.map(s => `<button data-s="${s.c}" style="background:${s.c === "NC" ? "#8C97A5" : s.coul}">${s.lib}</button>`).join("");
-  $("pinceaux").querySelectorAll("button").forEach(b => b.onclick = () => lancerRapide({ type: "statut", s: b.dataset.s }));
+  $("pinceaux").innerHTML = STATUTS.map(s => `<button data-s="${s.c}" style="background:${s.c === "NC" ? "#8C97A5" : s.coul}">${s.lib}</button>`).join("") +
+    `<button data-s="PB" style="background:var(--rouge);grid-column:1/-1">⚠ Signaler un problème</button>`;
+  $("pinceaux").querySelectorAll("button").forEach(b => b.onclick = () => lancerRapide(b.dataset.s === "PB" ? { type: "probleme" } : { type: "statut", s: b.dataset.s }));
 }
 
 // ===================================================================== livraison
@@ -832,12 +1093,13 @@ $("exLiv").onclick = () => {
 const versDataUrl = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
 $("exNotes").onclick = async () => {
   if (!notes.length) return toast("Aucune photo ni remarque pour cette maquette.");
-  const zip = new JSZip(), dossier = zip.folder("photos"), lignes = [["repère", "pièce", "profil", "guid", "date", "remarque", "photo"]];
+  const zip = new JSZip(), dossier = zip.folder("photos");
+  const lignes = [["type", "état", "repère(s)", "pièce", "profil", "guid", "date", "remarque", "photo"]];
   const tri = notes.slice().sort((a, b) => trin(a.rep, b.rep) || a.date.localeCompare(b.date)); let cartes = "", k = 0;
   for (const n of tri) {
     let fic = ""; if (n.photo) { k++; fic = `${String(k).padStart(3, "0")}_${String(n.rep).replace(/[^\w\-]+/g, "_")}.jpg`; dossier.file(fic, n.photo); }
-    lignes.push([n.rep, n.pm, n.prof, n.guid, n.date.slice(0, 16).replace("T", " "), n.texte, fic ? "photos/" + fic : ""]);
-    cartes += `<div class="c">${n.photo ? `<img src="${await versDataUrl(n.photo)}">` : ""}<div><h3>${esc(n.rep)} <span>pièce ${esc(n.pm)} · ${esc(n.prof)}</span></h3><p>${esc(n.texte || "—")}</p><small>${esc(n.date.slice(0, 16).replace("T", " à "))}</small></div></div>`;
+    lignes.push([n.probleme ? "Problème" : "Remarque", n.probleme ? (n.ouvert ? "ouvert" : "levé le " + (n.leveLe || "")) : "", (n.reps || [n.rep]).join(", "), n.pm, n.prof, n.guid, n.date.slice(0, 16).replace("T", " "), n.texte, fic ? "photos/" + fic : ""]);
+    cartes += `<div class="c" style="${n.probleme ? "border-left:5px solid " + (n.ouvert ? "#D9473A" : "#2E9E44") : ""}">${n.photo ? `<img src="${await versDataUrl(n.photo)}">` : ""}<div><h3>${n.probleme ? (n.ouvert ? "⚠ " : "✓ ") : ""}${esc((n.reps || [n.rep]).slice(0, 12).join(", "))} <span>${n.pm ? "pièce " + esc(n.pm) + " · " : ""}${esc(n.prof)}${n.probleme ? (n.ouvert ? " · problème ouvert" : " · levé le " + esc(n.leveLe || "")) : ""}</span></h3><p>${esc(n.texte || "—")}</p><small>${esc(n.date.slice(0, 16).replace("T", " à "))}</small></div></div>`;
   }
   zip.file("remarques.csv", csv(lignes));
   zip.file(`Rapport_chantier_${base()}.html`, `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rapport de chantier — ${esc(nomModele)}</title>
@@ -874,6 +1136,7 @@ function ouvrirPanneau(p) {
   if (p === "pChercher") { chercher(); setTimeout(() => $("qRech").focus(), 260); }
   if (p === "pAvancement") majAvancement();
   if (p === "pLivraison") majLivraison();
+  if (p === "pExporter") $("nbContacts").textContent = `Bilan du jour (monté, reçu, problèmes) par mail ou WhatsApp. ${annuaire.length} intervenant(s) dans l'annuaire.`;
   if (p === "pExporter") $("nbNotes").textContent = `Rapport de chantier (page web) + photos + tableau des remarques, en un seul ZIP. ${notes.length} élément(s) saisi(s).`;
   document.body.classList.toggle("panneau", PANNEAUX.includes(p));
   requestAnimationFrame(decalerVue); setTimeout(decalerVue, 300);
@@ -934,7 +1197,8 @@ addEventListener("online", majReseau); addEventListener("offline", majReseau); m
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-window.__chantier = { n: 0, get elements() { return elements; }, get assemblages() { return assemblages; }, toucher, selectionner, camera, controles, get av() { return av; }, get liv() { return liv; }, rendre, cadrer, vueType };
+DB.get("donnees", "__annuaire").then(d => { annuaire = (d && d.contacts) || []; }).catch(() => {});
+window.__chantier = { bilan: () => prevenir("bilan", bilanTexte()), get journal() { return journal; }, get annuaire() { return annuaire; }, dansZone, n: 0, get elements() { return elements; }, get assemblages() { return assemblages; }, toucher, selectionner, camera, controles, get av() { return av; }, get liv() { return liv; }, rendre, cadrer, vueType };
 listerRecents();
 if (new URLSearchParams(location.search).has("demo")) $("btnDemo").click();
 </script>
