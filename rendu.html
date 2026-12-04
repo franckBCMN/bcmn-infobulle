@@ -108,7 +108,8 @@
     <label class="btn sec" title="Ouvrir un fichier IFC, ou un projet d'habillage .json enregistré">📂 Ouvrir<input type="file" id="fichier" accept=".ifc,.json" style="display:none"></label>
     <button class="btn sec" id="btnProjet" disabled title="Enregistrer l'habillage : matières par pièce, teintes, textures, soleil et point de vue">💾 Enregistrer le projet</button>
     <button class="btn sec" id="btnCapture" disabled title="Image PNG haute définition avec cartouche BC MétalNord">📷 Image HD</button>
-    <button class="btn" id="btnHtml" disabled title="Page HTML autonome : modèle + visite, sans internet">🌐 Page de visite</button>
+    <button class="btn sec" id="btnHtml" disabled title="Page HTML autonome : modèle + visite, sans internet">🌐 Page de visite</button>
+    <button class="btn" id="btnPack" disabled title="Un seul ZIP : page de visite + image HD + habillage, à glisser dans le dossier de l'affaire sur Trimble Connect">📦 Pack Connect</button>
   </div>
 </header>
 <div id="app">
@@ -296,7 +297,7 @@ async function chargerIfc(fichier) {
     api.CloseModel(id);
     if (!elements.length) throw new Error("aucune géométrie trouvée dans ce fichier");
     appliquer(true);
-    ["btnVisite", "btnCapture", "btnHtml", "btnProjet"].forEach(b => $(b).disabled = false);
+    ["btnVisite", "btnCapture", "btnHtml", "btnProjet", "btnPack"].forEach(b => $(b).disabled = false);
     await proposerReprise();
   } catch (e) {
     console.error(e); alert("Impossible de lire cet IFC : " + (e.message || e)); $("accueil").style.display = "flex";
@@ -352,7 +353,7 @@ function appliquer(recadrer) {
 
 // ------------------------------------------------------------ exports
 function telecharger(url, nom) { const a = document.createElement("a"); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); if (url.startsWith("blob:")) URL.revokeObjectURL(url); }, 1500); }
-async function captureHD() {
+async function captureHD(rendre) {
   const src = vue.capture(2), img = new Image(); img.src = src; await img.decode();
   const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d");
   g.drawImage(img, 0, 0);
@@ -363,7 +364,9 @@ async function captureHD() {
   if (lw) g.drawImage(logo, pad * 2, c.height - h - pad * 1.5, lw, h * 0.85);
   g.fillStyle = "#111"; g.font = `bold ${Math.round(h * 0.34)}px Arial`; g.fillText(nomIfc, pad * 3 + lw, c.height - h * 0.62 - pad);
   g.fillStyle = "#6B7280"; g.font = `${Math.round(h * 0.26)}px Arial`; g.fillText("BC MétalNord — rendu du " + new Date().toLocaleDateString("fr-FR"), pad * 3 + lw, c.height - h * 0.22 - pad);
-  c.toBlob(b => telecharger(URL.createObjectURL(b), `Rendu_${nomIfc}.png`), "image/png");
+  const blob = await new Promise(ok => c.toBlob(ok, "image/png"));
+  if (rendre) return blob;
+  telecharger(URL.createObjectURL(blob), `Rendu_${nomIfc}.png`);
 }
 function b64(arr) {
   const u8 = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength); let s = "";
@@ -371,7 +374,7 @@ function b64(arr) {
   return btoa(s);
 }
 async function texte(url) { const r = await fetch(url); if (!r.ok) throw new Error("téléchargement impossible : " + url); return r.text(); }
-async function exporterHtml() {
+async function exporterHtml(rendre) {
   const btn = $("btnHtml"); btn.disabled = true; const lib = btn.textContent; btn.textContent = "⏳ Préparation de la page…";
   try {
     const base = "https://cdn.jsdelivr.net/npm/three@0.170.0/";
@@ -430,7 +433,9 @@ document.getElementById("bVisite").onclick = () => { document.getElementById("bV
 document.getElementById("bEcran").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 <\/script>
 </body></html>`;
-    telecharger(URL.createObjectURL(new Blob([page], { type: "text/html" })), `Visite_3D_${nomIfc}.html`);
+    const blobPage = new Blob([page], { type: "text/html" });
+    if (rendre) return blobPage;
+    telecharger(URL.createObjectURL(blobPage), `Visite_3D_${nomIfc}.html`);
   } catch (e) { console.error(e); alert("Export impossible : " + (e.message || e)); }
   finally { btn.disabled = false; btn.textContent = lib; }
 }
@@ -657,6 +662,26 @@ function bandeau(txt, boutons, duree) {
   b.style.display = "flex"; clearTimeout(b._t); if (duree) b._t = setTimeout(() => b.style.display = "none", duree);
 }
 $("btnProjet").onclick = enregistrerProjet;
+// Pack Connect : les 3 livrables dans un seul ZIP, prêt à déposer dans Trimble Connect
+async function packConnect() {
+  if (typeof JSZip === "undefined") { alert("Création du ZIP indisponible (réseau) : utilisez les boutons séparés."); return; }
+  const b = $("btnPack"), lib = b.textContent; b.disabled = true; b.textContent = "⏳ Préparation…";
+  try {
+    const d = new Date().toISOString().slice(0, 10), z = new JSZip(), dossier = z.folder(`Rendu_${nomIfc}_${d}`);
+    dossier.file(`Visite_3D_${nomIfc}.html`, await exporterHtml(true));
+    dossier.file(`Rendu_${nomIfc}.png`, await captureHD(true));
+    dossier.file(`Habillage_${nomIfc}_${d}.json`, JSON.stringify(habillage()));
+    dossier.file("LISEZMOI.txt", `Rendu BC MétalNord — ${nomIfc} — ${new Date().toLocaleString("fr-FR")}\r\n\r\n` +
+      `Visite_3D_*.html : ouvrir dans Chrome ou Edge (fonctionne sans internet).\r\nRendu_*.png : image haute définition.\r\n` +
+      `Habillage_*.json : à rouvrir dans le studio de rendu (https://franckbcmn.github.io/bcmn-infobulle/rendu.html) avec l'IFC pour retrouver les matières.\r\n`);
+    const zip = await z.generateAsync({ type: "blob", compression: "DEFLATE" });
+    telecharger(URL.createObjectURL(zip), `Rendu_${nomIfc}_${d}.zip`);
+    sauverAuto();
+    bandeau("Pack prêt. Dans Trimble Connect : ouvrez le dossier de l'affaire et glissez-y le ZIP ou les 3 fichiers qu'il contient.", null, 9000);
+  } catch (e) { console.error(e); alert("Pack impossible : " + (e.message || e)); }
+  finally { b.disabled = false; b.textContent = lib; }
+}
+$("btnPack").onclick = packConnect;
 // sauvegarde auto après chaque modification d'aspect
 ["mode", "ral", "effet", "az", "haut", "expo", "ombres", "silh"].forEach(id => $(id).addEventListener("change", programmerAuto));
 $("selAppliquer").addEventListener("click", () => setTimeout(programmerAuto, 300));
@@ -706,8 +731,8 @@ $("az").oninput = $("haut").oninput = () => vue.setSoleil(+$("az").value, +$("ha
 $("expo").oninput = e => vue.setExposition(+e.target.value / 100);
 document.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => vue.vue(b.dataset.vue));
 $("btnVisite").onclick = () => { $("btnVisite").blur(); vue.setMode("visite"); $("aideVisite").style.display = "block"; $("viseur").style.display = "block"; };
-$("btnCapture").onclick = captureHD;
-$("btnHtml").onclick = exporterHtml;
+$("btnCapture").onclick = () => captureHD(false);
+$("btnHtml").onclick = () => exporterHtml(false);
 window.__studio = { chargerIfc, vue, get n() { return elements.length; } };
 </script>
 </body>
