@@ -76,7 +76,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER, MONTAGE et RENDU 3D</p>
-  <div class="meta">Version de l'extension : v1.9 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v1.10 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -370,7 +370,8 @@
 <figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/16_studio.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Studio de rendu — une couleur par profil, ombres portées</figcaption></figure>
 <table>
   <tr><th style="width:28%">Réglage</th><th>Effet</th></tr>
-  <tr><td><b>Matériaux</b></td><td>Couleurs du modèle IFC · Acier galvanisé (métal brillant) · Acier peint avec une teinte RAL (RAL 5010, 7016, 9006…) ou une couleur libre · Une couleur par profil (même attribution que l'extension) · Une couleur par type IFC. Les autres lots (béton, bardage…) gardent leurs couleurs IFC.</td></tr>
+  <tr><td><b>Rendu matière</b></td><td>Textures réalistes appliquées sur les fers : <b>acier peint</b> (peau d'orange, teinte RAL au choix), <b>thermolaqué</b> (plus lisse et satiné), <b>galvanisé à chaud</b> (fleurage de zinc), <b>acier brut</b> (calamine de laminage), <b>rouillé / Corten</b>, <b>inox brossé</b>. Les autres lots (béton, bardage…) gardent leurs couleurs IFC.</td></tr>
+  <tr><td><b>Couleurs d'analyse</b></td><td>Couleurs du modèle IFC · une couleur par profil (même attribution que l'extension) · une couleur par type IFC — avec ou sans « effet peinture ».</td></tr>
   <tr><td><b>Lumière</b></td><td>Ombres portées, orientation et hauteur du soleil, exposition.</td></tr>
   <tr><td><b>Silhouette</b></td><td>Un compagnon casqué de 1,80 m pour donner l'échelle.</td></tr>
   <tr><td><b>Vues</b></td><td>Iso, Face, Côté, Dessus. À la souris : clic gauche = tourner, clic droit = déplacer, molette = zoomer.</td></tr>
@@ -378,6 +379,7 @@
   <tr><td><b>📷 Image HD</b></td><td>PNG en double résolution avec cartouche BC MétalNord (nom du modèle et date) — pour un mémoire technique, une offre, une présentation.</td></tr>
   <tr><td><b>🌐 Page HTML de visite</b></td><td>Un seul fichier .html contenant le modèle et la navigation (vues + balade). Il s'ouvre dans n'importe quel navigateur, <b>sans internet ni logiciel</b> : à envoyer au client ou au chef de chantier.</td></tr>
 </table>
+<figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/18_matieres.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Les six rendus matière de l'acier</figcaption></figure>
 <figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/17_visite.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Page HTML de visite exportée, ouverte hors ligne</figcaption></figure>
 <div class="attention">Le rendu utilise la géométrie de l'IFC : un gros modèle (plusieurs milliers de pièces) demande quelques secondes de lecture et donne une page HTML de plusieurs Mo. Pour une page légère, exporter un IFC filtré (une zone, ou sans boulons) depuis Tekla.</div>
 
@@ -410,6 +412,7 @@
   <tr><td>v1.7</td><td>Retrait de l'onglet « Débit et achats » du pôle ATELIER.</td></tr>
   <tr><td>v1.8</td><td>Détection des collisions (dans le modèle ou entre deux modèles), rapport XLSX.</td></tr>
   <tr><td>v1.9</td><td>Pôle RENDU 3D : studio de rendu réaliste, visite à pied, image HD, page HTML de visite autonome.</td></tr>
+  <tr><td>v1.10</td><td>Rendu matière sur les fers : acier peint, thermolaqué, galvanisé à chaud, calamine, rouillé / Corten, inox brossé.</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>

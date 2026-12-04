@@ -62,12 +62,21 @@
 <aside>
   <h3>Matériaux</h3>
   <select id="mode">
-    <option value="ifc">Couleurs du modèle IFC</option>
-    <option value="galva">Acier galvanisé</option>
-    <option value="ral" selected>Acier peint (couleur au choix)</option>
-    <option value="profil">Une couleur par profil</option>
-    <option value="type">Une couleur par type IFC</option>
+    <optgroup label="Rendu matière de l'acier">
+      <option value="peinture" selected>Acier peint (teinte RAL)</option>
+      <option value="thermo">Acier thermolaqué (teinte RAL)</option>
+      <option value="galva">Galvanisé à chaud (fleurage)</option>
+      <option value="calamine">Acier brut (calamine)</option>
+      <option value="rouille">Acier rouillé / Corten</option>
+      <option value="inox">Inox brossé</option>
+    </optgroup>
+    <optgroup label="Couleurs d'analyse">
+      <option value="ifc">Couleurs du modèle IFC</option>
+      <option value="profil">Une couleur par profil</option>
+      <option value="type">Une couleur par type IFC</option>
+    </optgroup>
   </select>
+  <label class="cb" id="ligneEffet"><input type="checkbox" id="effet" checked> Effet peinture sur les couleurs d'analyse</label>
   <div class="ligne" id="ligneRal"><span>Teinte</span><input type="color" id="ral" value="#1F4E8C"><select id="ralPreset" style="width:auto;flex:1">
     <option value="#1F4E8C">RAL 5010 bleu gentiane</option><option value="#0E518D">RAL 5005 bleu de sécurité</option><option value="#7E7B52">RAL 1035 / 7034 gris-jaune</option>
     <option value="#383E42">RAL 7016 gris anthracite</option><option value="#8F8F8C">RAL 7037 gris poussière</option><option value="#9EA0A1">RAL 9006 alu blanc</option>
@@ -175,18 +184,20 @@ async function chargerIfc(fichier) {
 
 // ------------------------------------------------------------ matériaux
 const hex = c => "#" + c.slice(0, 3).map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("");
+const MATIERES_ACIER = ["peinture", "thermo", "galva", "calamine", "rouille", "inox"];
 function materiau(e, mode, cles) {
-  const acier = ACIER.test(e.type), ifcMat = { couleur: hex(e.rgba), metal: 0.1, rugosite: 0.7, opacite: e.rgba[3] };
-  if (mode === "ifc") return { ...ifcMat, metal: acier ? 0.45 : 0.1, rugosite: acier ? 0.5 : 0.7 };
+  const acier = ACIER.test(e.type), effet = $("effet").checked && acier && e.rgba[3] >= 1 ? "peinture" : null;
+  const ifcMat = { couleur: hex(e.rgba), metal: 0.1, rugosite: 0.7, opacite: e.rgba[3], matiere: null };
+  if (mode === "ifc") return { ...ifcMat, metal: acier ? 0.45 : 0.1, rugosite: acier ? 0.5 : 0.7, matiere: effet };
   if (!acier) return ifcMat;
-  if (mode === "galva") return { couleur: "#B9BEC3", metal: 0.9, rugosite: 0.38, opacite: 1 };
-  if (mode === "ral") return { couleur: $("ral").value, metal: 0.25, rugosite: 0.5, opacite: 1 };
+  if (MATIERES_ACIER.includes(mode)) return { couleur: (mode === "peinture" || mode === "thermo") ? $("ral").value : "#ffffff", metal: 0.3, rugosite: 0.5, opacite: 1, matiere: mode };
   const k = mode === "profil" ? (e.prof || "— profil inconnu") : e.type.replace(/^IFC/, "Ifc");
-  return { couleur: k.startsWith("—") ? "#B0B0B0" : cles.get(k), metal: 0.3, rugosite: 0.5, opacite: 1 };
+  return { couleur: k.startsWith("—") ? "#B0B0B0" : cles.get(k), metal: 0.3, rugosite: 0.5, opacite: 1, matiere: effet };
 }
 function appliquer(recadrer) {
   const mode = $("mode").value;
-  $("ligneRal").style.display = mode === "ral" ? "flex" : "none";
+  $("ligneRal").style.display = (mode === "peinture" || mode === "thermo") ? "flex" : "none";
+  $("ligneEffet").style.display = ["ifc", "profil", "type"].includes(mode) ? "flex" : "none";
   const cles = new Map();
   if (mode === "profil" || mode === "type") {
     const vals = [...new Set(elements.filter(e => ACIER.test(e.type)).map(e => mode === "profil" ? e.prof : e.type.replace(/^IFC/, "Ifc")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
@@ -196,14 +207,14 @@ function appliquer(recadrer) {
   // Regroupement par matériau → un maillage fusionné par teinte
   const groupes = new Map();
   elements.forEach(e => {
-    const m = materiau(e, mode, cles), k = [m.couleur, m.metal, m.rugosite, m.opacite].join("|");
+    const m = materiau(e, mode, cles), k = [m.couleur, m.metal, m.rugosite, m.opacite, m.matiere].join("|");
     if (!groupes.has(k)) groupes.set(k, { ...m, parts: [], nv: 0, ni: 0 });
     const g = groupes.get(k); g.parts.push(e); g.nv += e.pos.length; g.ni += e.idx.length;
   });
   maillagesCourants = [...groupes.values()].map(g => {
     const positions = new Float32Array(g.nv), indices = new Uint32Array(g.ni); let ov = 0, oi = 0;
     g.parts.forEach(e => { positions.set(e.pos, ov); const base = ov / 3; for (let i = 0; i < e.idx.length; i++) indices[oi + i] = e.idx[i] + base; ov += e.pos.length; oi += e.idx.length; });
-    return { couleur: g.couleur, metal: g.metal, rugosite: g.rugosite, opacite: g.opacite, positions, indices };
+    return { couleur: g.couleur, metal: g.metal, rugosite: g.rugosite, opacite: g.opacite, matiere: g.matiere, positions, indices };
   });
   vue.setMaillages(maillagesCourants, recadrer);
   if (recadrer) vue.setSoleil(+$("az").value, +$("haut").value);
@@ -241,7 +252,7 @@ async function exporterHtml() {
     ]);
     const esc = t => t.replace(/<\/script/gi, "<\\/script");
     const donnees = { titre: nomIfc, date: new Date().toLocaleDateString("fr-FR"), silhouette: $("silh").checked, ombres: $("ombres").checked, az: +$("az").value, haut: +$("haut").value, expo: +$("expo").value / 100,
-      maillages: maillagesCourants.map(m => ({ couleur: m.couleur, metal: m.metal, rugosite: m.rugosite, opacite: m.opacite, p: b64(m.positions), i: b64(m.indices) })) };
+      maillages: maillagesCourants.map(m => ({ couleur: m.couleur, metal: m.metal, rugosite: m.rugosite, opacite: m.opacite, matiere: m.matiere || null, p: b64(m.positions), i: b64(m.indices) })) };
     const page = `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${nomIfc.replace(/</g, "&lt;")} — Visite 3D BC MétalNord</title>
@@ -278,7 +289,7 @@ const { creerScene } = await import(url(coeur));
 const D = JSON.parse(src("donnees"));
 const bin = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
 const v = creerScene(document.getElementById("v"), { silhouette: D.silhouette, surSortieVisite: () => { document.getElementById("viseur").style.display = "none"; } });
-v.setMaillages(D.maillages.map(m => ({ couleur: m.couleur, metal: m.metal, rugosite: m.rugosite, opacite: m.opacite, positions: bin(m.p, Float32Array), indices: bin(m.i, Uint32Array) })));
+v.setMaillages(D.maillages.map(m => ({ couleur: m.couleur, metal: m.metal, rugosite: m.rugosite, opacite: m.opacite, matiere: m.matiere, positions: bin(m.p, Float32Array), indices: bin(m.i, Uint32Array) })));
 v.setOmbres(D.ombres); v.setSoleil(D.az, D.haut); v.setExposition(D.expo);
 document.getElementById("att").remove();
 document.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => v.vue(b.dataset.vue));
@@ -298,7 +309,8 @@ const acc = $("accueil");
 ["dragleave", "drop"].forEach(t => addEventListener(t, e => { e.preventDefault(); acc.classList.remove("survol"); }));
 addEventListener("drop", e => { const f = [...(e.dataTransfer.files || [])].find(x => /\.ifc$/i.test(x.name)); if (f) chargerIfc(f); else if (e.dataTransfer.files.length) alert("Déposez un fichier .ifc"); });
 $("mode").onchange = () => elements.length && appliquer(false);
-$("ral").oninput = () => elements.length && $("mode").value === "ral" && appliquer(false);
+$("ral").oninput = () => elements.length && ["peinture", "thermo"].includes($("mode").value) && appliquer(false);
+$("effet").onchange = () => elements.length && appliquer(false);
 $("ralPreset").onchange = e => { $("ral").value = e.target.value; if (elements.length) appliquer(false); };
 $("ombres").onchange = e => vue.setOmbres(e.target.checked);
 $("silh").onchange = e => vue.setSilhouette(e.target.checked);

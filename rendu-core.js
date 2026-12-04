@@ -8,6 +8,88 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
+// ---------------------------------------------------------------------
+//  Rendu matière : textures procédurales raccordables (aucun fichier externe)
+// ---------------------------------------------------------------------
+const MATIERES = {
+  peinture:   { lib: "Acier peint",            metal: 0.15, rugo: 0.55, bump: 0.0012, teinte: true,  echelle: 0.8 },
+  thermo:     { lib: "Acier thermolaqué",      metal: 0.10, rugo: 0.32, bump: 0.0006, teinte: true,  echelle: 0.6 },
+  galva:      { lib: "Galvanisé à chaud",      metal: 0.85, rugo: 0.40, bump: 0.0008, teinte: false, echelle: 0.45 },
+  calamine:   { lib: "Acier brut (calamine)",  metal: 0.65, rugo: 0.55, bump: 0.0010, teinte: false, echelle: 1.2 },
+  rouille:    { lib: "Acier rouillé / Corten", metal: 0.15, rugo: 0.92, bump: 0.0030, teinte: false, echelle: 1.0 },
+  inox:       { lib: "Inox brossé",            metal: 1.00, rugo: 0.30, bump: 0.0004, teinte: false, echelle: 0.5 }
+};
+function alea(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function toile(n = 512) { const c = document.createElement("canvas"); c.width = c.height = n; return c; }
+/** taches douces raccordables : dessinées 9 fois (décalages ±n) puis floutées */
+function taches(ctx, n, nb, rMin, rMax, couleurs, rnd, flou) {
+  ctx.save(); if (flou) ctx.filter = `blur(${flou}px)`;
+  for (let i = 0; i < nb; i++) {
+    const x = rnd() * n, y = rnd() * n, r = rMin + rnd() * (rMax - rMin); ctx.fillStyle = couleurs[Math.floor(rnd() * couleurs.length)];
+    for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { ctx.beginPath(); ctx.ellipse(x + dx, y + dy, r, r * (0.5 + rnd() * 0.8), rnd() * 3.14, 0, 6.283); ctx.fill(); }
+  }
+  ctx.restore();
+}
+function grain(ctx, n, nb, a, rnd, sombre = true) {
+  for (let i = 0; i < nb; i++) { const v = Math.floor(rnd() * 255); ctx.fillStyle = sombre ? `rgba(${v},${v},${v},${a})` : `rgba(255,255,255,${a})`; ctx.fillRect(rnd() * n, rnd() * n, 1 + rnd() * 1.5, 1 + rnd() * 1.5); }
+}
+const cacheTex = {};
+function texturesMatiere(nom) {
+  if (cacheTex[nom]) return cacheTex[nom];
+  const n = 512, rnd = alea(nom.length * 7919 + 17);
+  const coul = toile(n), cc = coul.getContext("2d"), rug = toile(n), rc = rug.getContext("2d");
+  if (nom === "peinture" || nom === "thermo") {
+    cc.fillStyle = "#f4f4f4"; cc.fillRect(0, 0, n, n);
+    taches(cc, n, 900, 2, 7, ["rgba(225,225,225,.5)", "rgba(255,255,255,.6)"], rnd, 2);
+    grain(cc, n, nom === "thermo" ? 2500 : 6000, 0.05, rnd);
+    rc.fillStyle = "#808080"; rc.fillRect(0, 0, n, n);
+    taches(rc, n, 1400, 2, nom === "thermo" ? 4 : 8, ["#6a6a6a", "#999", "#8a8a8a"], rnd, 1.5);           // peau d'orange
+  } else if (nom === "galva") {
+    // Fleurage : cellules de Voronoï raccordables, facettes plus ou moins brillantes
+    const N = 110, pts = Array.from({ length: N }, () => [rnd() * n, rnd() * n, 172 + rnd() * 38, rnd() * 6.28]);
+    const img = cc.createImageData(n, n), imr = rc.createImageData(n, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      let best = 1e9, b2 = 1e9, k = 0;
+      for (let i = 0; i < N; i++) { let dx = Math.abs(x - pts[i][0]), dy = Math.abs(y - pts[i][1]); if (dx > n / 2) dx = n - dx; if (dy > n / 2) dy = n - dy; const d = dx * dx + dy * dy; if (d < best) { b2 = best; best = d; k = i; } else if (d < b2) b2 = d; }
+      const p = pts[k], bord = Math.sqrt(b2) - Math.sqrt(best) < 1.2 ? -12 : 0;
+      const facette = Math.cos(p[3] + (x - p[0]) * 0.02 + (y - p[1]) * 0.015) * 5;
+      const v = Math.max(0, Math.min(255, p[2] + facette + bord)), o = (y * n + x) * 4;
+      img.data[o] = v - 4; img.data[o + 1] = v; img.data[o + 2] = v + 5; img.data[o + 3] = 255;
+      const r = 255 - v * 0.8 + (bord ? 40 : 0); imr.data[o] = imr.data[o + 1] = imr.data[o + 2] = Math.max(0, Math.min(255, r)); imr.data[o + 3] = 255;
+    }
+    cc.putImageData(img, 0, 0); rc.putImageData(imr, 0, 0); grain(cc, n, 2000, 0.04, rnd);
+  } else if (nom === "calamine") {
+    cc.fillStyle = "#43494f"; cc.fillRect(0, 0, n, n);
+    taches(cc, n, 260, 10, 46, ["rgba(70,78,88,.55)", "rgba(52,56,62,.6)", "rgba(88,96,104,.45)", "rgba(60,66,80,.5)"], rnd, 9);
+    grain(cc, n, 9000, 0.08, rnd);
+    rc.fillStyle = "#7a7a7a"; rc.fillRect(0, 0, n, n); taches(rc, n, 260, 10, 40, ["#5e5e5e", "#9a9a9a"], rnd, 8);
+  } else if (nom === "rouille") {
+    cc.fillStyle = "#7a3f1d"; cc.fillRect(0, 0, n, n);
+    taches(cc, n, 380, 6, 40, ["rgba(140,72,30,.6)", "rgba(96,48,22,.6)", "rgba(166,92,42,.5)", "rgba(70,36,18,.55)"], rnd, 6);
+    taches(cc, n, 900, 1, 4, ["rgba(50,26,12,.7)", "rgba(190,110,50,.6)"], rnd, 0.6);
+    grain(cc, n, 12000, 0.1, rnd);
+    rc.fillStyle = "#e0e0e0"; rc.fillRect(0, 0, n, n); taches(rc, n, 500, 2, 14, ["#c8c8c8", "#f4f4f4", "#b0b0b0"], rnd, 2);
+  } else if (nom === "inox") {
+    cc.fillStyle = "#c9cdd1"; cc.fillRect(0, 0, n, n); rc.fillStyle = "#505050"; rc.fillRect(0, 0, n, n);
+    for (let i = 0; i < 2600; i++) { const y = rnd() * n, l = 40 + rnd() * 300, x = rnd() * n, v = 170 + rnd() * 70, g = 50 + rnd() * 60;
+      for (const dx of [-n, 0]) { cc.fillStyle = `rgba(${v},${v + 3},${v + 6},.35)`; cc.fillRect(x + dx, y, l, 1); rc.fillStyle = `rgba(${g},${g},${g},.4)`; rc.fillRect(x + dx, y, l, 1); } }
+  }
+  const fabrique = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  return (cacheTex[nom] = { map: fabrique(coul, true), rough: fabrique(rug, false), ...MATIERES[nom] });
+}
+/** Coordonnées de texture par projection cubique (la géométrie IFC n'en a pas) */
+function uvCubique(g, echelle) {
+  const p = g.attributes.position, nrm = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(nrm.getX(i)), ay = Math.abs(nrm.getY(i)), az = Math.abs(nrm.getZ(i));
+    let u, v;
+    if (ax >= ay && ax >= az) { u = p.getZ(i); v = p.getY(i); } else if (ay >= az) { u = p.getX(i); v = p.getZ(i); } else { u = p.getX(i); v = p.getY(i); }
+    uv[i * 2] = u / echelle; uv[i * 2 + 1] = v / echelle;
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+}
+export const LISTE_MATIERES = Object.fromEntries(Object.entries(MATIERES).map(([k, v]) => [k, v.lib]));
+
 export function creerScene(conteneur, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -99,6 +181,15 @@ export function creerScene(conteneur, opts = {}) {
       g.computeVertexNormals();
       const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(l.couleur), metalness: l.metal ?? 0.5, roughness: l.rugosite ?? 0.5,
         transparent: (l.opacite ?? 1) < 1, opacity: l.opacite ?? 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+      if (l.matiere && MATIERES[l.matiere]) {
+        const t = texturesMatiere(l.matiere);
+        uvCubique(g, t.echelle);
+        mat.map = t.map; mat.roughnessMap = t.rough; mat.bumpMap = t.rough; mat.bumpScale = t.bump * 1000;
+        mat.metalness = t.metal; mat.roughness = 1;
+        if (!t.teinte) mat.color.set(0xffffff);
+        mat.roughness = t.rugo / 0.5;   // la carte de rugosité est centrée sur ~0,5
+        mat.needsUpdate = true;
+      }
       const m = new THREE.Mesh(g, mat); m.castShadow = (l.opacite ?? 1) >= 1; m.receiveShadow = true; groupe.add(m);
     });
     if (recadrer) { boite = new THREE.Box3().setFromObject(groupe); if (boite.isEmpty()) boite.set(new THREE.Vector3(-5, 0, -5), new THREE.Vector3(5, 5, 5)); cadrer(); vue("iso"); placerSilhouette(); }
