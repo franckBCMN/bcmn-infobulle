@@ -76,7 +76,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER, MONTAGE et RENDU 3D</p>
-  <div class="meta">Version de l'extension : v1.13 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v1.14 · Notice du 04/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -99,8 +99,9 @@
   <a href="#avancement">6.3 Avancement</a>
   <a class="p" href="#rendu">7. Pôle RENDU 3D</a>
   <a href="#studio">7.1 Studio de rendu et visite</a>
-  <a class="p" href="#depannage">8. Dépannage et questions fréquentes</a>
-  <a href="#versions">9. Historique des versions</a>
+  <a class="p" href="#chantier">8. BCMN Chantier (smartphone)</a>
+  <a class="p" href="#depannage">9. Dépannage et questions fréquentes</a>
+  <a href="#versions">10. Historique des versions</a>
 </nav>
 
 <!-- ============================================================ -->
@@ -385,7 +386,34 @@
 <figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/17_visite.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Page de visite exportée, ouverte hors ligne — les solives galvanisées sont conservées</figcaption></figure>
 <div class="attention">Le rendu utilise la géométrie de l'IFC : un gros modèle (plusieurs milliers de pièces) demande quelques secondes de lecture et donne une page HTML de plusieurs Mo. Pour une page légère, exporter un IFC filtré (une zone, ou sans boulons) depuis Tekla.</div>
 
-<h2 id="depannage">8. Dépannage et questions fréquentes</h2>
+<!-- ============================================================ -->
+<h2 id="chantier" style="color:var(--montage);border-color:var(--montage)">8. BCMN Chantier (smartphone)</h2>
+<div class="bloc">
+  <div>
+    <p><b>BCMN Chantier</b> est la version téléphone des outils, pensée pour le chef de chantier, le monteur ou le réceptionnaire. Ce n'est pas une copie de Trimble Connect (l'application officielle Trimble Connect pour mobile reste disponible) : c'est une application web aux couleurs BC MétalNord qui lit l'IFC de l'affaire et y ajoute nos fonctions de suivi.</p>
+    <p>Adresse : <code>https://franckbcmn.github.io/bcmn-infobulle/chantier/</code> — ou scanner le QR code ci-contre (il figure aussi dans l'onglet MONTAGE › Avancement de l'extension).</p>
+    <ol>
+      <li><b>Installer</b> : iPhone (Safari) → <b>Partager</b> → <b>Sur l'écran d'accueil</b> ; Android (Chrome) → menu ⋮ de l'application → <b>Installer sur l'écran d'accueil</b>. L'icône bc s'affiche comme une application, sans passer par un store.</li>
+      <li><b>Récupérer l'IFC</b> : dans l'application Trimble Connect, ouvrir le fichier IFC de l'affaire → <b>Partager</b> / <b>Télécharger</b> vers Fichiers (ou le recevoir par mail).</li>
+      <li><b>Ouvrir une maquette IFC</b> dans BCMN Chantier. Le fichier est lu dans le téléphone (il n'est envoyé sur aucun serveur) et <b>gardé sur le téléphone</b> : il se rouvre ensuite depuis « Maquettes sur ce téléphone », <b>même sans réseau</b>.</li>
+    </ol>
+  </div>
+  <figure><img src="chantier/qr-chantier.png" alt="QR code BCMN Chantier"><figcaption>QR code de BCMN Chantier</figcaption></figure>
+</div>
+<figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/19_chantier.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Maquette · fiche pièce · recherche de repère · photos et remarques</figcaption></figure>
+<table>
+  <tr><th style="width:24%">Écran</th><th>Utilisation</th></tr>
+  <tr><td><b>Maquette</b></td><td>Un doigt pour tourner, deux doigts pour zoomer et déplacer. Boutons <b>3D</b> (vue d'ensemble), <b>Dess.</b> (vue de dessus), <b>◎</b> (cadrer la pièce choisie). Puces en haut : colorer la 3D par <b>Avancement</b>, <b>Livraison</b> (reçu vert / à recevoir rouge), <b>Profils</b>, <b>Phases</b> ou <b>Neutre</b>, avec légende.</td></tr>
+  <tr><td><b>Fiche pièce</b></td><td><b>Toucher un fer</b> : repère d'assemblage (avec le n° d'exemplaire si plusieurs assemblages portent le même repère, ex. A1 2/4), repère de pièce, profil, nuance, longueur, poids, phase, état de livraison, GUID. Les valeurs absentes de l'IFC sont estimées sur la géométrie et marquées <b>≈</b> (acier 7 850 kg/m³), comme dans l'extension ; une nuance absente est signalée « ≈ S235 (absente) ». Depuis la fiche : statut d'avancement, colis reçu, <span class="btn plein">📷 Photo</span>, <span class="btn">✎ Remarque</span>, <span class="btn">◐ Isoler</span> (n'afficher que cet assemblage).</td></tr>
+  <tr><td><b>Chercher</b></td><td>Taper un repère d'assemblage (P3), de pièce (c3), un profil (HEA300) ou le début d'un GUID. Toucher un résultat : la pièce est cadrée, mise en jaune et sa fiche s'ouvre.</td></tr>
+  <tr><td><b>Avancement</b></td><td>Mêmes six statuts et mêmes couleurs que l'extension (Non commencé, Dessiné, Fabriqué, Peint / galva, Expédié, Monté), enregistrés <b>pièce par pièce par GUID IFC</b>. Synthèse en tonnage par statut. <b>Saisie rapide</b> : choisir un statut puis toucher les pièces une à une dans la 3D (une vibration confirme chaque touche). La case « Appliquer à toute la pièce assemblée » marque d'un coup le poteau et sa platine ; la décocher pour une saisie pièce par pièce. Chaque saisie peut être <b>annulée</b> depuis le message qui s'affiche.</td></tr>
+  <tr><td><b>Livraison</b></td><td>Un colis = un assemblage. Cocher les colis reçus dans la liste (filtre Tous / À recevoir / Reçus et recherche), ou <span class="btn plein">📦 Pointer dans la 3D</span> puis toucher les assemblages déchargés. Compteur de colis et tonnage reçu.</td></tr>
+  <tr><td><b>Échanges</b></td><td><span class="btn plein">⬇ Exporter CSV</span> d'avancement au format <code>repère ; guid ; statut ; date</code> : se relit tel quel dans l'extension (MONTAGE › Avancement › <span class="btn">Importer CSV</span>) ; l'inverse fonctionne aussi. CSV de livraison. <b>Rapport ZIP</b> des photos et remarques : page web BC MétalNord + dossier photos + tableau remarques.csv. <b>Sauvegarde complète</b> (.json) pour passer la main à un collègue ou changer de téléphone. Sur téléphone, les exports s'ouvrent dans la feuille de partage (mail, WhatsApp, Drive, Trimble Connect…).</td></tr>
+</table>
+<figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/20_chantier_suivi.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Saisie rapide « Fabriqué » · synthèse d'avancement · contrôle livraison · échanges avec le BE</figcaption></figure>
+<div class="attention">Les saisies (statuts, livraison, photos) sont gardées <b>sur le téléphone</b>, par maquette (même nom de fichier IFC). Elles ne remontent pas seules au BE : exporter le CSV ou le rapport ZIP et l'envoyer, ou le déposer dans le dossier de l'affaire sur Trimble Connect. Le point vert / orange à côté du nom de la maquette indique si le téléphone est en ligne ou hors ligne ; hors ligne, tout fonctionne et rien n'est perdu.</div>
+
+<h2 id="depannage">9. Dépannage et questions fréquentes</h2>
 <table>
   <tr><th style="width:36%">Problème</th><th>Solution</th></tr>
   <tr><td>L'icône BCMN n'apparaît plus dans la barre de gauche</td><td>Paramètres → Extensions : vérifier que l'extension est activée. Sinon la supprimer et la rajouter avec l'adresse du manifest (§2). Les réglages sont conservés.</td></tr>
@@ -399,11 +427,13 @@
   <tr><td>Trop de collisions signalées</td><td>Augmenter la pénétration mini (ex. 20 mm), garder « Ignorer les pièces inclinées » coché, masquer les éléments non concernés (boulons, accessoires, autres lots).</td></tr>
   <tr><td>Les couleurs restent après fermeture du panneau</td><td>Bouton <span class="btn">Réinitialiser l'affichage</span> de l'onglet utilisé, ou décocher « Colorer la 3D par ».</td></tr>
   <tr><td>La comparaison trouve tout « ajouté / supprimé »</td><td>Les deux fichiers n'ont pas les mêmes GUID : l'appariement passe par repère + profil, d'où l'importance d'une numérotation à jour dans les deux indices.</td></tr>
+  <tr><td>BCMN Chantier : « Maquettes sur ce téléphone » est vide</td><td>La démo n'est pas gardée. Une maquette ouverte avec « Ouvrir une maquette IFC » est gardée ; si le téléphone manque de place, elle ne l'est pas (message à l'ouverture) : libérer de la place ou exporter un IFC filtré depuis Tekla.</td></tr>
+  <tr><td>BCMN Chantier : les statuts ne s'affichent pas après import du CSV</td><td>Les pièces sont retrouvées par GUID : le CSV doit venir du même IFC (ou d'un indice suivant exporté par Tekla, qui garde les GUID).</td></tr>
   <tr><td>L'extension ne s'affiche pas dans Trimble Connect pour Windows</td><td>Normal : les extensions ne fonctionnent que dans la version navigateur.</td></tr>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="versions">9. Historique des versions</h2>
+<h2 id="versions">10. Historique des versions</h2>
 <table>
   <tr><th style="width:12%">Version</th><th>Contenu</th></tr>
   <tr><td>v1.0</td><td>Bulle d'information, nomenclature avec présélection des colonnes, S235 par défaut avec avertissement, exports XLSX / CSV.</td></tr>
@@ -419,6 +449,7 @@
   <tr><td>v1.10</td><td>Rendu matière sur les fers : acier peint, thermolaqué, galvanisé à chaud, calamine, rouillé / Corten, inox brossé.</td></tr>
   <tr><td>v1.11</td><td>Textures importées (photo ou jeu PBR en ZIP) et bibliothèque de textures partageable.</td></tr>
   <tr><td>v1.12</td><td>Studio de rendu redessiné (volets, tuiles matière, pastilles RAL, barre de vues), matière pièce par pièce par sélection dans la 3D, peinture et thermolaqué lisses, correction de la montée / descente en visite et affichage de la hauteur des yeux.</td></tr>
+  <tr><td>v1.14</td><td>BCMN Chantier : application smartphone installable et hors réseau (maquette IFC, fiche pièce, recherche de repère, avancement pièce par pièce avec saisie rapide, contrôle livraison, photos et remarques, échanges CSV / rapport ZIP compatibles avec l'extension). QR code dans MONTAGE › Avancement.</td></tr>
   <tr><td>v1.13</td><td>Projet d'habillage du rendu : enregistrement / réouverture (.json), reprise automatique du dernier habillage, pièces retrouvées par GUID IFC. Bouton « Pack Connect » : page de visite + image HD + habillage dans un seul ZIP à déposer dans Trimble Connect.</td></tr>
 </table>
 

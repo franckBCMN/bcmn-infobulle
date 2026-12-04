@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>BCMN Chantier</title>
+<meta name="theme-color" content="#1F4E8C">
+<meta name="description" content="BC MétalNord — maquette IFC sur smartphone : fiche pièce, recherche de repère, avancement, contrôle livraison, photos.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BCMN Chantier">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "web-ifc": "https://cdn.jsdelivr.net/npm/web-ifc@0.0.81/web-ifc-api.js"
+} }
+</script>
+<style>
+:root{
+  --bleu:#0778C8; --baudin:#1F4E8C; --nuit:#14243B; --encre:#1E2A38; --gris:#5F6B7A; --trait:#E2E6EC; --fond:#F3F5F8;
+  --orange:#F28C28; --vert:#2E9E44; --rouge:#D9473A; --jaune:#FFC400;
+  --nav:62px; --sab:env(safe-area-inset-bottom,0px); --sat:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--fond);color:var(--encre);
+  font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+/* ---------- barre haute ---------- */
+#barre{position:fixed;top:0;left:0;right:0;z-index:30;padding:calc(var(--sat) + 6px) 10px 6px 12px;display:flex;align-items:center;gap:10px;
+  background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--trait)}
+#barre img{height:26px;display:block}
+#barre .titres{flex:1;min-width:0;line-height:1.1}
+#barre .app{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--baudin);text-transform:uppercase}
+#barre .affaire{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hl{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--vert);margin-right:5px;vertical-align:1px}
+#hl.off{background:var(--orange)}
+.rond{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;color:var(--baudin)}
+.rond:active{background:var(--fond)}
+/* ---------- 3D ---------- */
+#vue3d{position:fixed;inset:0;background:linear-gradient(#DCE8F4 0%,#EEF2F6 55%,#E6E3DC 100%);touch-action:none}
+#vue3d canvas{display:block;touch-action:none}
+#puces{position:fixed;left:0;right:0;z-index:20;top:calc(var(--sat) + 60px);display:flex;gap:6px;padding:0 10px;overflow-x:auto;scrollbar-width:none}
+#puces::-webkit-scrollbar{display:none}
+.puce{flex:none;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid var(--trait);font-size:13px;font-weight:600;color:var(--gris);box-shadow:0 1px 3px rgba(20,36,59,.08)}
+.puce.on{background:var(--baudin);border-color:var(--baudin);color:#fff}
+.puce.alerte{background:var(--orange);border-color:var(--orange);color:#fff}
+#legende{position:fixed;left:10px;z-index:15;top:calc(var(--sat) + 100px);background:rgba(255,255,255,.9);border-radius:10px;padding:6px 9px;font-size:12px;max-height:38vh;overflow:auto;display:none;box-shadow:0 1px 4px rgba(20,36,59,.1)}
+#legende div{display:flex;align-items:center;gap:6px;white-space:nowrap;margin:2px 0}
+#legende i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+#vues{position:fixed;right:10px;z-index:15;bottom:calc(var(--nav) + var(--sab) + 14px);display:flex;flex-direction:column;gap:8px;transition:opacity .2s}
+body.panneau #vues{opacity:0;pointer-events:none}
+@media (min-width:760px){body.panneau #vues{opacity:1;pointer-events:auto;right:452px}}
+#vues button{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.95);box-shadow:0 2px 6px rgba(20,36,59,.15);font-size:12px;font-weight:700;color:var(--baudin)}
+/* ---------- bandeau saisie rapide ---------- */
+#rapide{position:fixed;left:10px;right:10px;z-index:25;top:calc(var(--sat) + 100px);display:none;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;color:#fff;box-shadow:0 4px 14px rgba(20,36,59,.25)}
+#rapide b{flex:1;font-size:14px}
+#rapide button{background:rgba(255,255,255,.22);padding:8px 12px;border-radius:10px;font-weight:700}
+/* ---------- barre d'onglets ---------- */
+#onglets{position:fixed;left:0;right:0;bottom:0;z-index:40;height:calc(var(--nav) + var(--sab));padding-bottom:var(--sab);display:flex;
+  background:#fff;border-top:1px solid var(--trait)}
+#onglets button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:#8A95A3}
+#onglets button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#onglets button.on{color:var(--baudin)}
+#onglets button:disabled{opacity:.35}
+/* ---------- feuilles ---------- */
+.feuille{position:fixed;left:0;right:0;z-index:35;bottom:calc(var(--nav) + var(--sab));background:#fff;border-radius:20px 20px 0 0;
+  box-shadow:0 -6px 24px rgba(20,36,59,.18);transform:translateY(110%);transition:transform .26s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;max-height:74vh}
+.feuille.ouverte{transform:none}
+.feuille .poignee{padding:8px 0 2px;display:grid;place-items:center;flex:none}
+.feuille .poignee i{width:38px;height:5px;border-radius:3px;background:#D4D9E0}
+.feuille .tete{display:flex;align-items:center;gap:10px;padding:2px 16px 8px;flex:none}
+.feuille .tete h2{flex:1;margin:0;font-size:18px;color:var(--nuit)}
+.feuille .corps{overflow-y:auto;padding:0 16px 16px;-webkit-overflow-scrolling:touch}
+.fermer{width:34px;height:34px;border-radius:50%;background:var(--fond);font-size:18px;color:var(--gris);display:grid;place-items:center}
+#fiche{max-height:62vh}
+/* fiche pièce */
+.repere{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.repere .grand{font-size:26px;font-weight:800;color:var(--baudin);letter-spacing:.01em}
+.badge{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--fond);font-size:12px;font-weight:700;color:var(--gris)}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.case{background:var(--fond);border-radius:12px;padding:8px 10px;min-width:0}
+.case small{display:block;font-size:11px;color:var(--gris);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.case span{display:block;font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.case.large{grid-column:1/-1}
+.case.large span{font:12px/1.3 ui-monospace,Menlo,Consolas,monospace;font-weight:500;color:var(--gris)}
+.est{color:var(--orange);font-weight:800}
+h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris);margin:14px 0 6px}
+.statuts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.statuts button{padding:10px 4px;border-radius:12px;border:2px solid var(--trait);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+.statuts button i{width:11px;height:11px;border-radius:50%;flex:none}
+.statuts button.on{border-color:var(--baudin);background:#EAF2FB;color:var(--baudin)}
+.interrupteur{display:flex;align-items:center;gap:10px;padding:10px 0;font-size:14px}
+.interrupteur input{width:22px;height:22px;accent-color:var(--baudin);flex:none}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:10px 12px;border-radius:13px;background:var(--fond);font-weight:700;font-size:14px;color:var(--encre);text-align:center}
+.btn.prim{background:var(--baudin);color:#fff}
+.btn.vert{background:var(--vert);color:#fff}
+.btn.contour{background:#fff;border:1.5px solid var(--trait)}
+.btn.danger{color:var(--rouge)}
+.btn:active{filter:brightness(.92)}
+.btn:disabled{opacity:.4}
+.notes{display:flex;flex-direction:column;gap:8px}
+.note{display:flex;gap:10px;background:var(--fond);border-radius:12px;padding:8px}
+.note img{width:64px;height:64px;object-fit:cover;border-radius:9px;flex:none;background:#ddd}
+.note div{flex:1;min-width:0;font-size:14px}
+.note small{display:block;color:var(--gris);font-size:12px}
+.note button{align-self:flex-start;color:var(--gris);font-size:18px;padding:0 4px}
+/* listes */
+.recherche{position:relative;margin-bottom:10px}
+.recherche input{width:100%;padding:12px 14px 12px 40px;border-radius:13px;border:1.5px solid var(--trait);background:var(--fond);font-size:16px;outline:none}
+.recherche input:focus{border-color:var(--bleu);background:#fff}
+.recherche svg{position:absolute;left:12px;top:13px;width:20px;height:20px;stroke:var(--gris);fill:none;stroke-width:2}
+.liste{display:flex;flex-direction:column}
+.ligne{display:flex;align-items:center;gap:12px;padding:11px 2px;width:100%;text-align:left;border-bottom:1px solid var(--trait);min-height:52px}
+.ligne:last-child{border-bottom:0}
+.ligne .t{flex:1;min-width:0;text-align:left}
+.ligne .t b{display:block;font-size:15px}
+.ligne .t small{display:block;color:var(--gris);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ligne .pastille{width:12px;height:12px;border-radius:50%;flex:none}
+.ligne .coche{width:30px;height:30px;border-radius:9px;border:2px solid #C5CCD5;display:grid;place-items:center;flex:none;font-size:17px;color:#fff;font-weight:800}
+.ligne .coche.on{background:var(--vert);border-color:var(--vert)}
+.ligne .fl{color:#B6BEC8;font-size:20px}
+.filtres{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
+.filtres .puce{box-shadow:none}
+.vide{padding:24px 8px;text-align:center;color:var(--gris)}
+/* synthèse */
+.synth{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.kpi{background:var(--fond);border-radius:14px;padding:10px 12px}
+.kpi small{display:block;font-size:11px;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.06em}
+.kpi b{font-size:22px;color:var(--nuit)}
+.kpi b em{font-style:normal;font-size:13px;color:var(--gris);font-weight:600;margin-left:3px}
+.jauge{height:10px;border-radius:5px;background:#E4E8EE;overflow:hidden;display:flex;margin:6px 0 2px}
+.jauge i{display:block;height:100%}
+.barres .l{display:grid;grid-template-columns:110px 1fr 54px;align-items:center;gap:8px;margin:7px 0;font-size:13px}
+.barres .l .b{height:9px;border-radius:5px;background:#E4E8EE;overflow:hidden}
+.barres .l .b i{display:block;height:100%}
+.barres .l span:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.pinceaux{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pinceaux button{padding:10px 4px;border-radius:12px;color:#fff;font-weight:700;font-size:13px;min-height:44px}
+.aide{font-size:13px;color:var(--gris);margin:6px 0}
+.carte{border:1.5px solid var(--trait);border-radius:16px;padding:12px;margin-bottom:10px}
+.carte h4{margin:0 0 4px;font-size:15px;color:var(--nuit)}
+.carte p{margin:0 0 10px;font-size:13px;color:var(--gris)}
+.carte .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* accueil */
+#accueil{position:fixed;inset:0;z-index:50;background:linear-gradient(170deg,#0A84D6 0%,#1F4E8C 55%,#14243B 100%);color:#fff;display:flex;flex-direction:column;overflow-y:auto;
+  padding:calc(var(--sat) + 28px) 22px calc(var(--sab) + 20px)}
+#accueil .marque{width:84px;height:84px;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#accueil h1{font-size:30px;margin:18px 0 4px;letter-spacing:.01em}
+#accueil .sous{opacity:.85;margin:0 0 22px;font-size:15px}
+#accueil .gros{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border-radius:16px;font-size:17px;font-weight:800;margin-bottom:10px}
+#accueil .blanc{background:#fff;color:var(--baudin)}
+#accueil .verre{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.25)}
+#accueil h3{color:rgba(255,255,255,.7);margin-top:22px}
+#recents .ligne{border-color:rgba(255,255,255,.15)}
+#recents .ligne small{color:rgba(255,255,255,.65)}
+#recents .fl{color:rgba(255,255,255,.5)}
+#accueil .pied{margin-top:auto;padding-top:26px;font-size:12px;opacity:.6;text-align:center}
+.fonctions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.fonctions div{background:rgba(255,255,255,.08);border-radius:12px;padding:9px 10px;font-size:13px}
+.fonctions b{display:block;font-size:14px}
+/* chargement / toast / menu */
+#chargement{position:fixed;inset:0;z-index:60;background:rgba(20,36,59,.55);display:none;place-items:center}
+#chargement div{background:#fff;border-radius:18px;padding:20px 22px;width:min(320px,86vw);text-align:center}
+#chargement .jauge i{background:var(--bleu);width:5%;transition:width .2s}
+#toast{position:fixed;left:50%;transform:translate(-50%,-14px);z-index:70;top:calc(var(--sat) + 104px);background:var(--nuit);color:#fff;border-radius:14px;
+  padding:11px 14px;font-size:14px;display:flex;align-items:center;gap:12px;opacity:0;pointer-events:none;transition:all .22s;max-width:92vw}
+#toast.vu{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{color:#7FC1FF;font-weight:800}
+#menu{position:fixed;z-index:80;inset:0;background:rgba(20,36,59,.35);display:none}
+#menu .boite{position:absolute;right:10px;top:calc(var(--sat) + 54px);background:#fff;border-radius:16px;min-width:250px;box-shadow:0 12px 30px rgba(20,36,59,.25);overflow:hidden}
+#menu .boite button,#menu .boite label{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;text-align:left;font-size:15px;border-bottom:1px solid var(--trait);cursor:pointer}
+#menu .boite .info{padding:12px 16px;font-size:12px;color:var(--gris)}
+#dlg{position:fixed;inset:0;z-index:90;background:rgba(20,36,59,.45);display:none;align-items:flex-end}
+#dlg .boite{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:18px 16px calc(var(--sab) + 16px)}
+#dlg h2{margin:0 0 10px;font-size:18px}
+#dlg textarea{width:100%;min-height:96px;border:1.5px solid var(--trait);border-radius:12px;padding:10px;font-size:16px;resize:vertical}
+#dlg .apercu{width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:var(--fond);display:none;margin-bottom:10px}
+.cache{display:none!important}
+@media (min-width:760px){ .feuille{left:auto;right:16px;width:420px;bottom:calc(var(--nav) + 16px);border-radius:20px;max-height:80vh} }
+</style>
+</head>
+<body>
+
+<div id="vue3d"></div>
+
+<header id="barre">
+  <img src="../logo-bcmn.png" alt="BC MétalNord">
+  <div class="titres">
+    <div class="app">Chantier</div>
+    <div class="affaire"><span id="hl" title="Connexion"></span><span id="nomAffaire">Aucune maquette</span></div>
+  </div>
+  <button class="rond" id="btnMenu" aria-label="Menu">⋮</button>
+</header>
+
+<div id="puces">
+  <button class="puce on" data-col="statut">Avancement</button>
+  <button class="puce" data-col="livraison">Livraison</button>
+  <button class="puce" data-col="profil">Profils</button>
+  <button class="puce" data-col="phase">Phases</button>
+  <button class="puce" data-col="neutre">Neutre</button>
+  <button class="puce alerte cache" id="btnToutAfficher">✕ Tout afficher</button>
+</div>
+<div id="legende"></div>
+<div id="vues">
+  <button id="vIso" aria-label="Vue d'ensemble">3D</button>
+  <button id="vDessus" aria-label="Vue de dessus">Dess.</button>
+  <button id="vSel" aria-label="Cadrer la sélection">◎</button>
+</div>
+<div id="rapide"><b id="rapideTxt"></b><button id="rapideFin">Terminer</button></div>
+
+<!-- ============ Fiche pièce ============ -->
+<section class="feuille" id="fiche">
+  <div class="poignee"><i></i></div>
+  <div class="tete"><h2 id="fTitre">Pièce</h2><button class="fermer" data-fermer>✕</button></div>
+  <div class="corps" id="fCorps"></div>
+</section>
+
+<!-- ============ Chercher ============ -->
+<section class="feuille" id="pChercher">
+  <div class="poignee"><i></i></div>
+  <div class="tete"><h2>Chercher un repère</h2><button class="fermer" data-fermer>✕</button></div>
+  <div class="corps">
+    <div class="recherche"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="qRech" type="search" placeholder="Repère, pièce, profil… (ex : A12, HEA300)" autocomplete="off" autocapitalize="characters" enterkeyhint="search"></div>
+    <div class="liste" id="lRech"></div>
+  </div>
+</section>
+
+<!-- ============ Avancement ============ -->
+<section class="feuille" id="pAvancement">
+  <div class="poignee"><i></i></div>
+  <div class="tete"><h2>Avancement</h2><button class="fermer" data-fermer>✕</button></div>
+  <div class="corps">
+    <div class="synth">
+      <div class="kpi"><small>Monté</small><b id="kMonte">0</b></div>
+      <div class="kpi"><small>Tonnage total</small><b id="kTotal">0</b></div>
+    </div>
+    <div class="jauge" id="jAv"></div>
+    <div class="barres" id="bAv"></div>
+    <h3>Saisie rapide</h3>
+    <p class="aide">Choisissez un statut, puis touchez les pièces dans la 3D : le statut est posé à chaque touche.</p>
+    <div class="pinceaux" id="pinceaux"></div>
+    <label class="interrupteur"><input type="checkbox" id="avAssemblage" checked> Appliquer à toute la pièce assemblée (poteau + platine…)</label>
+    <p class="aide">Pour la saisie des pièces une à une, décochez la case. Les statuts sont compatibles avec l'onglet Avancement de l'extension Trimble Connect (export / import CSV).</p>
+  </div>
+</section>
+
+<!-- ============ Livraison ============ -->
+<section class="feuille" id="pLivraison">
+  <div class="poignee"><i></i></div>
+  <div class="tete"><h2>Contrôle livraison</h2><button class="fermer" data-fermer>✕</button></div>
+  <div class="corps">
+    <div class="synth">
+      <div class="kpi"><small>Colis reçus</small><b id="kRecus">0</b></div>
+      <div class="kpi"><small>Tonnage reçu</small><b id="kTRecu">0</b></div>
+    </div>
+    <div class="jauge"><i id="jLiv" style="background:var(--vert);width:0"></i></div>
+    <div style="display:flex;gap:8px;margin:12px 0 10px">
+      <button class="btn vert" id="btnPointage" style="flex:1">📦 Pointer dans la 3D</button>
+    </div>
+    <div class="recherche"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="qLiv" type="search" placeholder="Filtrer un repère…" autocomplete="off" autocapitalize="characters"></div>
+    <div class="filtres" id="fLiv">
+      <button class="puce on" data-f="tous">Tous</button><button class="puce" data-f="attente">À recevoir</button><button class="puce" data-f="recus">Reçus</button>
+    </div>
+    <div class="liste" id="lLiv"></div>
+  </div>
+</section>
+
+<!-- ============ Exporter ============ -->
+<section class="feuille" id="pExporter">
+  <div class="poignee"><i></i></div>
+  <div class="tete"><h2>Échanges avec le BE</h2><button class="fermer" data-fermer>✕</button></div>
+  <div class="corps">
+    <div class="carte"><h4>Avancement</h4><p>CSV « repère ; guid ; statut ; date », relu tel quel par l'onglet Avancement de l'extension Trimble Connect.</p>
+      <div class="btns"><button class="btn prim" id="exAv">⬇ Exporter CSV</button><label class="btn contour">⬆ Importer CSV<input type="file" id="imAv" accept=".csv,.txt,text/csv" hidden></label></div></div>
+    <div class="carte"><h4>Livraison</h4><p>Liste des colis par repère d'assemblage, reçus ou non, avec date et poids.</p>
+      <div class="btns"><button class="btn prim" id="exLiv">⬇ Exporter CSV</button><span></span></div></div>
+    <div class="carte"><h4>Photos et remarques</h4><p id="nbNotes">Rapport de chantier (page web) + photos + tableau des remarques, en un seul ZIP.</p>
+      <div class="btns"><button class="btn prim" id="exNotes">⬇ Rapport ZIP</button><span></span></div></div>
+    <div class="carte"><h4>Sauvegarde complète</h4><p>Tout ce qui a été saisi sur ce téléphone pour cette maquette (statuts, livraison, photos). Pour changer de téléphone ou passer la main à un collègue.</p>
+      <div class="btns"><button class="btn contour" id="exTout">⬇ Sauvegarder</button><label class="btn contour">⬆ Restaurer<input type="file" id="imTout" accept=".json,application/json" hidden></label></div></div>
+    <button class="btn danger" id="btnEffacer" style="width:100%">Effacer les saisies de cette maquette</button>
+  </div>
+</section>
+
+<nav id="onglets">
+  <button data-p="vue" class="on"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Maquette</button>
+  <button data-p="pChercher"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Chercher</button>
+  <button data-p="pAvancement"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Avancement</button>
+  <button data-p="pLivraison"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg>Livraison</button>
+  <button data-p="pExporter"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Échanges</button>
+</nav>
+
+<!-- ============ Accueil ============ -->
+<section id="accueil">
+  <img class="marque" src="icone-192.png" alt="">
+  <h1>BCMN Chantier</h1>
+  <p class="sous">La maquette IFC de l'affaire, dans la poche. Fonctionne aussi sans réseau.</p>
+  <label class="gros blanc">📂 Ouvrir une maquette IFC<input type="file" id="fichier" accept=".ifc,.IFC,application/octet-stream,application/x-step" hidden></label>
+  <button class="gros verre" id="btnDemo">▶ Essayer avec la démo</button>
+  <div id="blocRecents" class="cache"><h3>Maquettes sur ce téléphone</h3><div class="liste" id="recents"></div></div>
+  <h3>Ce que fait l'application</h3>
+  <div class="fonctions">
+    <div><b>Fiche pièce</b>Touchez un fer : repère, profil, nuance, poids</div>
+    <div><b>Chercher</b>Retrouvez un repère dans la 3D</div>
+    <div><b>Avancement</b>Fabriqué, expédié, monté… pièce par pièce</div>
+    <div><b>Livraison</b>Pointage des colis reçus</div>
+    <div><b>Photos</b>Une photo + une remarque sur une pièce</div>
+    <div><b>Échanges</b>CSV et rapport pour le BE</div>
+  </div>
+  <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.0</div>
+</section>
+
+<div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
+<div id="toast"><span id="toastTxt"></span><button id="toastAnnuler" class="cache">Annuler</button></div>
+
+<div id="menu"><div class="boite">
+  <label>📂 Ouvrir une autre maquette<input type="file" id="fichier2" accept=".ifc,.IFC,application/octet-stream,application/x-step" hidden></label>
+  <button id="mAccueil">🏠 Maquettes du téléphone</button>
+  <button id="mInstaller" class="cache">📲 Installer sur l'écran d'accueil</button>
+  <button id="mIos" class="cache">📲 Ajouter à l'écran d'accueil (iPhone)</button>
+  <button id="mAide">❓ Mode d'emploi</button>
+  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v1.0</div>
+</div></div>
+
+<div id="dlg"><div class="boite" id="dlgBoite"></div></div>
+
+<input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import * as WebIFC from "web-ifc";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = (x, d = 1) => (x ?? 0).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const aujourdhui = () => new Date().toISOString().slice(0, 10);
+const trin = (a, b) => String(a).localeCompare(String(b), "fr", { numeric: true });
+
+// ===================================================================== constantes
+// Mêmes statuts et mêmes couleurs que l'onglet MONTAGE › Avancement de l'extension Trimble Connect
+const STATUTS = [
+  { c: "NC", lib: "Non commencé", coul: "#C8C8C8" }, { c: "DES", lib: "Dessiné", coul: "#4363D8" }, { c: "FAB", lib: "Fabriqué", coul: "#F58231" },
+  { c: "PEI", lib: "Peint / galva", coul: "#F2C230" }, { c: "EXP", lib: "Expédié", coul: "#911EB4" }, { c: "MON", lib: "Monté", coul: "#2E9E44" }
+];
+const PALETTE = ["#E6194B","#3CB44B","#FFE119","#4363D8","#F58231","#911EB4","#42D4F4","#F032E6","#BFEF45","#FABED4","#469990","#DCBEFF","#9A6324","#FFFAC8","#800000","#AAFFC3","#808000","#FFD8B1","#000075","#A9A9A9"];
+const IGNORE = /SPACE|OPENINGELEMENT|ANNOTATION|GRID|VIRTUAL|SITE$/;
+const ACIER = /BEAM|COLUMN|MEMBER|PLATE|FASTENER|MECHANICALFASTENER|DISCRETEACCESSORY|RAILING|STAIR|ELEMENTASSEMBLY|PROXY/;
+const RX_PROFIL = /^(IPE|IPN|HEA|HEB|HEM|HE\d|UPN|UPE|UAP|L\d|CAE|CAI|RHS|SHS|CHS|TCAR|TREC|TRON|TUBE|PL|FL|TOLE|PLAT|RD|ROND|T\d|W\d|C\d|Z\d|U\d|HD|HL|IPEA|IPEO)/;
+const normProfil = s => { let p = String(s).toUpperCase().replace(/\s+/g, "").replace(/,/g, "."); let m = p.match(/^HE(\d+)([ABM])$/); if (m) p = "HE" + m[2] + m[1];
+  m = p.match(/^(PL|FL|PLT|TOLE)(\d+(?:\.\d+)?)[*X](\d+(?:\.\d+)?)$/); if (m) { const a = +m[2], b = +m[3]; p = "TOLE" + Math.min(a, b) + "*" + Math.max(a, b); } return p.replace(/(\d)X(\d)/g, "$1*$2"); };
+const probable = s => s && /\d/.test(s) && RX_PROFIL.test(normProfil(s));
+const normNuance = s => { if (!s) return ""; const t = String(s).toUpperCase(); const m = t.match(/S\s?(235|275|355|420|460)[A-Z0-9+]*/); if (m) return m[0].replace(/\s/g, ""); const p = t.split(/[\/\\]/).map(x => x.trim()).filter(x => x && x !== "STEEL" && x !== "ACIER"); return p.length ? p[p.length - 1] : ""; };
+const COUL_NEUTRE = new THREE.Color("#AEB7C1"), COUL_AUTRE = new THREE.Color("#D9DCE0");
+
+// ===================================================================== état
+let elements = [], parEid = new Map(), assemblages = new Map(), nomModele = "";
+let av = {}, liv = {}, notes = [];
+let selection = null;             // élément sélectionné
+let colorMode = "statut", isole = null, rapide = null;   // rapide : { type:"statut", s } | { type:"livraison" }
+
+// ===================================================================== stockage local (IndexedDB)
+const DB = (() => { let p = null; const ouvrir = () => p || (p = new Promise((ok, ko) => { const r = indexedDB.open("bcmn-chantier", 1);
+  r.onupgradeneeded = () => { const d = r.result; d.createObjectStore("modeles"); d.createObjectStore("donnees"); const n = d.createObjectStore("notes", { keyPath: "id", autoIncrement: true }); n.createIndex("modele", "modele"); };
+  r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }));
+  const tx = async (st, mode, fn) => { const d = await ouvrir(); return new Promise((ok, ko) => { const t = d.transaction(st, mode), s = t.objectStore(st); let res; const q = fn(s); if (q) q.onsuccess = () => res = q.result; t.oncomplete = () => ok(res); t.onerror = () => ko(t.error); }); };
+  return { get: (st, k) => tx(st, "readonly", s => s.get(k)), put: (st, v, k) => tx(st, "readwrite", s => k === undefined ? s.put(v) : s.put(v, k)), del: (st, k) => tx(st, "readwrite", s => s.delete(k)),
+    all: st => tx(st, "readonly", s => s.getAll()), parModele: m => tx("notes", "readonly", s => s.index("modele").getAll(m)) };
+})();
+async function sauver() { try { await DB.put("donnees", { av, liv, maj: new Date().toISOString() }, nomModele); } catch (e) { console.warn(e); } }
+
+// ===================================================================== 3D
+const conteneur = $("vue3d");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+conteneur.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 5000);
+camera.position.set(30, 20, 30);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8d8475, 1.15));
+const soleil = new THREE.DirectionalLight(0xffffff, 1.6); scene.add(soleil);
+const soleil2 = new THREE.DirectionalLight(0xdfeaff, 0.5); scene.add(soleil2);
+const materiau = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.62, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+let maillage = null, grille = null, boiteModele = new THREE.Box3();
+const controles = new OrbitControls(camera, renderer.domElement);
+controles.enableDamping = false; controles.maxPolarAngle = Math.PI * 0.95; controles.zoomToCursor = true;
+controles.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+let besoin = true; const rendre = () => { besoin = true; };
+controles.addEventListener("change", rendre);
+let anim = null;
+(function boucle(t) {
+  requestAnimationFrame(boucle);
+  if (anim) { const k = Math.min(1, (t - anim.t0) / anim.d), e = 1 - Math.pow(1 - k, 3);
+    camera.position.lerpVectors(anim.p0, anim.p1, e); controles.target.lerpVectors(anim.c0, anim.c1, e); controles.update(); if (k >= 1) anim = null; besoin = true; }
+  if (besoin) { besoin = false; soleil.position.copy(camera.position).add(new THREE.Vector3(5, 12, 4)); soleil2.position.set(-camera.position.x, camera.position.y * 0.3, -camera.position.z); renderer.render(scene, camera); }
+})(0);
+addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (typeof decalerVue === "function") decalerVue(); rendre(); });
+
+function construireMaillage() {
+  if (maillage) { scene.remove(maillage); maillage.geometry.dispose(); }
+  let nv = 0, ni = 0; elements.forEach(e => { nv += e.pos.length; ni += e.idx.length; });
+  const pos = new Float32Array(nv), col = new Float32Array(nv);
+  let ov = 0;
+  elements.forEach(e => { pos.set(e.pos, ov); e.v0 = ov / 3; e.v1 = (ov + e.pos.length) / 3; ov += e.pos.length; });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  maillage = new THREE.Mesh(g, materiau); scene.add(maillage);
+  construireIndex();
+  g.computeVertexNormals();
+  boiteModele = new THREE.Box3().setFromBufferAttribute(g.attributes.position);
+  if (grille) scene.remove(grille);
+  const t = boiteModele.getSize(new THREE.Vector3()), s = Math.ceil(Math.max(t.x, t.z) * 1.6 / 6) * 6 + 12;
+  grille = new THREE.GridHelper(s, Math.round(s / 3), 0x9AA7B6, 0xC9D1DA); grille.material.transparent = true; grille.material.opacity = 0.6;
+  grille.position.set((boiteModele.min.x + boiteModele.max.x) / 2, boiteModele.min.y - 0.01, (boiteModele.min.z + boiteModele.max.z) / 2); scene.add(grille);
+  const r = Math.max(t.x, t.y, t.z) || 10; camera.near = Math.max(0.02, r / 3000); camera.far = r * 60; camera.updateProjectionMatrix();
+}
+// L'index ne contient que les pièces visibles (isolement) ; triDebut[] sert à retrouver la pièce touchée
+let visibles = [], triDebut = new Uint32Array(0);
+function construireIndex() {
+  visibles = isole ? elements.filter(e => isole.has(e)) : elements;
+  let ni = 0; visibles.forEach(e => ni += e.idx.length);
+  const idx = new Uint32Array(ni); triDebut = new Uint32Array(visibles.length); let o = 0;
+  visibles.forEach((e, k) => { triDebut[k] = o / 3; for (let i = 0; i < e.idx.length; i++) idx[o + i] = e.idx[i] + e.v0; o += e.idx.length; });
+  maillage.geometry.setIndex(new THREE.BufferAttribute(idx, 1));
+  maillage.geometry.computeBoundingSphere(); maillage.geometry.computeBoundingBox();
+  rendre();
+}
+function elementDuTriangle(f) { let lo = 0, hi = triDebut.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (triDebut[m] <= f) lo = m; else hi = m - 1; } return visibles[lo]; }
+
+const rayon = new THREE.Raycaster();
+function toucher(x, y) {
+  if (!maillage) return null;
+  const p = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  rayon.setFromCamera(p, camera);
+  const h = rayon.intersectObject(maillage, false)[0];
+  return h ? elementDuTriangle(h.faceIndex) : null;
+}
+// Touche courte = sélection (un glissement ou un pincement ne sélectionne pas)
+let appui = null, multi = false;
+renderer.domElement.addEventListener("pointerdown", e => { if (!e.isPrimary) { multi = true; return; } multi = false; appui = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!e.isPrimary || !appui || multi) return;
+  const d = Math.hypot(e.clientX - appui.x, e.clientY - appui.y), dt = performance.now() - appui.t; appui = null;
+  if (d > 9 || dt > 450) return;
+  const el = toucher(e.clientX, e.clientY);
+  if (rapide && el) return appliquerRapide(el);
+  if (el) selectionner(el, false); else if (!rapide) deselectionner();
+});
+
+// demi-angle de vue le plus petit (en portrait, c'est l'angle horizontal qui limite)
+const demiAngle = () => { const v = THREE.MathUtils.degToRad(camera.fov / 2); return Math.min(v, Math.atan(Math.tan(v) * camera.aspect)); };
+function boiteDe(liste) { const b = new THREE.Box3(); liste.forEach(e => { b.expandByPoint(e.min); b.expandByPoint(e.max); }); return b; }
+function cadrer(liste, recul = 1.25) {
+  const b = liste && liste.length ? boiteDe(liste) : boiteModele; if (b.isEmpty()) return;
+  const c = b.getCenter(new THREE.Vector3()), r = Math.max(b.getSize(new THREE.Vector3()).length() / 2, 0.6);
+  let dir = camera.position.clone().sub(controles.target); if (dir.lengthSq() < 1e-6) dir.set(1, 0.7, 1); dir.normalize();
+  const dist = r / Math.sin(demiAngle()) * recul;
+  anim = { t0: performance.now(), d: 450, p0: camera.position.clone(), p1: c.clone().add(dir.multiplyScalar(dist)), c0: controles.target.clone(), c1: c };
+}
+function vueType(nom) {
+  const b = boiteModele, c = b.getCenter(new THREE.Vector3()), r = Math.max(b.getSize(new THREE.Vector3()).length() / 2, 2);
+  const dist = r / Math.sin(demiAngle()) * 1.02;
+  const dir = nom === "dessus" ? new THREE.Vector3(0.001, 1, 0.0005) : new THREE.Vector3(0.62, 0.48, 0.72);
+  anim = { t0: performance.now(), d: 500, p0: camera.position.clone(), p1: c.clone().add(dir.normalize().multiplyScalar(dist)), c0: controles.target.clone(), c1: c };
+}
+
+// ===================================================================== lecture IFC
+let ifcApi = null;
+async function initIfc() { if (ifcApi) return ifcApi; ifcApi = new WebIFC.IfcAPI(); ifcApi.SetWasmPath("https://cdn.jsdelivr.net/npm/web-ifc@0.0.81/", true); await ifcApi.Init(); return ifcApi; }
+const prog = (txt, p, sous) => { $("chTxt").textContent = txt; if (p != null) $("chBarre").style.width = p + "%"; $("chSous").textContent = sous || ""; };
+const pause = () => new Promise(r => setTimeout(r, 16));
+
+async function chargerModele(nom, buffer, garder = true) {
+  $("chargement").style.display = "grid"; prog("Préparation du lecteur IFC…", 4); await pause();
+  try {
+    const api = await initIfc();
+    prog("Lecture de " + nom + "…", 8, (buffer.byteLength / 1048576).toFixed(1).replace(".", ",") + " Mo"); await pause();
+    const id = api.OpenModel(new Uint8Array(buffer), { COORDINATE_TO_ORIGIN: true });
+    const L = x => { try { return api.GetLine(id, x, false); } catch (e) { return null; } };
+    const v = o => o == null ? null : (typeof o === "object" && "value" in o ? o.value : o);
+    const typeDe = x => { try { return (api.GetNameFromTypeCode(api.GetLineType(id, x)) || "").toUpperCase(); } catch (e) { return ""; } };
+
+    // ---- propriétés (Psets et quantités) : clé en minuscules, sans le nom du Pset
+    prog("Lecture des propriétés…", 12); await pause();
+    const props = new Map();
+    const ajoute = (eid, k, val) => { if (val == null || val === "") return; let o = props.get(eid); if (!o) props.set(eid, o = {}); const c = String(k).toLowerCase().trim(); if (!(c in o)) o[c] = val; };
+    const rels = api.GetLineIDsWithType(id, WebIFC.IFCRELDEFINESBYPROPERTIES);
+    for (let i = 0; i < rels.size(); i++) {
+      const r = L(rels.get(i)); if (!r || !r.RelatingPropertyDefinition) continue;
+      const def = L(v(r.RelatingPropertyDefinition)); if (!def) continue;
+      const kv = [];
+      (def.HasProperties || []).forEach(h => { const p = L(v(h)); if (p && p.Name && p.NominalValue) kv.push([v(p.Name), v(p.NominalValue)]); });
+      (def.Quantities || []).forEach(h => { const p = L(v(h)); if (!p || !p.Name) return; const q = p.LengthValue ?? p.WeightValue ?? p.VolumeValue ?? p.AreaValue ?? p.CountValue; if (q != null) kv.push([v(p.Name), v(q)]); });
+      (r.RelatedObjects || []).forEach(o => kv.forEach(([k, val]) => ajoute(v(o), k, val)));
+    }
+    // ---- matériaux
+    const nomMat = (ref, n = 0) => { const m = L(v(ref)); if (!m || n > 4) return "";
+      if (m.Name && !m.ForProfileSet && !m.ForLayerSet && !m.MaterialProfiles && !m.MaterialLayers && !m.MaterialConstituents) return v(m.Name);
+      if (m.ForProfileSet) return nomMat(m.ForProfileSet, n + 1); if (m.ForLayerSet) return nomMat(m.ForLayerSet, n + 1);
+      const l = m.MaterialProfiles || m.MaterialLayers || m.MaterialConstituents || m.Materials; if (l && l.length) { const s = L(v(l[0])); return s && s.Material ? nomMat(s.Material, n + 1) : nomMat(l[0], n + 1); }
+      return m.Material ? nomMat(m.Material, n + 1) : ""; };
+    const matDe = new Map(); const rm = api.GetLineIDsWithType(id, WebIFC.IFCRELASSOCIATESMATERIAL);
+    for (let i = 0; i < rm.size(); i++) { const r = L(rm.get(i)); if (!r) continue; const n = nomMat(r.RelatingMaterial); if (n) (r.RelatedObjects || []).forEach(o => matDe.set(v(o), n)); }
+    // ---- assemblages (IfcElementAssembly → pièces), en remontant jusqu'à l'assemblage de plus haut niveau
+    const parent = new Map(); const ra = api.GetLineIDsWithType(id, WebIFC.IFCRELAGGREGATES);
+    for (let i = 0; i < ra.size(); i++) { const r = L(ra.get(i)); if (!r) continue; const p = v(r.RelatingObject); if (typeDe(p) !== "IFCELEMENTASSEMBLY") continue; (r.RelatedObjects || []).forEach(o => parent.set(v(o), p)); }
+    const sommet = e => { let a = parent.get(e), n = 0; while (a != null && parent.has(a) && n++ < 10) a = parent.get(a); return a; };
+    const cherche = (o, cles) => { if (!o) return null; for (const k of cles) if (o[k] != null && o[k] !== "") return o[k]; return null; };
+    const K_REP = ["assembly/cast unit mark", "assembly mark", "assemblymark", "assembly_pos", "assembly pos", "repère assemblage", "repere assemblage", "cast unit mark"];
+    const K_PIECE = ["part mark", "partmark", "part pos", "part_pos", "piece mark", "repère pièce", "repere piece", "preliminary mark", "position"];
+    const K_PROF = ["profile", "profil", "profilename", "profile name", "section"];
+    const K_MAT = ["material", "matériau", "materiau", "grade", "steel grade", "nuance"];
+    const K_LONG = ["length", "longueur", "cut length", "netlength"];
+    const K_POIDS = ["weight", "net weight", "netweight", "poids", "mass", "gross weight", "grossweight"];
+    const K_PHASE = ["phase", "phase number", "lot"];
+
+    // ---- géométrie
+    prog("Construction de la 3D…", 20); await pause();
+    elements = []; parEid = new Map(); assemblages = new Map();
+    const brut = [];
+    api.StreamAllMeshes(id, mesh => {
+      const eid = mesh.expressID, type = typeDe(eid); if (IGNORE.test(type)) return;
+      const geoms = mesh.geometries; const morceaux = []; let nv = 0, ni = 0;
+      for (let g = 0; g < geoms.size(); g++) {
+        const pg = geoms.get(g), geo = api.GetGeometry(id, pg.geometryExpressID);
+        const vert = api.GetVertexArray(geo.GetVertexData(), geo.GetVertexDataSize()), idx = api.GetIndexArray(geo.GetIndexData(), geo.GetIndexDataSize());
+        const m = pg.flatTransformation, n = vert.length / 6, pos = new Float32Array(n * 3);
+        for (let k = 0; k < n; k++) { const x = vert[k * 6], y = vert[k * 6 + 1], z = vert[k * 6 + 2];
+          pos[k * 3] = m[0] * x + m[4] * y + m[8] * z + m[12]; pos[k * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; pos[k * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]; }
+        morceaux.push({ pos, idx: Uint32Array.from(idx) }); nv += pos.length; ni += idx.length; geo.delete();
+      }
+      if (!nv) return;
+      const pos = new Float32Array(nv), idx = new Uint32Array(ni); let ov = 0, oi = 0;
+      morceaux.forEach(m => { pos.set(m.pos, ov); const b = ov / 3; for (let i = 0; i < m.idx.length; i++) idx[oi + i] = m.idx[i] + b; ov += m.pos.length; oi += m.idx.length; });
+      brut.push({ eid, type, pos, idx });
+    });
+    prog("Fiches des pièces…", 80); await pause();
+    for (const b of brut) {
+      const ligne = L(b.eid) || {}, pr = props.get(b.eid) || {};
+      const asm = sommet(b.eid), ligA = asm != null ? (L(asm) || {}) : null, prA = asm != null ? (props.get(asm) || {}) : null;
+      const att = k => ligne[k] ? String(v(ligne[k]) ?? "") : "";
+      // boîte englobante + volume (pour les IFC sans poids : V × 7850 kg/m³)
+      const min = new THREE.Vector3(Infinity, Infinity, Infinity), max = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+      for (let k = 0; k < b.pos.length; k += 3) { min.x = Math.min(min.x, b.pos[k]); min.y = Math.min(min.y, b.pos[k + 1]); min.z = Math.min(min.z, b.pos[k + 2]); max.x = Math.max(max.x, b.pos[k]); max.y = Math.max(max.y, b.pos[k + 1]); max.z = Math.max(max.z, b.pos[k + 2]); }
+      let vol = 0; const P = b.pos, I = b.idx;
+      for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, c = I[t + 1] * 3, d = I[t + 2] * 3;
+        vol += (P[a] * (P[c + 1] * P[d + 2] - P[c + 2] * P[d + 1]) - P[a + 1] * (P[c] * P[d + 2] - P[c + 2] * P[d]) + P[a + 2] * (P[c] * P[d + 1] - P[c + 1] * P[d])) / 6; }
+      vol = Math.abs(vol);
+      const profBrut = cherche(pr, K_PROF) || [att("ObjectType"), att("Description"), att("Name"), att("Tag")].find(probable) || "";
+      const nuance = normNuance(matDe.get(b.eid) || cherche(pr, K_MAT) || "");
+      let lg = parseFloat(cherche(pr, K_LONG)); let lgEst = false;
+      if (!(lg > 0)) { const s = max.clone().sub(min); lg = Math.max(s.x, s.y, s.z) * 1000; lgEst = true; } else if (lg < 60) lg *= 1000;
+      let kg = parseFloat(cherche(pr, K_POIDS)); let kgEst = false;
+      if (!(kg > 0)) { kg = vol * 7850; kgEst = true; }
+      const repA = asm != null ? String(cherche(prA, K_REP) || v(ligA.Tag) || v(ligA.Name) || "") : String(cherche(pr, K_REP) || "");
+      const pm = String(cherche(pr, K_PIECE) || att("Tag") || att("Name") || ("#" + b.eid));
+      const e = { eid: b.eid, guid: att("GlobalId"), type: b.type, nom: att("Name"), prof: profBrut ? normProfil(profBrut) : "", nuance, nuanceDef: !nuance,
+        lg, lgEst, kg, kgEst, phase: String(cherche(pr, K_PHASE) || cherche(prA, K_PHASE) || ""), asm: asm ?? null, rep: repA || pm, pm, min, max, pos: b.pos, idx: b.idx };
+      elements.push(e); parEid.set(e.eid, e);
+      // regroupement par assemblage (une instance = un colis) ; pièce seule = son propre colis
+      const ka = asm != null ? asm : "P" + b.eid;
+      let A = assemblages.get(ka);
+      if (!A) assemblages.set(ka, A = { cle: ka, guid: asm != null ? String(v(ligA.GlobalId) || "") : e.guid, rep: e.rep, phase: e.phase, parts: [], kg: 0, kgEst: false });
+      A.parts.push(e); A.kg += kg; A.kgEst = A.kgEst || kgEst; e.A = A;
+    }
+    api.CloseModel(id);
+    if (!elements.length) throw new Error("aucune pièce avec géométrie dans ce fichier");
+    // numéro d'instance pour les repères identiques (A1 1/4, 2/4…)
+    const parRep = {}; [...assemblages.values()].sort((a, b) => trin(a.guid, b.guid)).forEach(A => (parRep[A.rep] = parRep[A.rep] || []).push(A));
+    Object.values(parRep).forEach(l => l.forEach((A, i) => { A.n = i + 1; A.nb = l.length; }));
+
+    nomModele = nom; $("nomAffaire").textContent = nom.replace(/\.ifc$/i, "");
+    isole = null; selection = null; rapide = null; $("rapide").style.display = "none"; $("btnToutAfficher").classList.add("cache");
+    prog("Affichage…", 92); await pause();
+    construireMaillage();
+    const d = await DB.get("donnees", nomModele).catch(() => null); av = (d && d.av) || {}; liv = (d && d.liv) || {};
+    notes = await DB.parModele(nomModele).catch(() => []) || [];
+    peindre(); vueType("iso"); anim.d = 1;
+    if (garder) DB.put("modeles", { nom, taille: buffer.byteLength, date: new Date().toISOString(), buf: buffer }, nom).catch(e => toast("Maquette non gardée hors ligne (mémoire pleine ?)"));
+    $("accueil").style.display = "none"; activerOnglets(true); ouvrirPanneau("vue");
+    const sansPoids = elements.filter(e => e.kgEst).length, sansNuance = elements.filter(e => e.nuanceDef).length;
+    toast(`${elements.length} pièces · ${assemblages.size} repères` + (sansPoids ? ` · ${sansPoids} poids estimés ≈` : "") + (sansNuance ? ` · ${sansNuance} sans nuance` : ""), null, 4200);
+    window.__chantier.n = elements.length;
+  } catch (e) {
+    console.error(e); alert("Impossible de lire cette maquette : " + (e.message || e));
+  } finally { $("chargement").style.display = "none"; }
+}
+
+// ===================================================================== couleurs
+const statutDe = e => (av["G:" + e.guid] || av[e.rep] || {}).s || "NC";
+const infoStatut = c => STATUTS.find(s => s.c === c) || STATUTS[0];
+const recu = A => !!liv["G:" + A.guid];
+let clesProfil = new Map(), clesPhase = new Map();
+function couleurDe(e) {
+  if (colorMode === "statut") { const s = statutDe(e); return s === "NC" ? COUL_NEUTRE : new THREE.Color(infoStatut(s).coul); }
+  if (colorMode === "livraison") return recu(e.A) ? new THREE.Color("#2E9E44") : new THREE.Color("#D9473A");
+  if (colorMode === "profil") return e.prof ? new THREE.Color(clesProfil.get(e.prof)) : COUL_AUTRE;
+  if (colorMode === "phase") return e.phase ? new THREE.Color(clesPhase.get(e.phase)) : COUL_AUTRE;
+  return COUL_NEUTRE;
+}
+function peindre() {
+  if (!maillage) return;
+  const tri = (l) => [...new Set(l.filter(Boolean))].sort(trin);
+  clesProfil = new Map(tri(elements.map(e => e.prof)).map((p, i) => [p, PALETTE[i % PALETTE.length]]));
+  clesPhase = new Map(tri(elements.map(e => e.phase)).map((p, i) => [p, PALETTE[i % PALETTE.length]]));
+  const col = maillage.geometry.attributes.color.array, jaune = new THREE.Color("#FFC400"), clair = new THREE.Color("#FFE58A");
+  for (const e of elements) {
+    let c = couleurDe(e);
+    if (selection) { if (e === selection) c = jaune; else if (e.A === selection.A && selection.A.parts.length > 1) c = c.clone().lerp(clair, 0.65); }
+    for (let i = e.v0; i < e.v1; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  }
+  maillage.geometry.attributes.color.needsUpdate = true; rendre(); legende();
+}
+function legende() {
+  const z = $("legende"); let h = "";
+  if (colorMode === "statut") h = STATUTS.map(s => { const n = elements.filter(e => statutDe(e) === s.c).length; return n ? `<div><i style="background:${s.c === "NC" ? "#AEB7C1" : s.coul}"></i>${s.lib} · ${n}</div>` : ""; }).join("");
+  else if (colorMode === "livraison") { const A = [...assemblages.values()], r = A.filter(recu).length; h = `<div><i style="background:#2E9E44"></i>Reçu · ${r}</div><div><i style="background:#D9473A"></i>À recevoir · ${A.length - r}</div>`; }
+  else if (colorMode === "profil") h = [...clesProfil].map(([p, c]) => `<div><i style="background:${c}"></i>${esc(p)}</div>`).join("");
+  else if (colorMode === "phase") h = [...clesPhase].map(([p, c]) => `<div><i style="background:${c}"></i>Phase ${esc(p)}</div>`).join("") || "<div>Aucune phase dans l'IFC</div>";
+  z.innerHTML = h; z.style.display = h && maillage ? "block" : "none";
+}
+document.querySelectorAll("#puces [data-col]").forEach(b => b.onclick = () => {
+  colorMode = b.dataset.col; document.querySelectorAll("#puces [data-col]").forEach(x => x.classList.toggle("on", x === b)); peindre();
+});
+
+// ===================================================================== sélection + fiche
+function selectionner(e, recadrer) {
+  selection = e; peindre(); if (recadrer) cadrer(e.A.parts.length > 1 ? e.A.parts : [e], innerWidth < 760 ? 2.3 : 1.6);
+  afficherFiche(); ouvrirPanneau("fiche");
+}
+function deselectionner() { if (!selection) return; selection = null; peindre(); fermerPanneaux(); }
+function libPiece(e) { return { IFCBEAM: "Poutre", IFCCOLUMN: "Poteau", IFCPLATE: "Tôle", IFCMEMBER: "Barre", IFCMECHANICALFASTENER: "Boulon", IFCFASTENER: "Fixation", IFCDISCRETEACCESSORY: "Accessoire", IFCRAILING: "Garde-corps", IFCSTAIRFLIGHT: "Escalier", IFCBUILDINGELEMENTPROXY: "Élément" }[e.type] || e.type.replace(/^IFC/, "").toLowerCase(); }
+const fmtLg = e => (e.lgEst ? '<em class="est">≈</em> ' : "") + nf(e.lg, 0) + " mm";
+const fmtKg = (kg, est) => (est ? '<em class="est">≈</em> ' : "") + nf(kg, 1) + " kg";
+function afficherFiche() {
+  const e = selection; if (!e) return; const A = e.A, s = statutDe(e), mesNotes = notes.filter(n => n.guid === e.guid || (n.aguid && n.aguid === A.guid));
+  $("fTitre").innerHTML = `${esc(libPiece(e))}`;
+  $("fCorps").innerHTML = `
+    <div class="repere"><span class="grand">${esc(A.rep)}</span>${A.nb > 1 ? `<span class="badge">${A.n} / ${A.nb}</span>` : ""}
+      <span class="badge">pièce ${esc(e.pm)}</span>${A.parts.length > 1 ? `<span class="badge">${A.parts.length} pièces · ${fmtKg(A.kg, A.kgEst)}</span>` : ""}</div>
+    <div class="grille">
+      <div class="case"><small>Profil</small><span>${esc(e.prof || "—")}</span></div>
+      <div class="case"><small>Nuance</small><span>${e.nuanceDef ? '<em class="est">≈</em> S235 <small style="display:inline;text-transform:none;letter-spacing:0">(absente)</small>' : esc(e.nuance)}</span></div>
+      <div class="case"><small>Longueur</small><span>${fmtLg(e)}</span></div>
+      <div class="case"><small>Poids</small><span>${fmtKg(e.kg, e.kgEst)}</span></div>
+      ${e.phase ? `<div class="case"><small>Phase</small><span>${esc(e.phase)}</span></div>` : ""}
+      <div class="case"><small>Livraison</small><span style="color:${recu(A) ? "var(--vert)" : "var(--rouge)"}">${recu(A) ? "Reçu " + esc(liv["G:" + A.guid].date) : "À recevoir"}</span></div>
+      <div class="case large"><small>GUID IFC</small><span>${esc(e.guid)}</span></div>
+    </div>
+    ${e.kgEst || e.lgEst ? '<p class="aide"><em class="est">≈</em> valeur estimée : absente de l\'IFC, calculée sur la géométrie (acier 7 850 kg/m³).</p>' : ""}
+    <h3>Statut d'avancement</h3>
+    <div class="statuts">${STATUTS.map(x => `<button data-s="${x.c}" class="${x.c === s ? "on" : ""}"><i style="background:${x.coul}"></i>${x.lib}</button>`).join("")}</div>
+    ${A.parts.length > 1 ? `<label class="interrupteur"><input type="checkbox" id="fToutA" ${$("avAssemblage").checked ? "checked" : ""}> Toute la pièce assemblée ${esc(A.rep)} (${A.parts.length} pièces)</label>` : ""}
+    <label class="interrupteur"><input type="checkbox" id="fRecu" ${recu(A) ? "checked" : ""}> Colis ${esc(A.rep)}${A.nb > 1 ? " " + A.n + "/" + A.nb : ""} reçu sur chantier</label>
+    <h3>Photos et remarques ${mesNotes.length ? "(" + mesNotes.length + ")" : ""}</h3>
+    <div class="notes" id="fNotes">${mesNotes.map(n => `<div class="note">${n.photo ? `<img data-nid="${n.id}" alt="">` : ""}<div>${esc(n.texte || "(photo)")}<small>${esc(n.date.slice(0, 16).replace("T", " "))}</small></div><button data-suppr="${n.id}" aria-label="Supprimer">🗑</button></div>`).join("")}</div>
+    <div class="actions">
+      <button class="btn prim" id="fPhoto">📷 Photo</button><button class="btn" id="fNote">✎ Remarque</button><button class="btn" id="fIsoler">◐ Isoler</button>
+    </div>`;
+  // vignettes
+  $("fCorps").querySelectorAll("img[data-nid]").forEach(img => { const n = notes.find(x => x.id === +img.dataset.nid); if (n && n.photo) { const u = URL.createObjectURL(n.photo); img.src = u; img.onclick = () => voirPhoto(u, n); } });
+  $("fCorps").querySelectorAll(".statuts button").forEach(b => b.onclick = () => { const tout = $("fToutA") ? $("fToutA").checked : false; poserStatut(tout ? e.A.parts : [e], b.dataset.s); afficherFiche(); });
+  $("fRecu").onchange = ev => { poserLivraison([A], ev.target.checked); afficherFiche(); };
+  $("fPhoto").onclick = () => { cibleNote = e; $("photoIn").value = ""; $("photoIn").click(); };
+  $("fNote").onclick = () => editerNote(e, null);
+  $("fIsoler").onclick = () => isoler(e.A.parts);
+  $("fCorps").querySelectorAll("[data-suppr]").forEach(b => b.onclick = async () => { if (!confirm("Supprimer cette photo / remarque ?")) return; await DB.del("notes", +b.dataset.suppr); notes = notes.filter(n => n.id !== +b.dataset.suppr); afficherFiche(); });
+}
+
+// ===================================================================== statuts / livraison (avec « Annuler »)
+function poserStatut(parts, s, silencieux) {
+  const avant = parts.map(e => ["G:" + e.guid, av["G:" + e.guid]]); const date = aujourdhui();
+  parts.forEach(e => { if (!e.guid) return; if (s === "NC" && !av[e.rep]) delete av["G:" + e.guid]; else av["G:" + e.guid] = { s, date, rep: e.rep }; });
+  sauver(); peindre();
+  if (!silencieux) toast(`${parts.length > 1 ? parts.length + " pièces" : esc(parts[0].rep)} → ${infoStatut(s).lib}`, () => { avant.forEach(([k, val]) => { if (val) av[k] = val; else delete av[k]; }); sauver(); peindre(); if (selection) afficherFiche(); });
+}
+function poserLivraison(liste, on) {
+  const avant = liste.map(A => ["G:" + A.guid, liv["G:" + A.guid]]); const date = aujourdhui();
+  liste.forEach(A => { if (on) liv["G:" + A.guid] = { date, rep: A.rep, n: A.parts.length, kg: Math.round(A.kg * 10) / 10 }; else delete liv["G:" + A.guid]; });
+  sauver(); peindre();
+  toast(`${liste.length > 1 ? liste.length + " colis" : esc(liste[0].rep)} ${on ? "reçu" : "à recevoir"}`, () => { avant.forEach(([k, val]) => { if (val) liv[k] = val; else delete liv[k]; }); sauver(); peindre(); majLivraison(); if (selection) afficherFiche(); });
+  if ($("pLivraison").classList.contains("ouverte")) majLivraison();
+}
+function appliquerRapide(e) {
+  selection = e;
+  if (rapide.type === "statut") poserStatut($("avAssemblage").checked ? e.A.parts : [e], rapide.s);
+  else poserLivraison([e.A], !recu(e.A));
+  selection = null; peindre();
+  if (navigator.vibrate) navigator.vibrate(25);
+}
+function lancerRapide(r) {
+  rapide = r; fermerPanneaux(); const b = $("rapide");
+  if (r.type === "statut") { const s = infoStatut(r.s); b.style.background = s.c === "NC" ? "#6B7685" : s.coul; $("rapideTxt").textContent = `Saisie rapide : ${s.lib} — touchez les pièces`; colorMode = "statut"; }
+  else { b.style.background = "var(--vert)"; $("rapideTxt").textContent = "Pointage livraison — touchez les colis reçus"; colorMode = "livraison"; }
+  document.querySelectorAll("#puces [data-col]").forEach(x => x.classList.toggle("on", x.dataset.col === colorMode));
+  b.style.display = "flex"; selection = null; peindre();
+}
+$("rapideFin").onclick = () => { rapide = null; $("rapide").style.display = "none"; };
+
+// ===================================================================== isolement
+function isoler(parts) { isole = new Set(parts); construireIndex(); $("btnToutAfficher").classList.remove("cache"); cadrer(parts, 1.5); fermerPanneaux(); }
+$("btnToutAfficher").onclick = () => { isole = null; construireIndex(); $("btnToutAfficher").classList.add("cache"); };
+$("vIso").onclick = () => vueType("iso"); $("vDessus").onclick = () => vueType("dessus");
+$("vSel").onclick = () => selection ? cadrer(selection.A.parts, 1.6) : cadrer(isole ? [...isole] : elements);
+
+// ===================================================================== recherche
+function chercher() {
+  const q = $("qRech").value.trim().toUpperCase().replace(/\s+/g, ""), z = $("lRech");
+  if (!q) { z.innerHTML = `<div class="vide">Tapez un repère d'assemblage (ex. <b>P3</b>), un repère de pièce ou un profil.</div>`; return; }
+  const ok = s => String(s || "").toUpperCase().replace(/\s+/g, "").includes(q);
+  const exact = s => String(s || "").toUpperCase().replace(/\s+/g, "") === q;
+  const A = [...assemblages.values()].filter(a => ok(a.rep) || a.parts.some(e => ok(e.pm) || ok(e.prof) || (q.length > 6 && ok(e.guid))));
+  A.sort((a, b) => (exact(b.rep) - exact(a.rep)) || trin(a.rep, b.rep) || a.n - b.n);
+  if (!A.length) { z.innerHTML = `<div class="vide">Aucun repère ne contient « ${esc(q)} ».</div>`; return; }
+  z.innerHTML = (A.length > 80 ? `<div class="aide">${A.length} résultats — 80 premiers affichés.</div>` : "") + A.slice(0, 80).map((a, i) => {
+    const p = a.parts[0], s = infoStatut(statutDe(p));
+    return `<button class="ligne" data-i="${i}"><i class="pastille" style="background:${s.c === "NC" ? "#AEB7C1" : s.coul}"></i><span class="t"><b>${esc(a.rep)}${a.nb > 1 ? ` <span class="badge">${a.n}/${a.nb}</span>` : ""}</b>
+      <small>${esc([...new Set(a.parts.map(e => e.prof).filter(Boolean))].join(" + ") || libPiece(p))} · ${a.parts.length} pc · ${fmtKg(a.kg, a.kgEst)} · ${recu(a) ? "reçu" : "à recevoir"}</small></span><span class="fl">›</span></button>`; }).join("");
+  z.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { const a = A[+b.dataset.i]; const e = a.parts.slice().sort((x, y) => y.kg - x.kg)[0]; selectionner(e, true); });
+}
+$("qRech").oninput = chercher;
+
+// ===================================================================== avancement (synthèse)
+function majAvancement() {
+  const tot = elements.reduce((s, e) => s + e.kg, 0) || 1;
+  const par = STATUTS.map(s => ({ s, kg: elements.filter(e => statutDe(e) === s.c).reduce((a, e) => a + e.kg, 0), n: elements.filter(e => statutDe(e) === s.c).length }));
+  const mon = par.find(p => p.s.c === "MON").kg;
+  $("kMonte").innerHTML = `${nf(mon / tot * 100, 0)}<em>%</em>`;
+  $("kTotal").innerHTML = `${nf(tot / 1000, 1)}<em>t</em>`;
+  $("jAv").innerHTML = par.filter(p => p.s.c !== "NC").map(p => `<i style="width:${p.kg / tot * 100}%;background:${p.s.coul}"></i>`).join("");
+  $("bAv").innerHTML = par.map(p => `<div class="l"><span>${p.s.lib}</span><span class="b"><i style="width:${p.kg / tot * 100}%;background:${p.s.c === "NC" ? "#AEB7C1" : p.s.coul}"></i></span><span>${nf(p.kg / 1000, 2)} t</span></div>`).join("") +
+    '<p class="aide">Tonnage par statut, calculé sur le poids des pièces.</p>';
+  $("pinceaux").innerHTML = STATUTS.map(s => `<button data-s="${s.c}" style="background:${s.c === "NC" ? "#8C97A5" : s.coul}">${s.lib}</button>`).join("");
+  $("pinceaux").querySelectorAll("button").forEach(b => b.onclick = () => lancerRapide({ type: "statut", s: b.dataset.s }));
+}
+
+// ===================================================================== livraison
+let filtreLiv = "tous";
+function majLivraison() {
+  const A = [...assemblages.values()].sort((a, b) => trin(a.rep, b.rep) || a.n - b.n), r = A.filter(recu);
+  const tot = A.reduce((s, a) => s + a.kg, 0) || 1, tr = r.reduce((s, a) => s + a.kg, 0);
+  $("kRecus").innerHTML = `${r.length}<em>/ ${A.length}</em>`; $("kTRecu").innerHTML = `${nf(tr / 1000, 1)}<em>/ ${nf(tot / 1000, 1)} t</em>`;
+  $("jLiv").style.width = (tr / tot * 100) + "%";
+  const q = $("qLiv").value.trim().toUpperCase();
+  const l = A.filter(a => (filtreLiv === "tous" || (filtreLiv === "recus") === recu(a)) && (!q || a.rep.toUpperCase().includes(q)));
+  $("lLiv").innerHTML = l.length ? l.slice(0, 300).map((a, i) => `<div class="ligne"><button class="coche ${recu(a) ? "on" : ""}" data-c="${i}" aria-label="Reçu">${recu(a) ? "✓" : ""}</button>
+     <button class="t" data-v="${i}" style="text-align:left"><b>${esc(a.rep)}${a.nb > 1 ? ` <span class="badge">${a.n}/${a.nb}</span>` : ""}</b><small>${a.parts.length} pc · ${fmtKg(a.kg, a.kgEst)}${recu(a) ? " · reçu le " + esc(liv["G:" + a.guid].date) : ""}${a.phase ? " · phase " + esc(a.phase) : ""}</small></button><span class="fl">›</span></div>`).join("")
+    + (l.length > 300 ? `<div class="aide">${l.length - 300} autres — affinez le filtre.</div>` : "") : `<div class="vide">Rien à afficher.</div>`;
+  $("lLiv").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const a = l[+b.dataset.c]; poserLivraison([a], !recu(a)); });
+  $("lLiv").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { const a = l[+b.dataset.v]; selectionner(a.parts.slice().sort((x, y) => y.kg - x.kg)[0], true); });
+}
+$("qLiv").oninput = majLivraison;
+document.querySelectorAll("#fLiv .puce").forEach(b => b.onclick = () => { filtreLiv = b.dataset.f; document.querySelectorAll("#fLiv .puce").forEach(x => x.classList.toggle("on", x === b)); majLivraison(); });
+$("btnPointage").onclick = () => lancerRapide({ type: "livraison" });
+
+// ===================================================================== photos & remarques
+let cibleNote = null;
+async function compresser(f, max = 1600) {
+  const img = await createImageBitmap(f); const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, "image/jpeg", 0.82));
+}
+$("photoIn").onchange = async ev => { const f = ev.target.files[0]; if (!f || !cibleNote) return; try { editerNote(cibleNote, await compresser(f)); } catch (e) { alert("Photo illisible : " + e.message); } };
+function editerNote(e, photo) {
+  const url = photo ? URL.createObjectURL(photo) : null;
+  $("dlgBoite").innerHTML = `<h2>${photo ? "Photo" : "Remarque"} · ${esc(e.A.rep)} <span class="badge">pièce ${esc(e.pm)}</span></h2>
+    <img class="apercu" id="dApercu" alt="">
+    <textarea id="dTexte" placeholder="Remarque (ex. platine voilée, boulon manquant, reprise peinture…)"></textarea>
+    <div class="actions" style="grid-template-columns:1fr 1fr"><button class="btn" id="dAnnuler">Annuler</button><button class="btn prim" id="dOk">Enregistrer</button></div>`;
+  if (url) { $("dApercu").src = url; $("dApercu").style.display = "block"; }
+  $("dlg").style.display = "flex"; if (!photo) setTimeout(() => $("dTexte").focus(), 50);
+  $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
+  $("dOk").onclick = async () => {
+    const texte = $("dTexte").value.trim(); if (!texte && !photo) { $("dlg").style.display = "none"; return; }
+    const n = { modele: nomModele, guid: e.guid, aguid: e.A.guid, rep: e.A.rep, pm: e.pm, prof: e.prof, date: new Date().toISOString(), texte, photo: photo || null };
+    try { n.id = await DB.put("notes", n); notes.push(n); } catch (er) { alert("Enregistrement impossible : " + er.message); }
+    $("dlg").style.display = "none"; afficherFiche(); toast(photo ? "Photo enregistrée" : "Remarque enregistrée");
+  };
+}
+function voirPhoto(u, n) {
+  $("dlgBoite").innerHTML = `<h2>${esc(n.rep)} <span class="badge">pièce ${esc(n.pm)}</span></h2><img src="${u}" style="width:100%;max-height:62vh;object-fit:contain;border-radius:12px;background:#000"><p>${esc(n.texte)}</p>
+    <div class="actions" style="grid-template-columns:1fr"><button class="btn" id="dAnnuler">Fermer</button></div>`;
+  $("dlg").style.display = "flex"; $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
+}
+
+// ===================================================================== échanges (CSV / ZIP / JSON)
+function telecharger(blob, nom) {
+  const f = new File([blob], nom, { type: blob.type });
+  // Sur téléphone : feuille de partage native (mail, WhatsApp, Drive, Trimble Connect…), sinon téléchargement
+  if (navigator.canShare && navigator.canShare({ files: [f] }) && matchMedia("(pointer:coarse)").matches) { navigator.share({ files: [f], title: nom }).catch(() => {}); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+const base = () => nomModele.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\.ifc$/i, "").replace(/[^\w\-]+/g, "_");
+const csv = l => "﻿" + l.map(r => r.map(x => { const s = String(x ?? ""); return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\r\n");
+$("exAv").onclick = () => {
+  const l = Object.keys(av).map(k => { const val = av[k], lib = infoStatut(val.s).lib; return k.startsWith("G:") ? [val.rep || "", k.slice(2), lib, val.date || ""] : [k, "(repère entier)", lib, val.date || ""]; }).sort((a, b) => trin(a[0], b[0]));
+  if (!l.length) return toast("Aucun statut saisi pour cette maquette.");
+  telecharger(new Blob([csv([["repère", "guid", "statut", "date"], ...l])], { type: "text/csv;charset=utf-8" }), `Avancement_${base()}_${aujourdhui()}.csv`);
+};
+$("imAv").onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return; const txt = await f.text(); let n = 0, rejet = 0;
+  const trouve = x => STATUTS.find(s => s.c.toLowerCase() === (x || "").toLowerCase() || (x && s.lib.toLowerCase().startsWith(x.toLowerCase().slice(0, 4))));
+  txt.replace(/^﻿/, "").split(/\r?\n/).forEach((ligne, i) => {
+    const c = ligne.split(/[;\t]/).map(x => x.trim().replace(/^"|"$/g, "")); if (!c[0] && !c[1]) return; if (i === 0 && /rep/i.test(c[0])) return;
+    let rep = c[0], guid = "", st, date;
+    if (c[1] && trouve(c[1])) { st = trouve(c[1]); date = c[2]; } else { guid = c[1] && !/repère entier/i.test(c[1]) ? c[1] : ""; st = trouve(c[2]); date = c[3]; }
+    if (!st || (!rep && !guid)) { rejet++; return; }
+    date = date || aujourdhui(); if (guid) av["G:" + guid] = { s: st.c, date, rep }; else av[rep] = { s: st.c, date }; n++;
+  });
+  ev.target.value = ""; await sauver(); peindre(); majAvancement(); toast(`${n} statut(s) importé(s)` + (rejet ? ` · ${rejet} ignoré(s)` : ""));
+};
+$("exLiv").onclick = () => {
+  const A = [...assemblages.values()].sort((a, b) => trin(a.rep, b.rep) || a.n - b.n);
+  const l = A.map(a => [a.rep, a.nb > 1 ? a.n + "/" + a.nb : "", a.guid, a.parts.length, nf(a.kg, 1) + (a.kgEst ? " ≈" : ""), a.phase, recu(a) ? "oui" : "non", recu(a) ? liv["G:" + a.guid].date : ""]);
+  telecharger(new Blob([csv([["repère", "instance", "guid assemblage", "nb pièces", "poids (kg)", "phase", "reçu", "date réception"], ...l])], { type: "text/csv;charset=utf-8" }), `Livraison_${base()}_${aujourdhui()}.csv`);
+};
+const versDataUrl = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
+$("exNotes").onclick = async () => {
+  if (!notes.length) return toast("Aucune photo ni remarque pour cette maquette.");
+  const zip = new JSZip(), dossier = zip.folder("photos"), lignes = [["repère", "pièce", "profil", "guid", "date", "remarque", "photo"]];
+  const tri = notes.slice().sort((a, b) => trin(a.rep, b.rep) || a.date.localeCompare(b.date)); let cartes = "", k = 0;
+  for (const n of tri) {
+    let fic = ""; if (n.photo) { k++; fic = `${String(k).padStart(3, "0")}_${String(n.rep).replace(/[^\w\-]+/g, "_")}.jpg`; dossier.file(fic, n.photo); }
+    lignes.push([n.rep, n.pm, n.prof, n.guid, n.date.slice(0, 16).replace("T", " "), n.texte, fic ? "photos/" + fic : ""]);
+    cartes += `<div class="c">${n.photo ? `<img src="${await versDataUrl(n.photo)}">` : ""}<div><h3>${esc(n.rep)} <span>pièce ${esc(n.pm)} · ${esc(n.prof)}</span></h3><p>${esc(n.texte || "—")}</p><small>${esc(n.date.slice(0, 16).replace("T", " à "))}</small></div></div>`;
+  }
+  zip.file("remarques.csv", csv(lignes));
+  zip.file(`Rapport_chantier_${base()}.html`, `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rapport de chantier — ${esc(nomModele)}</title>
+<style>body{font:14px/1.4 Segoe UI,Arial,sans-serif;color:#1E2A38;margin:0;background:#F3F5F8}header{background:#1F4E8C;color:#fff;padding:18px 22px}header h1{margin:0;font-size:20px}header p{margin:4px 0 0;opacity:.85}
+main{max-width:960px;margin:auto;padding:16px}.c{display:flex;gap:14px;background:#fff;border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);break-inside:avoid}.c img{width:300px;max-width:45%;border-radius:8px;object-fit:cover}
+.c h3{margin:0 0 6px;color:#1F4E8C}.c h3 span{font-size:12px;color:#5F6B7A;font-weight:600}.c small{color:#5F6B7A}footer{text-align:center;color:#5F6B7A;font-size:12px;padding:20px}</style></head><body>
+<header><h1>Rapport de chantier — ${esc(nomModele.replace(/\.ifc$/i, ""))}</h1><p>${notes.length} remarque(s) · ${k} photo(s) · édité le ${new Date().toLocaleDateString("fr-FR")}</p></header><main>${cartes}</main><footer>BC MétalNord — Fait par : BCMN · BCMN Chantier</footer></body></html>`);
+  toast("Préparation du ZIP…");
+  telecharger(await zip.generateAsync({ type: "blob" }), `Rapport_chantier_${base()}_${aujourdhui()}.zip`);
+};
+$("exTout").onclick = async () => {
+  const n = []; for (const x of notes) n.push({ ...x, id: undefined, photo: x.photo ? await versDataUrl(x.photo) : null });
+  telecharger(new Blob([JSON.stringify({ format: "bcmn-chantier", version: 1, modele: nomModele, date: new Date().toISOString(), av, liv, notes: n })], { type: "application/json" }), `Sauvegarde_chantier_${base()}_${aujourdhui()}.json`);
+};
+$("imTout").onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return; ev.target.value = "";
+  try { const d = JSON.parse(await f.text()); if (d.format !== "bcmn-chantier") throw new Error("ce n'est pas une sauvegarde BCMN Chantier");
+    if (d.modele && d.modele !== nomModele && !confirm(`Cette sauvegarde vient de « ${d.modele} ». La fusionner quand même avec « ${nomModele} » ?`)) return;
+    Object.assign(av, d.av || {}); Object.assign(liv, d.liv || {}); let k = 0;
+    for (const x of d.notes || []) { if (notes.some(n => n.date === x.date && n.guid === x.guid)) continue; const n = { ...x, modele: nomModele, photo: x.photo ? await (await fetch(x.photo)).blob() : null }; delete n.id; n.id = await DB.put("notes", n); notes.push(n); k++; }
+    await sauver(); peindre(); toast(`Sauvegarde fusionnée · ${k} photo(s)/remarque(s) ajoutée(s)`);
+  } catch (e) { alert("Restauration impossible : " + e.message); }
+};
+$("btnEffacer").onclick = async () => {
+  if (!confirm("Effacer tous les statuts, pointages de livraison, photos et remarques de cette maquette sur ce téléphone ?\nPensez à exporter avant.")) return;
+  av = {}; liv = {}; for (const n of notes) await DB.del("notes", n.id); notes = []; await sauver(); peindre(); toast("Saisies effacées");
+};
+
+// ===================================================================== panneaux / onglets
+const PANNEAUX = ["fiche", "pChercher", "pAvancement", "pLivraison", "pExporter"];
+function ouvrirPanneau(p) {
+  PANNEAUX.forEach(x => $(x).classList.toggle("ouverte", x === p));
+  document.querySelectorAll("#onglets button").forEach(b => b.classList.toggle("on", b.dataset.p === (p === "fiche" ? "vue" : p)));
+  if (p === "pChercher") { chercher(); setTimeout(() => $("qRech").focus(), 260); }
+  if (p === "pAvancement") majAvancement();
+  if (p === "pLivraison") majLivraison();
+  if (p === "pExporter") $("nbNotes").textContent = `Rapport de chantier (page web) + photos + tableau des remarques, en un seul ZIP. ${notes.length} élément(s) saisi(s).`;
+  document.body.classList.toggle("panneau", PANNEAUX.includes(p));
+  requestAnimationFrame(decalerVue); setTimeout(decalerVue, 300);
+}
+function fermerPanneaux() { PANNEAUX.forEach(x => $(x).classList.remove("ouverte")); document.querySelectorAll("#onglets button").forEach(b => b.classList.toggle("on", b.dataset.p === "vue")); document.body.classList.remove("panneau"); decalerVue(); }
+// Sur téléphone, la 3D est décalée vers le haut pour que la pièce reste au centre de la partie visible au-dessus du panneau
+function decalerVue() {
+  const f = PANNEAUX.map($).find(x => x.classList.contains("ouverte"));
+  const h = f && innerWidth < 760 ? f.getBoundingClientRect().height : 0;
+  if (h > 0) camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(h / 2), innerWidth, innerHeight); else camera.clearViewOffset();
+  camera.updateProjectionMatrix(); rendre();
+}
+document.querySelectorAll("[data-fermer]").forEach(b => b.onclick = () => { if (b.closest("#fiche")) deselectionner(); else fermerPanneaux(); });
+document.querySelectorAll("#onglets button").forEach(b => b.onclick = () => { if (b.dataset.p === "vue") { fermerPanneaux(); return; } $(b.dataset.p).classList.contains("ouverte") ? fermerPanneaux() : ouvrirPanneau(b.dataset.p); });
+// glisser la poignée vers le bas pour fermer
+PANNEAUX.forEach(p => { const f = $(p), poi = f.querySelector(".poignee"); let y0 = null;
+  poi.addEventListener("touchstart", e => { y0 = e.touches[0].clientY; }, { passive: true });
+  poi.addEventListener("touchmove", e => { if (y0 == null) return; const d = Math.max(0, e.touches[0].clientY - y0); f.style.transition = "none"; f.style.transform = `translateY(${d}px)`; }, { passive: true });
+  poi.addEventListener("touchend", e => { if (y0 == null) return; const d = e.changedTouches[0].clientY - y0; y0 = null; f.style.transition = ""; f.style.transform = ""; if (d > 80) { p === "fiche" ? deselectionner() : fermerPanneaux(); } });
+});
+function activerOnglets(on) { document.querySelectorAll("#onglets button").forEach(b => b.disabled = !on); }
+activerOnglets(false);
+
+// ===================================================================== toast
+let tTimer = null;
+function toast(txt, annuler, duree = 3200) {
+  $("toastTxt").innerHTML = txt; $("toastAnnuler").classList.toggle("cache", !annuler); $("toastAnnuler").onclick = () => { annuler && annuler(); $("toast").classList.remove("vu"); };
+  $("toast").classList.add("vu"); clearTimeout(tTimer); tTimer = setTimeout(() => $("toast").classList.remove("vu"), annuler ? 5000 : duree);
+}
+
+// ===================================================================== accueil / fichiers / menu
+async function ouvrirFichier(f) { if (!f) return; $("menu").style.display = "none"; chargerModele(f.name, await f.arrayBuffer()); }
+$("fichier").onchange = e => ouvrirFichier(e.target.files[0]);
+$("fichier2").onchange = e => ouvrirFichier(e.target.files[0]);
+$("btnDemo").onclick = async () => { try { const r = await fetch("demo_chantier.ifc"); chargerModele("Démo BCMN Chantier.ifc", await r.arrayBuffer(), false); } catch (e) { alert("Démo indisponible hors ligne tant qu'elle n'a pas été ouverte une première fois."); } };
+async function listerRecents() {
+  let l = []; try { l = await DB.all("modeles"); } catch (e) {}
+  $("blocRecents").classList.toggle("cache", !l.length);
+  l.sort((a, b) => b.date.localeCompare(a.date));
+  $("recents").innerHTML = l.map((m, i) => `<div class="ligne"><button class="t" data-o="${i}" style="text-align:left;color:#fff"><b>${esc(m.nom.replace(/\.ifc$/i, ""))}</b><small>${nf(m.taille / 1048576, 1)} Mo · ouverte le ${new Date(m.date).toLocaleDateString("fr-FR")}</small></button><button class="fl" data-x="${i}" aria-label="Retirer" style="font-size:18px">✕</button></div>`).join("");
+  $("recents").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { const m = l[+b.dataset.o]; chargerModele(m.nom, m.buf, true); });
+  $("recents").querySelectorAll("[data-x]").forEach(b => b.onclick = async () => { const m = l[+b.dataset.x]; if (!confirm(`Retirer « ${m.nom} » du téléphone ?\n(les saisies sont conservées)`)) return; await DB.del("modeles", m.nom); listerRecents(); });
+}
+$("btnMenu").onclick = () => { $("menu").style.display = "block"; };
+$("menu").onclick = e => { if (e.target.id === "menu") $("menu").style.display = "none"; };
+$("mAccueil").onclick = () => { $("menu").style.display = "none"; listerRecents(); $("accueil").style.display = "flex"; };
+$("mAide").onclick = () => { $("menu").style.display = "none"; location.href = "../notice.html#chantier"; };
+let invite = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); invite = e; $("mInstaller").classList.remove("cache"); });
+$("mInstaller").onclick = async () => { $("menu").style.display = "none"; if (invite) { invite.prompt(); await invite.userChoice; invite = null; $("mInstaller").classList.add("cache"); } };
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone;
+if (ios) $("mIos").classList.remove("cache");
+$("mIos").onclick = () => { $("menu").style.display = "none"; $("dlgBoite").innerHTML = `<h2>Ajouter à l'écran d'accueil</h2><p>Dans Safari : touchez <b>Partager</b> <span style="font-size:20px">⎋</span> en bas de l'écran, puis <b>« Sur l'écran d'accueil »</b>. L'icône BCMN Chantier apparaît comme une application, et fonctionne sans réseau.</p><div class="actions" style="grid-template-columns:1fr"><button class="btn prim" id="dAnnuler">Compris</button></div>`; $("dlg").style.display = "flex"; $("dAnnuler").onclick = () => $("dlg").style.display = "none"; };
+const majReseau = () => { $("hl").classList.toggle("off", !navigator.onLine); $("hl").title = navigator.onLine ? "En ligne" : "Hors ligne — les saisies restent sur le téléphone"; };
+addEventListener("online", majReseau); addEventListener("offline", majReseau); majReseau();
+
+// hors ligne : service worker (cache de l'application, de three.js et du lecteur IFC)
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+window.__chantier = { n: 0, get elements() { return elements; }, get assemblages() { return assemblages; }, toucher, selectionner, camera, controles, get av() { return av; }, get liv() { return liv; }, rendre, cadrer, vueType };
+listerRecents();
+if (new URLSearchParams(location.search).has("demo")) $("btnDemo").click();
+</script>
+</body>
+</html>
