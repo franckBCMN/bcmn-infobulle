@@ -75,7 +75,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER et MONTAGE</p>
-  <div class="meta">Version de l'extension : v1.7 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v1.8 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -87,8 +87,9 @@
   <a href="#nomenclature">4.2 Nomenclature</a>
   <a href="#recherche">4.3 Recherche</a>
   <a href="#controle">4.4 Contrôle du modèle</a>
-  <a href="#comparaison">4.5 Comparaison d'indices</a>
-  <a href="#reglages">4.6 Réglages ⚙</a>
+  <a href="#collisions">4.5 Détection des collisions</a>
+  <a href="#comparaison">4.6 Comparaison d'indices</a>
+  <a href="#reglages">4.7 Réglages ⚙</a>
   <a class="p" href="#atelier">5. Pôle ATELIER</a>
   <a href="#peinture">5.1 Peinture et galvanisation</a>
   <a class="p" href="#montage">6. Pôle MONTAGE</a>
@@ -103,7 +104,7 @@
 <h2 id="presentation" class="premier">1. Présentation</h2>
 <p>L'extension ajoute un panneau <b>Outils BCMN</b> dans le visualiseur 3D de <b>Trimble Connect pour navigateur</b>. Elle lit les propriétés des pièces de l'IFC (profil, nuance, repères, longueur, poids, phase…) et les met au service du bureau d'études, de l'atelier et du montage, sans modifier le modèle.</p>
 <div class="poles">
-  <div><b>BE</b>Bulle d'information, coloration par profil ou nuance, nomenclature, recherche de repère, contrôle du modèle, comparaison de deux indices, réglages.</div>
+  <div><b>BE</b>Bulle d'information, coloration par profil ou nuance, nomenclature, recherche de repère, contrôle du modèle, détection des collisions, comparaison de deux indices, réglages.</div>
   <div class="a"><b style="color:var(--rouille)">ATELIER</b>Surfaces de peinture par finition, contrôle des assemblages selon le bain de galvanisation.</div>
   <div class="m"><b style="color:var(--montage)">MONTAGE</b>Gabarit transport et capacité de levage, phases de montage avec lecture animée, suivi d'avancement coloré.</div>
 </div>
@@ -227,7 +228,25 @@
   <tr><td>Poids non calculable</td><td>Profil inconnu et ni volume ni poids dans l'IFC : utiliser « Diagnostic de la pièce » (⚙).</td></tr>
 </table>
 
-<h3 id="comparaison">4.5 Comparaison d'indices</h3>
+<h3 id="collisions">4.5 Détection des collisions</h3>
+<div class="bloc">
+  <div>
+    <ol>
+      <li>Choisir le mode : <b>Dans le modèle</b> (objets visibles) ou <b>Entre deux modèles</b> (ex. charpente contre tuyauterie, ou indice charpente contre modèle client).</li>
+      <li>Régler la <b>pénétration mini</b> (10 mm par défaut : en dessous, c'est un simple contact, ex. platine contre semelle) et le seuil de <b>collision franche</b> (50 mm).</li>
+      <li><span class="btn plein">Détecter</span>.</li>
+    </ol>
+    <ul>
+      <li><span class="pastille" style="background:#D62828"></span><b>Collisions franches</b> et <span class="pastille" style="background:#F28C28"></span><b>à vérifier</b> sont colorées dans la 3D, le reste grisé.</li>
+      <li>La liste donne les deux pièces, leurs profils et la pénétration ; un clic sélectionne et cadre la paire.</li>
+      <li><span class="btn">Rapport XLSX</span> pour diffuser la liste.</li>
+    </ul>
+    <div class="attention"><b>Pré-contrôle :</b> l'extension compare l'encombrement 3D des pièces (boîtes alignées sur les axes du projet), car Trimble Connect ne donne pas leur géométrie exacte aux extensions. Les pièces inclinées (contreventements, arbalétriers) sont ignorées par défaut pour éviter les fausses alertes. Une collision signalée est à confirmer visuellement, ou par la détection de conflits de Trimble Connect ou de Tekla.</div>
+  </div>
+  <figure><img src="notice/14_collisions.png" alt=""><figcaption>Collisions détectées</figcaption></figure>
+</div>
+
+<h3 id="comparaison">4.6 Comparaison d'indices</h3>
 <div class="bloc">
   <div>
     <ol>
@@ -247,7 +266,7 @@
   <figure><img src="notice/07_comparaison.png" alt=""><figcaption>Bilan A → B</figcaption></figure>
 </div>
 
-<h3 id="reglages">4.6 Réglages ⚙</h3>
+<h3 id="reglages">4.7 Réglages ⚙</h3>
 <div class="bloc">
   <div>
     <ul>
@@ -339,6 +358,7 @@
   <tr><td>Un champ reste vide (profil, poids, nuance…)</td><td>⚙ → sélectionner la pièce → <span class="btn">Diagnostic de la pièce</span> → <span class="btn">Copier</span>, et transmettre le texte pour adaptation.</td></tr>
   <tr><td>Le poids total est « ≈ »</td><td>Une partie des poids est estimée (IFC sans poids). Écart habituel de 1 à 3 % avec les tables ; vérifier si le chiffrage est serré.</td></tr>
   <tr><td>Nomenclature avec des boulons ou accessoires</td><td>Cocher « Pièces seules » et, pour les IFC d'autres logiciels, « Ignorer les objets sans profil ni poids ».</td></tr>
+  <tr><td>Trop de collisions signalées</td><td>Augmenter la pénétration mini (ex. 20 mm), garder « Ignorer les pièces inclinées » coché, masquer les éléments non concernés (boulons, accessoires, autres lots).</td></tr>
   <tr><td>Les couleurs restent après fermeture du panneau</td><td>Bouton <span class="btn">Réinitialiser l'affichage</span> de l'onglet utilisé, ou décocher « Colorer la 3D par ».</td></tr>
   <tr><td>La comparaison trouve tout « ajouté / supprimé »</td><td>Les deux fichiers n'ont pas les mêmes GUID : l'appariement passe par repère + profil, d'où l'importance d'une numérotation à jour dans les deux indices.</td></tr>
   <tr><td>L'extension ne s'affiche pas dans Trimble Connect pour Windows</td><td>Normal : les extensions ne fonctionnent que dans la version navigateur.</td></tr>
@@ -356,6 +376,7 @@
   <tr><td>v1.5</td><td>Charte BC MétalNord (logo, bleu et noir), notice intégrée (bouton ?), nom du profil posé directement sur les pièces dans la 3D.</td></tr>
   <tr><td>v1.6</td><td>Avancement pièce par pièce (GUID IFC), option « tout le repère », bouton « Tout effacer ».</td></tr>
   <tr><td>v1.7</td><td>Retrait de l'onglet « Débit et achats » du pôle ATELIER.</td></tr>
+  <tr><td>v1.8</td><td>Détection des collisions (dans le modèle ou entre deux modèles), rapport XLSX.</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>

@@ -143,6 +143,7 @@
   <button data-onglet="nomenc">Nomenclature</button>
   <button data-onglet="recherche">Recherche</button>
   <button data-onglet="controle">Contrôle</button>
+  <button data-onglet="collisions">Collisions</button>
   <button data-onglet="compar">Comparaison</button>
   <button data-onglet="reglages" title="Réglages">⚙</button>
 </nav>
@@ -315,6 +316,34 @@
   <div class="champs" id="ctlRes" style="margin-top:6px;display:none"></div>
 </section>
 
+<!-- ===================== BE · COLLISIONS ===================== -->
+<section id="collisions">
+  <h3>Détection des collisions</h3>
+  <div class="ligne">
+    <select id="colMode">
+      <option value="un">Dans le modèle (objets visibles)</option>
+      <option value="deux">Entre deux modèles (A contre B)</option>
+    </select>
+  </div>
+  <div class="grille" id="colModeles" style="display:none">
+    <span>Modèle A</span><select id="colA"></select>
+    <span>Modèle B</span><select id="colB"></select>
+  </div>
+  <div class="grille">
+    <span>Pénétration mini</span><span><input type="number" id="colTol" value="10"> mm <span class="resume">(en dessous : simple contact)</span></span>
+    <span>Collision franche</span><span><input type="number" id="colFranche" value="50"> mm et plus</span>
+  </div>
+  <label class="cb"><input type="checkbox" id="colIncl" checked> Ignorer les pièces inclinées (encombrement non représentatif)</label>
+  <label class="cb"><input type="checkbox" id="colMemeAss" checked> Ignorer les pièces d'un même repère d'assemblage</label>
+  <div class="ligne">
+    <button class="btn" id="btnCol">Détecter</button>
+    <button class="btn sec petit" id="btnColXlsx" disabled>Rapport XLSX</button>
+    <button class="btn sec petit" id="btnColReset">Réinitialiser l'affichage</button>
+  </div>
+  <div class="info">Pré-contrôle rapide basé sur l'encombrement 3D des pièces (boîtes alignées sur les axes du projet). Pour un contrôle géométrique exact, utiliser la détection de conflits de Trimble Connect ou de Tekla.</div>
+  <div id="colRes"></div>
+</section>
+
 <!-- ===================== BE · COMPARAISON ===================== -->
 <section id="compar">
   <h3>Comparer deux indices</h3>
@@ -417,7 +446,7 @@
   <div id="avRes"></div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.7</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.8</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -1780,6 +1809,105 @@ async function exportControle(){
 }
 
 // =====================================================================
+//  BE · DÉTECTION DES COLLISIONS (encombrements 3D)
+// =====================================================================
+let resCol = null;
+const CLASSES_NON_PHYS = ["SPACE", "OPENINGELEMENT", "SITE", "BUILDING", "STOREY", "ANNOTATION", "GRID", "ZONE", "VIRTUALELEMENT"];
+async function idsDuModele(mid){
+  if (modeDemo) return (mid === "demoB" ? DEMO.objetsB : DEMO.objets).map(o => o.id);
+  let mo = [];
+  try { mo = await api.viewer.getObjects({ modelObjectIds: [{ modelId: mid }] }); } catch(e) { console.warn(e); }
+  let m = (mo || []).find(x => x.modelId === mid);
+  if (!m || !(m.objects || []).length) m = ((await api.viewer.getObjects()) || []).find(x => x.modelId === mid);
+  return ((m && m.objects) || []).map(o => o.id);
+}
+async function listerModelesCol(){
+  await listerModeles();
+  $("colA").innerHTML = $("cmpA").innerHTML; $("colB").innerHTML = $("cmpB").innerHTML;
+  $("colA").value = $("cmpA").value; $("colB").value = $("cmpB").value;
+}
+async function detecterCollisions(){
+  const mode = $("colMode").value, tol = +$("colTol").value || 0, franche = +$("colFranche").value || 50;
+  const ignInc = $("colIncl").checked, ignAss = $("colMemeAss").checked;
+  let items, groupe = new Map();
+  if (mode === "deux") {
+    const a = $("colA").value, b = $("colB").value;
+    if (!a || !b || a === b) { alert("Choisissez deux modèles différents."); return; }
+    etat("Lecture du modèle A…"); const A = await lireItems(null, { groupes: [{ modelId: a, ids: await idsDuModele(a) }] });
+    etat("Lecture du modèle B…"); const B = await lireItems(null, { groupes: [{ modelId: b, ids: await idsDuModele(b) }] });
+    A.forEach(it => groupe.set(cle(it), "A")); B.forEach(it => groupe.set(cle(it), "B"));
+    items = A.concat(B);
+  } else {
+    items = await lireItems("visible");
+  }
+  items = items.filter(it => !CLASSES_NON_PHYS.some(c => String(it.obj.class || "").toUpperCase().includes(c)));
+  etat("Encombrements…");
+  const boites = await lireBoites(items);
+  const liste = [];
+  let inclinees = 0;
+  items.forEach(it => {
+    const b = boites.get(cle(it)); if (!b) return;
+    const dc = dimsColis(it, b);
+    if (ignInc && dc && dc.incline) { inclinees++; return; }
+    const d = b.dims;
+    liste.push({ it, b, min: [b.c.x - d.dx / 2, b.c.y - d.dy / 2, b.c.z - d.dz / 2], max: [b.c.x + d.dx / 2, b.c.y + d.dy / 2, b.c.z + d.dz / 2] });
+  });
+  // Balayage sur X (tri + liste active)
+  liste.sort((p, q) => p.min[0] - q.min[0]);
+  const actifs = [], paires = [];
+  etat("Recherche des collisions…");
+  for (const p of liste) {
+    for (let k = actifs.length - 1; k >= 0; k--) if (actifs[k].max[0] <= p.min[0] + tol) actifs.splice(k, 1);
+    for (const q of actifs) {
+      if (mode === "deux" && groupe.get(cle(p.it)) === groupe.get(cle(q.it))) continue;
+      if (ignAss && repA(p.it) && repA(p.it) === repA(q.it)) continue;
+      const pen = [0, 1, 2].map(ax => Math.min(p.max[ax], q.max[ax]) - Math.max(p.min[ax], q.min[ax]));
+      if (pen.some(v => v <= tol)) continue;
+      const prof = Math.min(...pen);
+      paires.push({ a: q.it, b: p.it, prof, vol: pen[0] * pen[1] * pen[2] / 1e9, franche: prof >= franche });
+    }
+    actifs.push(p);
+  }
+  paires.sort((x, y) => y.prof - x.prof);
+  resCol = { paires, nb: liste.length, inclinees, mode, tol, franche };
+  afficherCollisions();
+  const fr = paires.filter(x => x.franche), av = paires.filter(x => !x.franche);
+  const uniq = l => [...new Map(l.flatMap(x => [x.a, x.b]).map(it => [cle(it), it])).values()];
+  await colorerGroupes([{ items: uniq(av), couleur: COUL.orange }, { items: uniq(fr), couleur: COUL.rouge }]);
+}
+function afficherCollisions(){
+  const r = resCol, z = $("colRes");
+  const fr = r.paires.filter(x => x.franche), av = r.paires.filter(x => !x.franche);
+  const lib = it => `${rep(it)}${repP(it) && repP(it) !== rep(it) ? " / " + repP(it) : ""}`;
+  z.innerHTML = `<div class="kpi">
+      <div data-k="fr" style="border-color:${COUL.rouge}"><b style="color:${COUL.rouge}">${fr.length}</b><span>collisions franches (≥ ${r.franche} mm)</span></div>
+      <div data-k="av" style="border-color:${COUL.orange}"><b style="color:${COUL.orange}">${av.length}</b><span>à vérifier</span></div>
+      <div><b style="color:var(--gris)">${r.nb}</b><span>objets testés</span></div></div>` +
+    (r.inclinees ? `<div class="resume">${r.inclinees} pièce(s) inclinée(s) ignorée(s) (décochez l'option pour les inclure).</div>` : "");
+  if (!r.paires.length) { z.innerHTML += '<div class="vide">Aucune collision détectée avec ces réglages.</div>'; $("btnColXlsx").disabled = false; return; }
+  const lignes = r.paires.slice(0, 500).map(x => ({ items: [x.a, x.b], cells: [
+    { html: `<span class="pastille" style="background:${x.franche ? COUL.rouge : COUL.orange}"></span>${esc(lib(x.a))}` }, profilDe(x.a),
+    esc(lib(x.b)), profilDe(x.b), N(x.prof, 0)] }));
+  z.innerHTML += tableHtml(["Pièce 1", "Profil", "Pièce 2", "Profil", "Pénét. (mm)"], lignes) +
+    (r.paires.length > 500 ? '<div class="resume">500 premières collisions affichées (toutes dans le rapport XLSX).</div>' : "") +
+    '<div class="resume">Clic sur une ligne : les deux pièces sont sélectionnées et cadrées.</div>';
+  brancherLignes(z, lignes);
+  const cat = { fr, av };
+  z.querySelectorAll(".kpi div[data-k]").forEach(d => d.onclick = () => { const l = cat[d.dataset.k].flatMap(x => [x.a, x.b]); if (l.length) selectionnerDans3D(grouperIds(l), true); });
+  $("btnColXlsx").disabled = false;
+}
+async function exportCollisions(){
+  const r = resCol; if (!r) return;
+  const lignes = r.paires.map(x => [x.franche ? "Franche" : "À vérifier", rep(x.a), repP(x.a), profilDe(x.a), rep(x.b), repP(x.b), profilDe(x.b), Math.round(x.prof), Math.round(x.vol * 1e6) / 1e6]);
+  await exportClasseur("Collisions", "Détection des collisions", [{
+    nom: "Collisions", lignes, couleurs: r.paires.map(x => x.franche ? "FFD62828" : "FFC2410C"),
+    colonnes: [{ lib: "Gravité", larg: 12 }, { lib: "Rep. ass. 1" }, { lib: "Rep. pièce 1" }, { lib: "Profil 1", larg: 16 }, { lib: "Rep. ass. 2" }, { lib: "Rep. pièce 2" }, { lib: "Profil 2", larg: 16 }, { lib: "Pénétration (mm)", fmt: "#,##0" }, { lib: "Volume commun (m³)", fmt: "0.000000" }]
+  }], [["Méthode", "Encombrements 3D alignés sur les axes — pré-contrôle, à confirmer par une détection de conflits géométrique"],
+       ["Réglages", `${r.mode === "deux" ? "Modèle A contre modèle B" : "Dans le modèle"} · pénétration mini ${r.tol} mm · franche ≥ ${r.franche} mm`],
+       ["Bilan", `${r.paires.filter(x => x.franche).length} franches · ${r.paires.filter(x => !x.franche).length} à vérifier · ${r.nb} objets testés`]]);
+}
+
+// =====================================================================
 //  BE · 3. COMPARAISON DE DEUX INDICES
 // =====================================================================
 let resCmp = null;
@@ -2206,6 +2334,10 @@ function brancherModules(){
   $("btnCtlXlsx").onclick = () => avecAttente($("btnCtlXlsx"), exportControle);
   $("btnCtlReset").onclick = resetVue;
   $("btnCmp").onclick = () => avecAttente($("btnCmp"), comparer);
+  $("colMode").onchange = async e => { $("colModeles").style.display = e.target.value === "deux" ? "grid" : "none"; if (e.target.value === "deux") await listerModelesCol(); };
+  $("btnCol").onclick = () => avecAttente($("btnCol"), detecterCollisions);
+  $("btnColXlsx").onclick = () => avecAttente($("btnColXlsx"), exportCollisions);
+  $("btnColReset").onclick = resetVue;
   $("btnCmpModeles").onclick = listerModeles;
   $("btnCmpXlsx").onclick = () => avecAttente($("btnCmpXlsx"), exportComparaison);
   $("btnCmpReset").onclick = resetVue;
