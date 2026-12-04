@@ -68,6 +68,7 @@ body.panneau #vues{opacity:0;pointer-events:none}
 #zoneRect{position:fixed;z-index:24;border:2px dashed #fff;background:rgba(7,120,200,.18);box-shadow:0 0 0 1px rgba(20,36,59,.5);display:none;pointer-events:none;border-radius:4px}
 .note.pb{background:#FDECEA;border-left:4px solid var(--rouge)}
 .note.pb.leve{background:#EAF6EC;border-left-color:var(--vert)}
+.note.dem{background:#EAF2FB;border-left:4px solid var(--bleu)}.note.dem .etat{color:var(--bleu)}.note.dem.leve{background:#EAF6EC;border-left-color:var(--vert)}
 .note .etat{display:inline-block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--rouge);margin-right:6px}
 .note.leve .etat{color:var(--vert)}
 .contact{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--trait)}
@@ -224,7 +225,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <button class="puce" data-col="livraison">Livraison</button>
   <button class="puce" data-col="profil">Profils</button>
   <button class="puce" data-col="phase">Phases</button>
-  <button class="puce" data-col="probleme">⚠ Problèmes</button>
+  <button class="puce" data-col="probleme">⚠ Problèmes / BE</button>
   <button class="puce" data-col="neutre">Neutre</button>
   <button class="puce alerte cache" id="btnToutAfficher">✕ Tout afficher</button>
 </div>
@@ -267,6 +268,9 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     </div>
     <div class="jauge" id="jAv"></div>
     <div class="barres" id="bAv"></div>
+    <h3>Tonnage et planning</h3>
+    <div id="planZone"></div>
+    <button class="btn contour" id="btnPlanning" style="width:100%;margin-top:8px">📅 Planning de montage</button>
     <h3>Saisie rapide</h3>
     <p class="aide">1. Choisissez un statut (ou ⚠ Problème). 2. En haut de l'écran, choisissez la portée : <b>Pièce</b> seule, <b>Assemblage</b> entier (poteau + platine…), <b>Phase</b> entière (zone de montage de l'IFC) ou <b>▢ Zone</b> (tracez un rectangle au doigt sur la 3D). 3. Touchez la 3D.</p>
     <div class="pinceaux" id="pinceaux"></div>
@@ -341,7 +345,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     <div><b>Échanges</b>CSV et rapport pour le BE</div>
   </div>
   <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
-  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.1</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.2</div>
 </section>
 
 <div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
@@ -353,7 +357,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <button id="mInstaller" class="cache">📲 Installer sur l'écran d'accueil</button>
   <button id="mIos" class="cache">📲 Ajouter à l'écran d'accueil (iPhone)</button>
   <button id="mAide">❓ Mode d'emploi</button>
-  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v1.1</div>
+  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v1.2</div>
 </div></div>
 
 <div id="dlg"><div class="boite" id="dlgBoite"></div></div>
@@ -406,7 +410,7 @@ const DB = (() => { let p = null; const ouvrir = () => p || (p = new Promise((ok
   return { get: (st, k) => tx(st, "readonly", s => s.get(k)), put: (st, v, k) => tx(st, "readwrite", s => k === undefined ? s.put(v) : s.put(v, k)), del: (st, k) => tx(st, "readwrite", s => s.delete(k)),
     all: st => tx(st, "readonly", s => s.getAll()), parModele: m => tx("notes", "readonly", s => s.index("modele").getAll(m)) };
 })();
-async function sauver() { try { await DB.put("donnees", { av, liv, j: journal.slice(-3000), maj: new Date().toISOString() }, nomModele); } catch (e) { console.warn(e); } }
+async function sauver() { try { await DB.put("donnees", { av, liv, j: journal.slice(-3000), planning, maj: new Date().toISOString() }, nomModele); } catch (e) { console.warn(e); } }
 async function sauverAnnuaire() { try { await DB.put("donnees", { contacts: annuaire }, "__annuaire"); } catch (e) { console.warn(e); } }
 
 // ===================================================================== 3D
@@ -629,7 +633,7 @@ async function chargerModele(nom, buffer, garder = true) {
     isole = null; selection = null; rapide = null; $("rapide").style.display = "none"; $("btnToutAfficher").classList.add("cache");
     prog("Affichage…", 92); await pause();
     construireMaillage();
-    const d = await DB.get("donnees", nomModele).catch(() => null); av = (d && d.av) || {}; liv = (d && d.liv) || {}; journal = (d && d.j) || [];
+    const d = await DB.get("donnees", nomModele).catch(() => null); av = (d && d.av) || {}; liv = (d && d.liv) || {}; journal = (d && d.j) || []; planning = (d && d.planning) || { taches: [], ouvres: true };
     notes = await DB.parModele(nomModele).catch(() => []) || [];
     peindre(); vueType("iso"); anim.d = 1;
     if (garder) DB.put("modeles", { nom, taille: buffer.byteLength, date: new Date().toISOString(), buf: buffer }, nom).catch(e => toast("Maquette non gardée hors ligne (mémoire pleine ?)"));
@@ -648,14 +652,14 @@ const infoStatut = c => STATUTS.find(s => s.c === c) || STATUTS[0];
 const recu = A => !!liv["G:" + A.guid];
 const notesDe = e => notes.filter(n => n.guid === e.guid || (n.guids && n.guids.includes(e.guid)) || (!n.probleme && n.aguid && n.aguid === e.A.guid));
 // état « problème » d'une pièce : ouvert (au moins un non levé), leve, ou rien
-function pbDe(e) { let leve = false; for (const n of notes) if (n.probleme && (n.guid === e.guid || (n.guids && n.guids.includes(e.guid)))) { if (n.ouvert) return "ouvert"; leve = true; } return leve ? "leve" : ""; }
+function pbDe(e) { let leve = false, dem = false; for (const n of notes) if ((n.probleme || n.demande) && (n.guid === e.guid || (n.guids && n.guids.includes(e.guid)))) { if (n.ouvert) { if (n.probleme) return "ouvert"; dem = true; } else leve = true; } return dem ? "demande" : leve ? "leve" : ""; }
 let clesProfil = new Map(), clesPhase = new Map();
 function couleurDe(e) {
   if (colorMode === "statut") { const s = statutDe(e); return s === "NC" ? COUL_NEUTRE : new THREE.Color(infoStatut(s).coul); }
   if (colorMode === "livraison") return recu(e.A) ? new THREE.Color("#2E9E44") : new THREE.Color("#D9473A");
   if (colorMode === "profil") return e.prof ? new THREE.Color(clesProfil.get(e.prof)) : COUL_AUTRE;
   if (colorMode === "phase") return e.phase ? new THREE.Color(clesPhase.get(e.phase)) : COUL_AUTRE;
-  if (colorMode === "probleme") { const p = pbDe(e); return p === "ouvert" ? new THREE.Color("#D9473A") : p === "leve" ? new THREE.Color("#2E9E44") : COUL_AUTRE; }
+  if (colorMode === "probleme") { const p = pbDe(e); return p === "ouvert" ? new THREE.Color("#D9473A") : p === "demande" ? new THREE.Color("#0778C8") : p === "leve" ? new THREE.Color("#2E9E44") : COUL_AUTRE; }
   return COUL_NEUTRE;
 }
 function peindre() {
@@ -677,7 +681,8 @@ function legende() {
   else if (colorMode === "livraison") { const A = [...assemblages.values()], r = A.filter(recu).length; h = `<div><i style="background:#2E9E44"></i>Reçu · ${r}</div><div><i style="background:#D9473A"></i>À recevoir · ${A.length - r}</div>`; }
   else if (colorMode === "profil") h = [...clesProfil].map(([p, c]) => `<div><i style="background:${c}"></i>${esc(p)}</div>`).join("");
   else if (colorMode === "probleme") { const o = elements.filter(e => pbDe(e) === "ouvert").length, l = elements.filter(e => pbDe(e) === "leve").length;
-    h = `<div><i style="background:#D9473A"></i>Problème ouvert · ${o}</div><div><i style="background:#2E9E44"></i>Problème levé · ${l}</div>`; }
+    const dm = elements.filter(e => pbDe(e) === "demande").length;
+    h = `<div><i style="background:#D9473A"></i>Problème ouvert · ${o}</div><div><i style="background:#0778C8"></i>Demande BE en cours · ${dm}</div><div><i style="background:#2E9E44"></i>Levé / clos · ${l}</div>`; }
   else if (colorMode === "phase") h = [...clesPhase].map(([p, c]) => `<div><i style="background:${c}"></i>Phase ${esc(p)}</div>`).join("") || "<div>Aucune phase dans l'IFC</div>";
   z.innerHTML = h; z.style.display = h && maillage ? "block" : "none";
 }
@@ -695,7 +700,7 @@ function libPiece(e) { return { IFCBEAM: "Poutre", IFCCOLUMN: "Poteau", IFCPLATE
 const fmtLg = e => (e.lgEst ? '<em class="est">≈</em> ' : "") + nf(e.lg, 0) + " mm";
 const fmtKg = (kg, est) => (est ? '<em class="est">≈</em> ' : "") + nf(kg, 1) + " kg";
 function afficherFiche() {
-  const e = selection; if (!e) return; const A = e.A, s = statutDe(e), mesNotes = notesDe(e).sort((a, b) => (b.probleme && b.ouvert) - (a.probleme && a.ouvert) || b.date.localeCompare(a.date));
+  const e = selection; if (!e) return; const A = e.A, s = statutDe(e), mesNotes = notesDe(e).sort((a, b) => (!!(b.ouvert && (b.probleme || b.demande))) - (!!(a.ouvert && (a.probleme || a.demande))) || b.date.localeCompare(a.date));
   $("fTitre").innerHTML = `${esc(libPiece(e))}`;
   $("fCorps").innerHTML = `
     <div class="repere"><span class="grand">${esc(A.rep)}</span>${A.nb > 1 ? `<span class="badge">${A.n} / ${A.nb}</span>` : ""}
@@ -715,14 +720,14 @@ function afficherFiche() {
     ${A.parts.length > 1 ? `<label class="interrupteur"><input type="checkbox" id="fToutA" ${granu !== "piece" ? "checked" : ""}> Toute la pièce assemblée ${esc(A.rep)} (${A.parts.length} pièces)</label>` : ""}
     <label class="interrupteur"><input type="checkbox" id="fRecu" ${recu(A) ? "checked" : ""}> Colis ${esc(A.rep)}${A.nb > 1 ? " " + A.n + "/" + A.nb : ""} reçu sur chantier</label>
     <h3>Problèmes, photos et remarques ${mesNotes.length ? "(" + mesNotes.length + ")" : ""}</h3>
-    <div class="notes" id="fNotes">${mesNotes.map(n => `<div class="note ${n.probleme ? "pb" + (n.ouvert ? "" : " leve") : ""}">${n.photo ? `<img data-nid="${n.id}" alt="">` : ""}<div>${n.probleme ? `<span class="etat">${n.ouvert ? "⚠ Problème" : "✓ Levé"}</span>` : ""}${esc(n.texte || "(photo)")}
+    <div class="notes" id="fNotes">${mesNotes.map(n => `<div class="note ${n.probleme ? "pb" + (n.ouvert ? "" : " leve") : n.demande ? "dem" + (n.ouvert ? "" : " leve") : ""}">${n.photo ? `<img data-nid="${n.id}" alt="">` : ""}<div>${n.probleme ? `<span class="etat">${n.ouvert ? "⚠ Problème" : "✓ Levé"}</span>` : n.demande ? `<span class="etat">${n.urgent && n.ouvert ? "🔴 " : ""}✉ ${esc(n.num)} ${n.ouvert ? esc(n.type) : "· close"}</span>` : ""}${esc(n.texte || "(photo)")}
       <small>${esc(n.date.slice(0, 16).replace("T", " "))}${n.reps && n.reps.length > 1 ? " · " + n.reps.length + " repères" : ""}${n.leveLe ? " · levé le " + esc(n.leveLe) : ""}</small>
-      ${n.probleme ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="btn contour" style="min-height:34px;padding:4px 10px;font-size:12.5px" data-lever="${n.id}">${n.ouvert ? "✓ Lever" : "↺ Rouvrir"}</button><button class="btn contour" style="min-height:34px;padding:4px 10px;font-size:12.5px" data-prev="${n.id}">📣 Prévenir</button></div>` : ""}</div>
+      ${n.probleme || n.demande ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="btn contour" style="min-height:34px;padding:4px 10px;font-size:12.5px" data-lever="${n.id}">${n.ouvert ? (n.demande ? "✓ Clore" : "✓ Lever") : "↺ Rouvrir"}</button><button class="btn contour" style="min-height:34px;padding:4px 10px;font-size:12.5px" data-prev="${n.id}">📣 Prévenir</button></div>` : ""}</div>
       <button data-suppr="${n.id}" aria-label="Supprimer">🗑</button></div>`).join("")}</div>
     <div class="actions">
       <button class="btn prim" id="fPhoto">📷 Photo</button><button class="btn" id="fNote">✎ Remarque</button><button class="btn" id="fIsoler">◐ Isoler</button>
     </div>
-    <button class="btn" id="fPb" style="width:100%;margin-top:8px;background:#FDECEA;color:var(--rouge)">⚠ Signaler un problème sur ${esc(A.rep)}</button>`;
+    <div class="actions" style="grid-template-columns:1fr 1fr"><button class="btn" id="fPb" style="background:#FDECEA;color:var(--rouge)">⚠ Problème</button><button class="btn" id="fDem" style="background:#EAF2FB;color:var(--baudin)">✉ Demande au BE</button></div>`;
   // vignettes
   $("fCorps").querySelectorAll("img[data-nid]").forEach(img => { const n = notes.find(x => x.id === +img.dataset.nid); if (n && n.photo) { const u = URL.createObjectURL(n.photo); img.src = u; img.onclick = () => voirPhoto(u, n); } });
   $("fCorps").querySelectorAll(".statuts button").forEach(b => b.onclick = () => { const tout = $("fToutA") ? $("fToutA").checked : false; poserStatut(tout ? e.A.parts : [e], b.dataset.s); afficherFiche(); });
@@ -731,9 +736,10 @@ function afficherFiche() {
   $("fNote").onclick = () => editerNote(e, null);
   $("fIsoler").onclick = () => isoler(e.A.parts);
   $("fPb").onclick = () => editerProbleme(A.parts.length > 1 && granu !== "piece" ? A.parts : [e]);
+  $("fDem").onclick = () => editerDemande(A.parts.length > 1 && granu !== "piece" ? A.parts : [e]);
   $("fCorps").querySelectorAll("[data-lever]").forEach(b => b.onclick = async () => { const n = notes.find(x => x.id === +b.dataset.lever); n.ouvert = !n.ouvert; n.leveLe = n.ouvert ? null : aujourdhui();
-    await DB.put("notes", n); journaliser(n.ouvert ? "probleme" : "leve", null, cibleNoteParts(n), n.texte); peindre(); afficherFiche(); toast(n.ouvert ? "Problème rouvert" : "Problème levé", null); });
-  $("fCorps").querySelectorAll("[data-prev]").forEach(b => b.onclick = () => { const n = notes.find(x => x.id === +b.dataset.prev); prevenir("probleme", messageProbleme(n), n.photo); });
+    await DB.put("notes", n); journaliser(n.demande ? (n.ouvert ? "demande" : "close") : (n.ouvert ? "probleme" : "leve"), null, cibleNoteParts(n), n.demande ? n.num + " " + (n.objet || n.texte) : n.texte); sauver(); peindre(); afficherFiche(); toast(n.ouvert ? "Problème rouvert" : "Problème levé", null); });
+  $("fCorps").querySelectorAll("[data-prev]").forEach(b => b.onclick = () => { const n = notes.find(x => x.id === +b.dataset.prev); n.demande ? prevenir("demande", messageDemande(n), n.photo) : prevenir("probleme", messageProbleme(n), n.photo); });
   $("fCorps").querySelectorAll("[data-suppr]").forEach(b => b.onclick = async () => { if (!confirm("Supprimer cette photo / remarque ?")) return; await DB.del("notes", +b.dataset.suppr); notes = notes.filter(n => n.id !== +b.dataset.suppr); afficherFiche(); });
 }
 
@@ -782,6 +788,7 @@ function appliquerCible(parts, quoi) {
   if (rapide.type === "statut") poserStatut(parts, rapide.s);
   else if (rapide.type === "livraison") { const A = [...new Set(parts.map(e => e.A))]; poserLivraison(A, quoi === "zone" ? true : !A.every(recu)); }
   else if (rapide.type === "probleme") editerProbleme(parts);
+  else if (rapide.type === "demande") editerDemande(parts);
   selection = null; peindre();
   if (navigator.vibrate) navigator.vibrate(25);
 }
@@ -796,7 +803,7 @@ function majGranu() {
   const z = rapide && granu === "zone";
   controles.touches.ONE = z ? null : THREE.TOUCH.ROTATE; controles.mouseButtons.LEFT = z ? null : THREE.MOUSE.ROTATE;
   const txt = { piece: "touchez une pièce", assemblage: "touchez un assemblage", phase: "touchez une pièce : toute sa phase", zone: "tracez un rectangle au doigt" }[granu];
-  if (rapide) $("rapideTxt").textContent = (rapide.type === "statut" ? `${infoStatut(rapide.s).lib}` : rapide.type === "livraison" ? "Livraison reçue" : "⚠ Problème") + " — " + txt;
+  if (rapide) $("rapideTxt").textContent = (rapide.type === "statut" ? `${infoStatut(rapide.s).lib}` : rapide.type === "livraison" ? "Livraison reçue" : rapide.type === "demande" ? "✉ Demande BE" : "⚠ Problème") + " — " + txt;
 }
 document.querySelectorAll("#granu button").forEach(b => b.onclick = () => { granu = b.dataset.g; if (granu === "piece" && rapide && rapide.type === "livraison") granu = "assemblage"; majGranu(); });
 let debutRapide = 0;
@@ -804,7 +811,7 @@ function lancerRapide(r) {
   rapide = r; fermerPanneaux(); const b = $("rapide"); debutRapide = journal.length;
   if (r.type === "statut") { const s = infoStatut(r.s); b.style.background = s.c === "NC" ? "#6B7685" : s.coul; colorMode = "statut"; }
   else if (r.type === "livraison") { b.style.background = "var(--vert)"; colorMode = "livraison"; if (granu === "piece") granu = "assemblage"; }
-  else { b.style.background = "var(--rouge)"; colorMode = "probleme"; }
+  else { b.style.background = r.type === "demande" ? "var(--baudin)" : "var(--rouge)"; colorMode = "probleme"; }
   document.querySelectorAll("#puces [data-col]").forEach(x => x.classList.toggle("on", x.dataset.col === colorMode));
   b.style.display = "flex"; document.body.classList.add("rapideOn"); selection = null; majGranu(); peindre();
 }
@@ -867,23 +874,26 @@ function bilanTexte(jour = aujourdhui()) {
   const r = l.filter(j => j.t === "recu"); if (r.length) { const reps = r.flatMap(j => j.reps); lignes.push(`📦 Reçus sur chantier : ${listeReps(reps)} (${new Set(reps).size} colis · ${nf(r.reduce((x, j) => x + j.kg, 0) / 1000, 2)} t)`); }
   l.filter(j => j.t === "probleme").forEach(j => lignes.push(`⚠ Problème ${listeReps(j.reps, 8)} : ${j.texte}`));
   l.filter(j => j.t === "leve").forEach(j => lignes.push(`✓ Problème levé ${listeReps(j.reps, 8)} : ${j.texte}`));
+  l.filter(j => j.t === "demande").forEach(j => lignes.push(`✉ Demande BE ${listeReps(j.reps, 8)} : ${j.texte}`));
+  l.filter(j => j.t === "close").forEach(j => lignes.push(`✓ Demande BE close ${listeReps(j.reps, 8)} : ${j.texte}`));
   const tot = elements.reduce((x, e) => x + e.kg, 0) || 1, mon = elements.filter(e => statutDe(e) === "MON").reduce((x, e) => x + e.kg, 0);
   const ouverts = notes.filter(n => n.probleme && n.ouvert).length, A = [...assemblages.values()];
   return `BCMN Chantier — ${affaire()}\nBilan du ${new Date(jour).toLocaleDateString("fr-FR")}\n\n` +
     (lignes.length ? lignes.join("\n") : "Aucune saisie aujourd'hui.") +
     `\n\nAvancement global : ${nf(mon / tot * 100, 0)} % monté (${nf(mon / 1000, 1)} t / ${nf(tot / 1000, 1)} t)` +
-    `\nLivraison : ${A.filter(recu).length} / ${A.length} colis reçus` + (ouverts ? `\nProblèmes ouverts : ${ouverts}` : "") +
+    texteEcart() + `\nLivraison : ${A.filter(recu).length} / ${A.length} colis reçus` + (ouverts ? `\nProblèmes ouverts : ${ouverts}` : "") +
+    (notes.some(n => n.demande && n.ouvert) ? `\nDemandes BE en attente : ${notes.filter(n => n.demande && n.ouvert).map(n => n.num).join(", ")}` : "") +
     `\n\n— BCMN Chantier · BC MétalNord`;
 }
 $("btnBilan").onclick = () => prevenir("bilan", bilanTexte());
 
 // ===================================================================== prévenir (mail / WhatsApp / partage)
-const ABOS = { probleme: "Problèmes", bilan: "Bilans d'avancement" };
+const ABOS = { probleme: "Problèmes", demande: "Demandes BE", bilan: "Bilans d'avancement" };
 const ROLES = ["BE", "Conducteur de travaux", "Chef de chantier", "Atelier", "Montage", "Client / MOE", "Autre"];
 const telWa = t => { let d = String(t || "").replace(/[^\d+]/g, ""); if (d.startsWith("+")) d = d.slice(1); else if (d.startsWith("00")) d = d.slice(2); else if (/^0\d{9}$/.test(d)) d = "33" + d.slice(1); return d; };
 function prevenir(type, texte, photo) {
   const abo = c => c.ab && c.ab[type];
-  const sujet = type === "probleme" ? `⚠ Problème chantier — ${affaire()}` : `Bilan chantier — ${affaire()} — ${new Date().toLocaleDateString("fr-FR")}`;
+  const sujet = type === "probleme" ? `⚠ Problème chantier — ${affaire()}` : type === "demande" ? `Demande au BE — ${affaire()} — ${(texte.match(/DBE-\d+/) || [""])[0]}${/URGENT/.test(texte) ? " — URGENT" : ""}` : `Bilan chantier — ${affaire()} — ${new Date().toLocaleDateString("fr-FR")}`;
   $("dlgBoite").innerHTML = `<h2>📣 Prévenir · ${ABOS[type]}</h2>
     ${annuaire.length ? `<div id="pDest">${annuaire.map((c, i) => `<label class="contact"><input type="checkbox" data-i="${i}" ${abo(c) ? "checked" : ""}><span class="t"><b>${esc(c.nom || c.email || c.tel)}</b>
       <small>${esc(c.role || "")}${c.email ? " · ✉ " + esc(c.email) : ""}${c.tel ? " · ☎ " + esc(c.tel) : ""}</small></span></label>`).join("")}</div>`
@@ -936,7 +946,7 @@ function gererAnnuaire(retour) {
       l.forEach(c => { if (ajouterContact({ nom: (c.name || [])[0] || "", email: (c.email || [])[0] || "", tel: (c.tel || [])[0] || "", role: "Autre" })) n++; }); await sauverAnnuaire(); toast(`${n} contact(s) ajouté(s)`); gererAnnuaire(retour); } catch (e) {} };
   $("aExport").onclick = () => telecharger(new Blob([JSON.stringify({ format: "bcmn-contacts", version: 1, date: new Date().toISOString(), contacts: annuaire }, null, 1)], { type: "application/json" }), `Intervenants_BCMN_Chantier_${aujourdhui()}.json`);
 }
-function aboDefaut(role) { const r = (role || "").toLowerCase(); return { probleme: !/client/.test(r), bilan: /^be$|conduct|client|chef|autre/.test(r) || !r }; }
+function aboDefaut(role) { const r = (role || "").toLowerCase(); return { probleme: !/client/.test(r), demande: /^be$|conduct/.test(r), bilan: /^be$|conduct|client|chef|autre/.test(r) || !r }; }
 function ajouterContact(c) {
   c.email = (c.email || "").trim().toLowerCase(); c.tel = (c.tel || "").trim(); c.nom = (c.nom || "").trim();
   if (!c.email && !c.tel) return false;
@@ -971,6 +981,186 @@ function editerContact(i, retour) {
 }
 $("btnAnnuaire").onclick = () => gererAnnuaire(null);
 
+
+// ===================================================================== demandes au BE
+function prochainNumero() { const n = notes.filter(x => x.demande).map(x => +String(x.num || "").replace(/\D/g, "") || 0); return "DBE-" + String((n.length ? Math.max(...n) : 0) + 1).padStart(3, "0"); }
+function editerDemande(parts) {
+  if (!parts.length) return;
+  const A = [...new Set(parts.map(e => e.A))].sort((a, b) => trin(a.rep, b.rep)); photoPbBlob = null; const num = prochainNumero();
+  $("dlgBoite").innerHTML = `<h2 style="color:var(--baudin)">✉ Demande au BE · ${num}</h2>
+    <p class="aide">${A.length === 1 ? "Repère " + esc(A[0].rep) : A.length + " repères : " + esc(A.slice(0, 20).map(a => a.rep).join(", ")) + (A.length > 20 ? "…" : "")}</p>
+    <label class="champ"><small>Type</small><select id="dType"><option>Modification</option><option>Question technique</option><option>Pièce manquante / à refaire</option><option>Réservation / percement</option><option>Autre</option></select></label>
+    <label class="champ"><small>Objet</small><input id="dObjet" placeholder="ex. Décaler la platine de 20 mm vers l'axe B" maxlength="140"></label>
+    <img class="apercu" id="dApercu" alt="">
+    <textarea id="dTexte" placeholder="Détail de la demande, cotes relevées sur site, contraintes…"></textarea>
+    <label class="interrupteur"><input type="checkbox" id="dUrgent"> Urgent (bloque le montage)</label>
+    <div class="actions" style="grid-template-columns:1fr 1fr 1fr"><button class="btn" id="dPhoto">📷 Photo</button><button class="btn" id="dAnnuler">Annuler</button><button class="btn prim" id="dOk">Enregistrer</button></div>`;
+  $("dlg").style.display = "flex"; setTimeout(() => $("dObjet").focus(), 60);
+  $("dPhoto").onclick = () => { $("photoPb").value = ""; $("photoPb").click(); };
+  $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
+  $("dOk").onclick = async () => {
+    const objet = $("dObjet").value.trim(), texte = $("dTexte").value.trim();
+    if (!objet && !texte) { $("dObjet").focus(); $("dObjet").style.borderColor = "var(--rouge)"; return; }
+    const n = { modele: nomModele, demande: true, ouvert: true, num, type: $("dType").value, objet, urgent: $("dUrgent").checked,
+      guids: parts.map(e => e.guid), reps: A.map(a => a.rep), guid: parts[0].guid, aguid: A[0].guid,
+      rep: A.length === 1 ? A[0].rep : `${A[0].rep} … (${A.length} repères)`, pm: parts.length === 1 ? parts[0].pm : "", prof: [...new Set(parts.map(e => e.prof).filter(Boolean))].slice(0, 4).join(" + "),
+      date: new Date().toISOString(), texte: (objet ? objet + (texte ? " — " : "") : "") + texte, detail: texte, photo: photoPbBlob };
+    try { n.id = await DB.put("notes", n); notes.push(n); } catch (er) { return alert("Enregistrement impossible : " + er.message); }
+    journaliser("demande", null, parts, `${num} ${objet || texte}`); sauver();
+    $("dlg").style.display = "none"; if (rapide) finRapide(); colorMode = "probleme";
+    document.querySelectorAll("#puces [data-col]").forEach(x => x.classList.toggle("on", x.dataset.col === colorMode)); peindre();
+    if (selection) afficherFiche();
+    prevenir("demande", messageDemande(n), n.photo);
+  };
+}
+function messageDemande(n) {
+  return `${n.urgent ? "🔴 URGENT — " : ""}DEMANDE AU BUREAU D'ÉTUDES ${n.num} — ${affaire()}\n` +
+    `Type : ${n.type}\n` + `Repère${(n.reps || []).length > 1 ? "s" : ""} : ${listeReps(n.reps || [n.rep])}\n` + (n.pm ? `Pièce : ${n.pm}${n.prof ? " · " + n.prof : ""}\n` : (n.prof ? `Profils : ${n.prof}\n` : "")) +
+    (n.objet ? `Objet : ${n.objet}\n` : "") + (n.detail ? `Détail : ${n.detail}\n` : "") +
+    `Émise le ${dateFr(n.date)}` + (n.ouvert ? "" : ` · close le ${n.leveLe}`) + (n.photo ? "\n(photo disponible)" : "") +
+    `\n\nMerci de répondre en rappelant le numéro ${n.num}.\n— BCMN Chantier · BC MétalNord`;
+}
+
+// ===================================================================== planning & tonnage jour par jour
+let planning = { taches: [], ouvres: true };
+const J = 864e5;
+const dJ = s => { const [y, m, d] = String(s).split("-").map(Number); return Date.UTC(y, (m || 1) - 1, d || 1); };   // date "AAAA-MM-JJ" → ms UTC (sans fuseau)
+const sJ = t => new Date(t).toISOString().slice(0, 10);
+const dateValide = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "") && !isNaN(dJ(s)) && sJ(dJ(s)) === s;
+const ouvre = t => { const w = new Date(t).getUTCDay(); return !planning.ouvres || (w !== 0 && w !== 6); };
+function nbJours(a, b) { let n = 0; for (let t = a; t <= b; t += J) if (ouvre(t)) n++; return n; }   // jours (ouvrés) de a à b inclus
+const kgPhase = ph => elements.filter(e => e.phase === ph).reduce((x, e) => x + e.kg, 0);
+function kgTache(t) { if (t.phase) return kgPhase(t.phase); if (t.t > 0) return t.t * 1000; return elements.reduce((x, e) => x + e.kg, 0); }
+function tachesValides() { return planning.taches.filter(t => dateValide(t.debut) && dateValide(t.fin) && dJ(t.fin) >= dJ(t.debut)); }
+// tonnage prévu cumulé à la date t (répartition linéaire sur les jours ouvrés de chaque tâche)
+function prevuA(t, liste = tachesValides()) {
+  let s = 0;
+  for (const x of liste) { const a = dJ(x.debut), b = dJ(x.fin), tot = nbJours(a, b), kg = kgTache(x);
+    if (t < a) continue; if (t >= b) { s += kg; continue; } s += tot ? kg * nbJours(a, t) / tot : kg; }
+  return s;
+}
+// tonnage monté réel par jour : date du statut « Monté » de chaque pièce
+function monteParJour() {
+  const m = new Map();
+  for (const e of elements) { if (statutDe(e) !== "MON") continue; const v = av["G:" + e.guid] || av[e.rep] || {}; const d = dateValide(v.date) ? v.date : aujourdhui(); m.set(d, (m.get(d) || 0) + e.kg); }
+  return m;
+}
+function analysePlanning() {
+  const L = tachesValides(), jour = monteParJour(), auj = dJ(aujourdhui());
+  const reel = [...jour.values()].reduce((a, b) => a + b, 0), prevu = L.length ? prevuA(auj, L) : null, total = elements.reduce((x, e) => x + e.kg, 0);
+  let ecartJ = null, totPrev = L.length ? prevuA(Infinity, L) : 0;
+  if (L.length && prevu != null) {
+    // décalage horizontal : à quelle date le planning prévoyait-il le tonnage réellement monté ?
+    const d0 = Math.min(...L.map(x => dJ(x.debut))), d1 = Math.max(...L.map(x => dJ(x.fin)));
+    if (reel >= totPrev - 1) ecartJ = auj < d1 ? nbJours(auj + J, d1) : 0;
+    else {
+      let tq = d0; while (tq <= d1 && prevuA(tq, L) < reel - 1) tq += J;
+      // interpolation dans la journée où le prévu dépasse le réel (écart au demi-jour près)
+      const p0 = prevuA(tq - J, L), p1 = prevuA(tq, L), frac = p1 > p0 ? Math.max(0, Math.min(1, (reel - p0) / (p1 - p0))) : 1;
+      ecartJ = tq <= auj ? -((nbJours(tq, auj) - 1) + (1 - frac)) : nbJours(auj + J, tq) - (1 - frac);
+      if (reel < 1 && auj < d0) ecartJ = 0;
+      ecartJ = Math.round(ecartJ * 2) / 2;
+    }
+  }
+  return { L, jour, reel, prevu, total, ecartJ, totPrev };
+}
+function libEcart(a) {
+  if (!a.L.length) return { txt: "Pas de planning", coul: "var(--gris)" };
+  if (a.ecartJ == null) return { txt: "—", coul: "var(--gris)" };
+  const u = planning.ouvres ? " j ouvré" : " j";
+  if (Math.abs(a.ecartJ) < 0.5) return { txt: "Dans les temps", coul: "var(--vert)" };
+  const v = Math.abs(a.ecartJ), t = nf(v, v % 1 ? 1 : 0) + u + (v >= 2 ? "s" : "");
+  return a.ecartJ > 0 ? { txt: `Avance ${t}`, coul: "var(--vert)" } : { txt: `Retard ${t}`, coul: "var(--rouge)" };
+}
+function majPlanning() {
+  const a = analysePlanning(), e = libEcart(a), z = $("planZone"); if (!z) return;
+  const auj = dJ(aujourdhui());
+  let h = `<div class="synth"><div class="kpi"><small>Monté à date</small><b>${nf(a.reel / 1000, 1)}<em>t</em></b></div>
+    <div class="kpi"><small>Prévu à date</small><b>${a.prevu == null ? "—" : nf(a.prevu / 1000, 1)}<em>${a.prevu == null ? "" : "t"}</em></b></div></div>
+    <div class="kpi" style="margin-bottom:8px;display:flex;align-items:center;justify-content:space-between"><small>Planning</small><b style="color:${e.coul};font-size:18px">${e.txt}</b></div>`;
+  // ----- graphique SVG : barres = tonnage monté par jour ; courbes cumulées réel / prévu
+  const jours = [...a.jour.keys()].sort();
+  const d0 = Math.min(...[auj - 13 * J, ...jours.map(dJ), ...a.L.map(x => dJ(x.debut))]);
+  const d1 = Math.max(...[auj, ...a.L.map(x => dJ(x.fin))]);
+  const nb = Math.round((d1 - d0) / J) + 1;
+  if (nb > 1 && nb < 1500) {
+    const W = 340, H = 190, g = 30, d = 8, haut = 12, bas = 22, x = t => g + (t - d0) / (d1 - d0) * (W - g - d);
+    const ymax = Math.max(a.total, a.totPrev, 1) / 1000, y = v => H - bas - v / ymax * (H - bas - haut);
+    const maxJour = Math.max(1, ...[...a.jour.values()].map(v => v / 1000)), yb = v => H - bas - v / maxJour * (H - bas - haut) * 0.45;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font:9px sans-serif">`;
+    for (let k = 0; k <= 4; k++) { const v = ymax * k / 4; s += `<line x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}" stroke="#E4E8EE"/><text x="${g - 3}" y="${y(v) + 3}" text-anchor="end" fill="#8A95A3">${nf(v, ymax < 10 ? 1 : 0)}</text>`; }
+    const bw = Math.max(1.5, (W - g - d) / nb * 0.7);
+    jours.forEach(j => { const v = a.jour.get(j) / 1000; s += `<rect x="${x(dJ(j)) - bw / 2}" y="${yb(v)}" width="${bw}" height="${H - bas - yb(v)}" fill="#9BD3A6"><title>${j} : ${nf(v, 2)} t</title></rect>`; });
+    if (a.L.length) { let p = ""; const pas = Math.max(1, Math.ceil(nb / 120)); for (let t = d0; t <= d1; t += J * pas) p += `${p ? "L" : "M"}${x(t).toFixed(1)},${y(prevuA(t, a.L) / 1000).toFixed(1)}`; p += `L${x(d1).toFixed(1)},${y(prevuA(d1, a.L) / 1000).toFixed(1)}`;
+      s += `<path d="${p}" fill="none" stroke="#0778C8" stroke-width="2" stroke-dasharray="5 4"/>`; }
+    let c = 0, p = `M${x(d0)},${y(0)}`; jours.forEach(j => { if (dJ(j) > auj) return; p += `L${x(dJ(j)).toFixed(1)},${y(c / 1000).toFixed(1)}`; c += a.jour.get(j); p += `L${x(dJ(j)).toFixed(1)},${y(c / 1000).toFixed(1)}`; }); p += `L${x(auj).toFixed(1)},${y(c / 1000).toFixed(1)}`;
+    s += `<path d="${p}" fill="none" stroke="#2E9E44" stroke-width="2.5" stroke-linejoin="round"/>`;
+    s += `<line x1="${x(auj)}" x2="${x(auj)}" y1="${haut}" y2="${H - bas}" stroke="#F28C28" stroke-width="1.5"/><text x="${x(auj)}" y="${haut - 3}" text-anchor="middle" fill="#F28C28" font-weight="700">aujourd'hui</text>`;
+    const fmt = t => new Date(t).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
+    [d0, d0 + (d1 - d0) / 2, d1].forEach((t, i) => s += `<text x="${x(t)}" y="${H - 8}" text-anchor="${["start", "middle", "end"][i]}" fill="#5F6B7A">${fmt(t)}</text>`);
+    s += `</svg><div class="aide" style="display:flex;gap:12px;flex-wrap:wrap"><span><b style="color:#2E9E44">━</b> monté cumulé (t)</span><span><b style="color:#0778C8">┅</b> prévu cumulé</span><span><b style="color:#9BD3A6">▮</b> monté du jour</span></div>`;
+    h += s;
+  }
+  // ----- tableau jour par jour (14 derniers jours avec saisie)
+  const der = jours.filter(j => dJ(j) <= auj).slice(-14).reverse();
+  if (der.length) { let cum = [...a.jour].filter(([j]) => dJ(j) <= auj).reduce((x, [, v]) => x + v, 0);
+    h += `<h3>Tonnage monté par jour</h3><div class="barres">` + der.map(j => { const v = a.jour.get(j); const r = `<div class="l"><span>${new Date(dJ(j)).toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })}</span><span class="b"><i style="width:${Math.min(100, v / Math.max(...der.map(k => a.jour.get(k))) * 100)}%;background:#2E9E44"></i></span><span>${nf(v / 1000, 2)} t</span></div><div class="aide" style="margin:-4px 0 4px 118px">cumul ${nf(cum / 1000, 1)} t</div>`; cum -= v; return r; }).join("") + `</div>`; }
+  // ----- par tâche du planning
+  if (a.L.length) {
+    h += `<h3>Par tâche du planning</h3><div class="liste">` + a.L.map(t => { const kg = kgTache(t), pv = prevuA(auj, [t]), rl = t.phase ? elements.filter(e => e.phase === t.phase && statutDe(e) === "MON").reduce((x, e) => x + e.kg, 0) : a.reel;
+      const pp = kg ? pv / kg * 100 : 0, pr = kg ? rl / kg * 100 : 0, ec = pr - pp;
+      return `<div class="ligne"><span class="t"><b>${esc(t.nom || ("Phase " + t.phase))}</b><small style="white-space:normal">${new Date(dJ(t.debut)).toLocaleDateString("fr-FR", { timeZone: "UTC" })} → ${new Date(dJ(t.fin)).toLocaleDateString("fr-FR", { timeZone: "UTC" })} · ${nf(kg / 1000, 1)} t · prévu ${nf(pp, 0)} % · monté ${nf(pr, 0)} %</small></span>
+        <span style="font-weight:800;color:${Math.abs(ec) < 3 ? "var(--gris)" : ec > 0 ? "var(--vert)" : "var(--rouge)"}">${ec > 0 ? "+" : ""}${nf(ec, 0)} %</span></div>`; }).join("") + `</div>`;
+  } else h += `<p class="aide">Aucun planning : touchez « 📅 Planning de montage » pour saisir les dates de chaque phase, ou importez le planning (CSV exporté de MS Project / Excel).</p>`;
+  z.innerHTML = h;
+}
+function texteEcart() { const a = analysePlanning(); if (!a.L.length) return ""; return `\nPlanning : ${nf((a.prevu || 0) / 1000, 1)} t prévues à date, ${nf(a.reel / 1000, 1)} t montées → ${libEcart(a).txt.toLowerCase()}`; }
+function editerPlanning() {
+  const phases = [...new Set(elements.map(e => e.phase).filter(Boolean))].sort(trin);
+  const lignes = () => planning.taches.map((t, i) => `<div class="carte" style="padding:10px">
+      <div style="display:flex;gap:6px;align-items:center"><input data-k="nom" data-i="${i}" value="${esc(t.nom)}" placeholder="Tâche" style="flex:1;padding:9px;border:1.5px solid var(--trait);border-radius:10px;font-size:15px"><button class="fermer" data-del="${i}">✕</button></div>
+      <div class="grille" style="margin:8px 0 0;grid-template-columns:1fr 1fr">
+        <label class="champ" style="margin:0"><small>Début</small><input type="date" data-k="debut" data-i="${i}" value="${esc(t.debut)}"></label>
+        <label class="champ" style="margin:0"><small>Fin</small><input type="date" data-k="fin" data-i="${i}" value="${esc(t.fin)}"></label>
+        <label class="champ" style="margin:0"><small>Phase IFC</small><select data-k="phase" data-i="${i}"><option value="">— (tonnage saisi)</option>${phases.map(p => `<option ${p === t.phase ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+        <label class="champ" style="margin:0"><small>Tonnage (t)</small><input type="number" step="0.1" min="0" data-k="t" data-i="${i}" value="${t.phase ? (kgPhase(t.phase) / 1000).toFixed(1) : (t.t || "")}" ${t.phase ? "disabled" : ""} placeholder="tout"></label>
+      </div>${dateValide(t.debut) && dateValide(t.fin) && dJ(t.fin) < dJ(t.debut) ? '<p class="aide" style="color:var(--rouge)">La fin est avant le début : tâche ignorée.</p>' : ""}</div>`).join("");
+  const rendre = () => {
+    $("dlgBoite").innerHTML = `<h2>📅 Planning de montage</h2>
+      <p class="aide">Une tâche par phase de montage (ou par zone). Le tonnage d'une tâche liée à une phase est calculé sur l'IFC ; il est réparti régulièrement sur ses jours ${planning.ouvres ? "ouvrés" : "calendaires"}.</p>
+      <div id="plLignes">${lignes() || '<div class="vide">Aucune tâche.</div>'}</div>
+      <label class="interrupteur"><input type="checkbox" id="plOuvres" ${planning.ouvres ? "checked" : ""}> Jours ouvrés seulement (sans samedi ni dimanche)</label>
+      <div class="envoi"><button class="btn contour" id="plAjout">＋ Tâche</button><button class="btn contour" id="plPhases" ${phases.length ? "" : "disabled"}>⚙ Depuis les phases</button>
+        <label class="btn contour">⬆ Importer CSV<input type="file" id="plImport" accept=".csv,.txt,text/csv" hidden></label><button class="btn contour" id="plExport">⬇ Exporter CSV</button></div>
+      <p class="aide">CSV : <code>tâche ; phase ; début ; fin ; tonnage</code> (dates JJ/MM/AAAA ou AAAA-MM-JJ, séparateur ; ou tabulation).</p>
+      <div class="actions" style="grid-template-columns:1fr 1fr"><button class="btn" id="dAnnuler">Annuler</button><button class="btn prim" id="plOk">Enregistrer</button></div>`;
+    $("dlgBoite").querySelectorAll("[data-k]").forEach(inp => inp.onchange = () => { const t = planning.taches[+inp.dataset.i], k = inp.dataset.k; t[k] = k === "t" ? (parseFloat(String(inp.value).replace(",", ".")) || 0) : inp.value; if (k === "phase" || k === "debut" || k === "fin") rendre(); });
+    $("dlgBoite").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { planning.taches.splice(+b.dataset.del, 1); rendre(); });
+    $("plOuvres").onchange = ev => { planning.ouvres = ev.target.checked; };
+    $("plAjout").onclick = () => { const der = planning.taches[planning.taches.length - 1]; const deb = der && dateValide(der.fin) ? sJ(dJ(der.fin) + J) : aujourdhui(); planning.taches.push({ nom: "Tâche " + (planning.taches.length + 1), phase: "", debut: deb, fin: sJ(dJ(deb) + 4 * J), t: 0 }); rendre(); };
+    $("plPhases").onclick = () => { if (planning.taches.length && !confirm("Remplacer les tâches actuelles par une tâche par phase (5 jours ouvrés chacune, à ajuster) ?")) return;
+      let t = dJ(aujourdhui()); while (!ouvre(t)) t += J;
+      planning.taches = phases.map(p => { const deb = t; let n = 1; while (n < 5) { t += J; if (ouvre(t)) n++; } const fin = t; t += J; while (!ouvre(t)) t += J; return { nom: "Montage phase " + p, phase: p, debut: sJ(deb), fin: sJ(fin), t: 0 }; }); rendre(); };
+    $("plImport").onchange = async ev => { const f = ev.target.files[0]; if (!f) return; const n = importerPlanning(await f.text()); toast(`${n} tâche(s) importée(s)`); rendre(); };
+    $("plExport").onclick = () => telecharger(new Blob([csv([["tâche", "phase", "début", "fin", "tonnage (t)"], ...planning.taches.map(t => [t.nom, t.phase, t.debut, t.fin, nf(kgTache(t) / 1000, 2)])])], { type: "text/csv;charset=utf-8" }), `Planning_${base()}.csv`);
+    $("dAnnuler").onclick = async () => { const d = await DB.get("donnees", nomModele).catch(() => null); planning = (d && d.planning) || { taches: [], ouvres: true }; $("dlg").style.display = "none"; };
+    $("plOk").onclick = async () => { await sauver(); $("dlg").style.display = "none"; majPlanning(); toast("Planning enregistré"); };
+  };
+  $("dlg").style.display = "flex"; rendre();
+}
+function dateCsv(s) { s = String(s || "").trim(); let m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/); if (m) { const y = m[3].length === 2 ? "20" + m[3] : m[3]; return `${y}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : ""; }
+function importerPlanning(txt) {
+  const phases = new Set(elements.map(e => e.phase).filter(Boolean)); const nouv = [];
+  txt.replace(/^﻿/, "").split(/\r?\n/).forEach((l, i) => { const c = l.split(/[;\t]/).map(x => x.trim().replace(/^"|"$/g, "")); if (c.length < 3 || (i === 0 && /t[aâ]che|nom|d[ée]but/i.test(l))) return;
+    const dates = c.map(dateCsv).filter(dateValide); if (dates.length < 2) return;
+    const ph = c.find(x => phases.has(x)) || (c[1] && phases.has(c[1].replace(/^phase\s*/i, "")) ? c[1].replace(/^phase\s*/i, "") : "");
+    const t = parseFloat(String(c[4] || "").replace(",", ".")) || 0;
+    nouv.push({ nom: c[0] || ("Tâche " + (nouv.length + 1)), phase: ph, debut: dates[0], fin: dates[1], t }); });
+  if (nouv.length) planning.taches = nouv; return nouv.length;
+}
+
+$("btnPlanning").onclick = editerPlanning;
 // ===================================================================== isolement
 function isoler(parts) { isole = new Set(parts); construireIndex(); $("btnToutAfficher").classList.remove("cache"); cadrer(parts, 1.5); fermerPanneaux(); }
 $("btnToutAfficher").onclick = () => { isole = null; construireIndex(); $("btnToutAfficher").classList.add("cache"); };
@@ -1005,8 +1195,9 @@ function majAvancement() {
   $("bAv").innerHTML = par.map(p => `<div class="l"><span>${p.s.lib}</span><span class="b"><i style="width:${p.kg / tot * 100}%;background:${p.s.c === "NC" ? "#AEB7C1" : p.s.coul}"></i></span><span>${nf(p.kg / 1000, 2)} t</span></div>`).join("") +
     '<p class="aide">Tonnage par statut, calculé sur le poids des pièces.</p>';
   $("pinceaux").innerHTML = STATUTS.map(s => `<button data-s="${s.c}" style="background:${s.c === "NC" ? "#8C97A5" : s.coul}">${s.lib}</button>`).join("") +
-    `<button data-s="PB" style="background:var(--rouge);grid-column:1/-1">⚠ Signaler un problème</button>`;
-  $("pinceaux").querySelectorAll("button").forEach(b => b.onclick = () => lancerRapide(b.dataset.s === "PB" ? { type: "probleme" } : { type: "statut", s: b.dataset.s }));
+    `<button data-s="PB" style="background:var(--rouge);grid-column:span 2">⚠ Problème</button><button data-s="DBE" style="background:var(--baudin)">✉ Demande BE</button>`;
+  $("pinceaux").querySelectorAll("button").forEach(b => b.onclick = () => lancerRapide(b.dataset.s === "PB" ? { type: "probleme" } : b.dataset.s === "DBE" ? { type: "demande" } : { type: "statut", s: b.dataset.s }));
+  majPlanning();
 }
 
 // ===================================================================== livraison
@@ -1098,7 +1289,7 @@ $("exNotes").onclick = async () => {
   const tri = notes.slice().sort((a, b) => trin(a.rep, b.rep) || a.date.localeCompare(b.date)); let cartes = "", k = 0;
   for (const n of tri) {
     let fic = ""; if (n.photo) { k++; fic = `${String(k).padStart(3, "0")}_${String(n.rep).replace(/[^\w\-]+/g, "_")}.jpg`; dossier.file(fic, n.photo); }
-    lignes.push([n.probleme ? "Problème" : "Remarque", n.probleme ? (n.ouvert ? "ouvert" : "levé le " + (n.leveLe || "")) : "", (n.reps || [n.rep]).join(", "), n.pm, n.prof, n.guid, n.date.slice(0, 16).replace("T", " "), n.texte, fic ? "photos/" + fic : ""]);
+    lignes.push([n.probleme ? "Problème" : n.demande ? "Demande BE " + n.num + " (" + n.type + (n.urgent ? ", urgent" : "") + ")" : "Remarque", n.probleme || n.demande ? (n.ouvert ? "ouvert" : "clos le " + (n.leveLe || "")) : "", (n.reps || [n.rep]).join(", "), n.pm, n.prof, n.guid, n.date.slice(0, 16).replace("T", " "), n.texte, fic ? "photos/" + fic : ""]);
     cartes += `<div class="c" style="${n.probleme ? "border-left:5px solid " + (n.ouvert ? "#D9473A" : "#2E9E44") : ""}">${n.photo ? `<img src="${await versDataUrl(n.photo)}">` : ""}<div><h3>${n.probleme ? (n.ouvert ? "⚠ " : "✓ ") : ""}${esc((n.reps || [n.rep]).slice(0, 12).join(", "))} <span>${n.pm ? "pièce " + esc(n.pm) + " · " : ""}${esc(n.prof)}${n.probleme ? (n.ouvert ? " · problème ouvert" : " · levé le " + esc(n.leveLe || "")) : ""}</span></h3><p>${esc(n.texte || "—")}</p><small>${esc(n.date.slice(0, 16).replace("T", " à "))}</small></div></div>`;
   }
   zip.file("remarques.csv", csv(lignes));
@@ -1112,13 +1303,13 @@ main{max-width:960px;margin:auto;padding:16px}.c{display:flex;gap:14px;backgroun
 };
 $("exTout").onclick = async () => {
   const n = []; for (const x of notes) n.push({ ...x, id: undefined, photo: x.photo ? await versDataUrl(x.photo) : null });
-  telecharger(new Blob([JSON.stringify({ format: "bcmn-chantier", version: 1, modele: nomModele, date: new Date().toISOString(), av, liv, notes: n })], { type: "application/json" }), `Sauvegarde_chantier_${base()}_${aujourdhui()}.json`);
+  telecharger(new Blob([JSON.stringify({ format: "bcmn-chantier", version: 1, modele: nomModele, date: new Date().toISOString(), av, liv, planning, journal, notes: n })], { type: "application/json" }), `Sauvegarde_chantier_${base()}_${aujourdhui()}.json`);
 };
 $("imTout").onchange = async ev => {
   const f = ev.target.files[0]; if (!f) return; ev.target.value = "";
   try { const d = JSON.parse(await f.text()); if (d.format !== "bcmn-chantier") throw new Error("ce n'est pas une sauvegarde BCMN Chantier");
     if (d.modele && d.modele !== nomModele && !confirm(`Cette sauvegarde vient de « ${d.modele} ». La fusionner quand même avec « ${nomModele} » ?`)) return;
-    Object.assign(av, d.av || {}); Object.assign(liv, d.liv || {}); let k = 0;
+    Object.assign(av, d.av || {}); Object.assign(liv, d.liv || {}); if (d.planning && d.planning.taches && !planning.taches.length) planning = d.planning; if (Array.isArray(d.journal)) journal = journal.concat(d.journal.filter(j => !journal.some(x => x.d === j.d && x.t === j.t))); let k = 0;
     for (const x of d.notes || []) { if (notes.some(n => n.date === x.date && n.guid === x.guid)) continue; const n = { ...x, modele: nomModele, photo: x.photo ? await (await fetch(x.photo)).blob() : null }; delete n.id; n.id = await DB.put("notes", n); notes.push(n); k++; }
     await sauver(); peindre(); toast(`Sauvegarde fusionnée · ${k} photo(s)/remarque(s) ajoutée(s)`);
   } catch (e) { alert("Restauration impossible : " + e.message); }
@@ -1198,7 +1389,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 DB.get("donnees", "__annuaire").then(d => { annuaire = (d && d.contacts) || []; }).catch(() => {});
-window.__chantier = { bilan: () => prevenir("bilan", bilanTexte()), get journal() { return journal; }, get annuaire() { return annuaire; }, dansZone, n: 0, get elements() { return elements; }, get assemblages() { return assemblages; }, toucher, selectionner, camera, controles, get av() { return av; }, get liv() { return liv; }, rendre, cadrer, vueType };
+window.__chantier = { setAv: o => { av = o; sauver(); peindre(); }, setPlanning: p => { planning = p; sauver(); }, analysePlanning: () => analysePlanning(), bilanTexte: () => bilanTexte(), bilan: () => prevenir("bilan", bilanTexte()), get journal() { return journal; }, get annuaire() { return annuaire; }, dansZone, n: 0, get elements() { return elements; }, get assemblages() { return assemblages; }, toucher, selectionner, camera, controles, get av() { return av; }, get liv() { return liv; }, rendre, cadrer, vueType };
 listerRecents();
 if (new URLSearchParams(location.search).has("demo")) $("btnDemo").click();
 </script>
