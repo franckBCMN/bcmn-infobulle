@@ -75,7 +75,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER et MONTAGE</p>
-  <div class="meta">Version de l'extension : v1.6 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v1.7 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -90,8 +90,7 @@
   <a href="#comparaison">4.5 Comparaison d'indices</a>
   <a href="#reglages">4.6 Réglages ⚙</a>
   <a class="p" href="#atelier">5. Pôle ATELIER</a>
-  <a href="#debit">5.1 Débit et achats</a>
-  <a href="#peinture">5.2 Peinture et galvanisation</a>
+  <a href="#peinture">5.1 Peinture et galvanisation</a>
   <a class="p" href="#montage">6. Pôle MONTAGE</a>
   <a href="#transport">6.1 Transport et levage</a>
   <a href="#phases">6.2 Phases de montage</a>
@@ -105,7 +104,7 @@
 <p>L'extension ajoute un panneau <b>Outils BCMN</b> dans le visualiseur 3D de <b>Trimble Connect pour navigateur</b>. Elle lit les propriétés des pièces de l'IFC (profil, nuance, repères, longueur, poids, phase…) et les met au service du bureau d'études, de l'atelier et du montage, sans modifier le modèle.</p>
 <div class="poles">
   <div><b>BE</b>Bulle d'information, coloration par profil ou nuance, nomenclature, recherche de repère, contrôle du modèle, comparaison de deux indices, réglages.</div>
-  <div class="a"><b style="color:var(--rouille)">ATELIER</b>Débit des barres et liste d'achat matière, tôles par épaisseur, surfaces de peinture, contrôle du bain de galvanisation.</div>
+  <div class="a"><b style="color:var(--rouille)">ATELIER</b>Surfaces de peinture par finition, contrôle des assemblages selon le bain de galvanisation.</div>
   <div class="m"><b style="color:var(--montage)">MONTAGE</b>Gabarit transport et capacité de levage, phases de montage avec lecture animée, suivi d'avancement coloré.</div>
 </div>
 <div class="info">Fonctionne avec les IFC Tekla et avec ceux d'autres logiciels ou fabricants (Advance Steel, SDS/2, Revit…). Quand une donnée manque, l'extension la reconstitue et la signale par <b>≈</b>.</div>
@@ -267,23 +266,7 @@
 <!-- ============================================================ -->
 <h2 id="atelier" class="atelier">5. Pôle ATELIER</h2>
 
-<h3 id="debit" style="color:var(--rouille)">5.1 Débit et achats</h3>
-<div class="bloc">
-  <div>
-    <ol>
-      <li>Choisir le périmètre.</li>
-      <li>Cocher les <b>barres commerciales</b> disponibles (6, 12, 15 m ou une longueur libre), régler le <b>trait de scie</b>, la <b>chute d'extrémité</b> par barre et le <b>taux de chute des tôles</b>.</li>
-      <li><span class="btn plein">Calculer</span>.</li>
-    </ol>
-    <p><b>Profilés</b> : pour chaque profil + nuance, l'extension range les pièces dans les barres (méthode « plus grande d'abord ») et retient la longueur de barre qui donne le moins de chute. Résultat : nombre de barres, chute en % (en rouille au-delà de 15 %), poids à commander.</p>
-    <p><b>Tôles</b> : regroupées par épaisseur et nuance, surface nette et brute (avec le taux de chute), poids brut.</p>
-    <p><span class="btn">Export XLSX</span> : trois feuilles — <b>Achats profilés</b>, <b>Plan de coupe</b> (pièces par barre avec chute), <b>Tôles</b>.</p>
-    <div class="attention">« spéc. » = pièce plus longue que la plus grande barre cochée : longueur spéciale à commander ou aboutage à prévoir.</div>
-  </div>
-  <figure><img src="notice/09_debit.png" alt=""><figcaption>Liste d'achat</figcaption></figure>
-</div>
-
-<h3 id="peinture" style="color:var(--rouille)">5.2 Peinture et galvanisation</h3>
+<h3 id="peinture" style="color:var(--rouille)">5.1 Peinture et galvanisation</h3>
 <div class="bloc">
   <div>
     <p><b>Surfaces de peinture</b> — <span class="btn plein">Calculer</span> : nombre, poids, surface en m² et ratio m²/t par finition. La surface vient de la propriété AREA de l'IFC ; les tôles sans surface sont estimées (2 faces). Les pièces sans surface sont comptées à part.</p>
@@ -372,6 +355,7 @@
   <tr><td>v1.4</td><td>Pôles BE / ATELIER / MONTAGE : recherche, contrôle du modèle, comparaison d'indices, débit et achats, peinture et galva, transport et levage, phases, avancement.</td></tr>
   <tr><td>v1.5</td><td>Charte BC MétalNord (logo, bleu et noir), notice intégrée (bouton ?), nom du profil posé directement sur les pièces dans la 3D.</td></tr>
   <tr><td>v1.6</td><td>Avancement pièce par pièce (GUID IFC), option « tout le repère », bouton « Tout effacer ».</td></tr>
+  <tr><td>v1.7</td><td>Retrait de l'onglet « Débit et achats » du pôle ATELIER.</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>

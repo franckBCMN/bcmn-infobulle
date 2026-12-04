@@ -147,8 +147,7 @@
   <button data-onglet="reglages" title="Réglages">⚙</button>
 </nav>
 <nav class="sous" data-pole="atelier" style="display:none">
-  <button data-onglet="debit">Débit &amp; achats</button>
-  <button data-onglet="peinture">Peinture / galva</button>
+  <button data-onglet="peinture" class="actif">Peinture / galva</button>
 </nav>
 <nav class="sous" data-pole="montage" style="display:none">
   <button data-onglet="transport">Transport &amp; levage</button>
@@ -336,26 +335,6 @@
   <div id="cmpRes"></div>
 </section>
 
-<!-- ===================== ATELIER · DÉBIT ===================== -->
-<section id="debit">
-  <h3>Débit barres &amp; liste d'achat</h3>
-  <div class="ligne">
-    <select id="debPerim"><option value="visible">Objets visibles</option><option value="tous">Tous les modèles chargés</option><option value="selection">Sélection courante</option></select>
-  </div>
-  <div class="grille">
-    <span>Barres commerciales</span>
-    <span><label><input type="checkbox" class="debL" value="6000"> 6 m</label> <label><input type="checkbox" class="debL" value="12000" checked> 12 m</label> <label><input type="checkbox" class="debL" value="15000"> 15 m</label> <input type="number" id="debLibre" placeholder="autre mm" style="width:80px"></span>
-    <span>Trait de scie</span><span><input type="number" id="debScie" value="3"> mm</span>
-    <span>Chute d'extrémité / barre</span><span><input type="number" id="debBout" value="20"> mm</span>
-    <span>Chute tôles</span><span><input type="number" id="debTole" value="15"> %</span>
-  </div>
-  <div class="ligne">
-    <button class="btn" id="btnDeb">Calculer</button>
-    <button class="btn sec petit" id="btnDebXlsx" disabled>Export XLSX</button>
-  </div>
-  <div id="debRes"></div>
-</section>
-
 <!-- ===================== ATELIER · PEINTURE / GALVA ===================== -->
 <section id="peinture">
   <h3>Surfaces de peinture</h3>
@@ -438,7 +417,7 @@
   <div id="avRes"></div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.6</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.7</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -1924,102 +1903,7 @@ async function exportComparaison(){
 }
 
 // =====================================================================
-//  ATELIER · 4. DÉBIT BARRES & LISTE D'ACHAT
-// =====================================================================
-let resDeb = null;
-/** Rangement First-Fit Decreasing dans des barres de longueur L */
-function ranger(longueurs, L, scie, bout){
-  const util = L - bout, barres = [];
-  longueurs.slice().sort((a, b) => b.l - a.l).forEach(p => {
-    let b = barres.find(x => x.reste >= p.l + (x.pieces.length ? scie : 0));
-    if (!b) { b = { reste: util, pieces: [] }; barres.push(b); }
-    b.reste -= p.l + (b.pieces.length ? scie : 0); b.pieces.push(p);
-  });
-  return barres;
-}
-async function calculerDebit(){
-  const items = await lireItems($("debPerim").value);
-  const scie = +$("debScie").value || 0, bout = +$("debBout").value || 0, txTole = (+$("debTole").value || 0) / 100;
-  let Ls = [...document.querySelectorAll(".debL:checked")].map(x => +x.value);
-  if (+$("debLibre").value > 0) Ls.push(+$("debLibre").value);
-  if (!Ls.length) Ls = [12000];
-  const Lmax = Math.max(...Ls);
-  const prof = new Map(), toles = new Map(); let ignores = 0;
-  items.forEach(it => {
-    const p = profilDe(it), ana = p ? analyseProfil(p) : null, n = nuanceDe(it) || "—";
-    if (!p) { ignores++; return; }
-    if (ana && ana.tole) {
-      const k = ana.t + "|" + n; if (!toles.has(k)) toles.set(k, { t: ana.t, nuance: n, items: [] }); toles.get(k).items.push(it); return;
-    }
-    if (!lgDe(it)) { ignores++; return; }
-    const k = p + "|" + n; if (!prof.has(k)) prof.set(k, { profil: p, nuance: n, items: [], kgm: ana && ana.kgm }); prof.get(k).items.push(it);
-  });
-  const lignesP = [...prof.values()].sort((a, b) => trin(a.profil, b.profil)).map(g => {
-    if (!g.kgm) { const kg = g.items.reduce((s, it) => s + kgDe(it), 0), lg = g.items.reduce((s, it) => s + lgDe(it), 0); g.kgm = lg ? kg / (lg / 1000) : 0; }
-    const pieces = g.items.map(it => ({ l: Math.round(lgDe(it)), it }));
-    const longues = pieces.filter(p => p.l > Lmax - bout), normales = pieces.filter(p => p.l <= Lmax - bout);
-    let meilleur = null;
-    Ls.forEach(L => {
-      if (normales.some(p => p.l > L - bout)) return;
-      const barres = ranger(normales, L, scie, bout), tot = barres.length * L;
-      if (!meilleur || tot < meilleur.tot) meilleur = { L, barres, tot };
-    });
-    if (!meilleur) meilleur = { L: Lmax, barres: [], tot: 0 };
-    const speciales = longues.map(p => ({ L: Math.ceil((p.l + bout) / 100) * 100, pieces: [p] }));
-    const lNet = pieces.reduce((s, p) => s + p.l, 0);
-    const lBrut = meilleur.tot + speciales.reduce((s, b) => s + b.L, 0);
-    return { g, L: meilleur.L, barres: meilleur.barres, speciales, lNet, lBrut, chute: lBrut ? 1 - lNet / lBrut : 0,
-      kgNet: g.items.reduce((s, it) => s + kgDe(it), 0), kgCmd: lBrut / 1000 * g.kgm, items: g.items };
-  });
-  const lignesT = [...toles.values()].sort((a, b) => a.t - b.t || trin(a.nuance, b.nuance)).map(g => {
-    const kg = g.items.reduce((s, it) => s + kgDe(it), 0), surf = kg / (RHO * g.t / 1000);
-    return { g, kg, surf, surfB: surf * (1 + txTole), kgB: kg * (1 + txTole), items: g.items };
-  });
-  resDeb = { lignesP, lignesT, ignores, Ls, scie, bout, txTole, nb: items.length };
-  afficherDebit();
-}
-function afficherDebit(){
-  const r = resDeb, z = $("debRes");
-  const tP = r.lignesP.reduce((s, l) => s + l.kgCmd, 0), tN = r.lignesP.reduce((s, l) => s + l.kgNet, 0);
-  const tTB = r.lignesT.reduce((s, l) => s + l.kgB, 0), tTN = r.lignesT.reduce((s, l) => s + l.kg, 0);
-  let h = `<div class="kpi"><div><b>${fmtKg(tP + tTB)}</b><span>à commander</span></div><div><b>${fmtKg(tN + tTN)}</b><span>net modèle</span></div><div><b>${(tP + tTB) ? nombreFr((1 - (tN + tTN) / (tP + tTB)) * 100, 1) : 0} %</b><span>chute globale</span></div></div>`;
-  h += "<h3>Profilés</h3>";
-  const lp = r.lignesP.map(l => ({ items: l.items, cells: [l.g.profil, l.g.nuance, N(l.items.length, 0), N(l.lNet / 1000, 2), (l.barres.length ? `${l.barres.length} × ${l.L / 1000} m` : "") + (l.speciales.length ? `${l.barres.length ? " + " : ""}${l.speciales.length} spéc.` : ""), { html: nombreFr(l.chute * 100, 1) + " %", num: true, style: l.chute > 0.15 ? "color:var(--rouille);font-weight:bold" : "" }, N(l.kgCmd, 0)] }));
-  h += tableHtml(["Profil", "Nuance", "Nb", "Net (m)", "Barres", "Chute", "Cde (kg)"], lp, ["Total", "", String(r.lignesP.reduce((s, l) => s + l.items.length, 0)), "", "", "", nombreFr(tP, 0)]);
-  h += '<div class="resume">Clic sur une ligne : sélection des pièces. « spéc. » = pièce plus longue que la plus grande barre (longueur spéciale ou aboutage).</div>';
-  if (r.lignesT.length) {
-    h += "<h3>Tôles</h3>";
-    const lt = r.lignesT.map(l => ({ items: l.items, cells: ["TOLE" + nombreFr(l.g.t, l.g.t % 1 ? 1 : 0), l.g.nuance, N(l.items.length, 0), N(l.surf, 2), N(l.surfB, 2), N(l.kgB, 0)] }));
-    h += tableHtml(["Épaisseur", "Nuance", "Nb", "Net (m²)", `Brut +${Math.round(r.txTole * 100)} % (m²)`, "Brut (kg)"], lt, ["Total", "", String(r.lignesT.reduce((s, l) => s + l.items.length, 0)), "", "", nombreFr(tTB, 0)]);
-  }
-  if (r.ignores) h += `<div class="resume">⚠ ${r.ignores} objet(s) ignoré(s) : sans profil ou sans longueur.</div>`;
-  z.innerHTML = h;
-  const tabs = z.querySelectorAll(".zoneTab");
-  if (tabs[0]) brancherLignes(tabs[0], lp);
-  if (tabs[1]) brancherLignes(tabs[1], r.lignesT.map(l => ({ items: l.items })));
-  $("btnDebXlsx").disabled = false;
-}
-async function exportDebit(){
-  const r = resDeb; if (!r) return;
-  const achats = r.lignesP.map(l => [l.g.profil, l.g.nuance, l.items.length, Math.round(l.lNet) / 1000, l.L / 1000, l.barres.length, l.speciales.map(b => b.L / 1000 + " m").join(", "), Math.round(l.chute * 1000) / 10, Math.round(l.g.kgm * 100) / 100, Math.round(l.kgNet), Math.round(l.kgCmd)]);
-  const coupe = [];
-  r.lignesP.forEach(l => {
-    l.barres.forEach((b, i) => coupe.push([l.g.profil, l.g.nuance, `Barre ${i + 1}`, l.L, b.pieces.map(p => `${repP(p.it) || rep(p.it)} (${p.l})`).join(" + "), Math.round(b.reste)]));
-    l.speciales.forEach((b, i) => coupe.push([l.g.profil, l.g.nuance, `Spéciale ${i + 1}`, b.L, `${repP(b.pieces[0].it) || rep(b.pieces[0].it)} (${b.pieces[0].l})`, b.L - b.pieces[0].l]));
-  });
-  const toles = r.lignesT.map(l => ["TOLE" + l.g.t, l.g.nuance, l.items.length, Math.round(l.kg), Math.round(l.surf * 100) / 100, Math.round(l.surfB * 100) / 100, Math.round(l.kgB)]);
-  const feuilles = [
-    { nom: "Achats profilés", lignes: achats, colonnes: [{ lib: "Profil", larg: 16 }, { lib: "Nuance" }, { lib: "Nb pièces", fmt: "0" }, { lib: "Long. nette (m)", fmt: "#,##0.00" }, { lib: "Barre (m)", fmt: "0.0" }, { lib: "Nb barres", fmt: "0" }, { lib: "Longueurs spéciales", larg: 20 }, { lib: "Chute (%)", fmt: "0.0" }, { lib: "kg/m", fmt: "0.00" }, { lib: "Poids net (kg)", fmt: "#,##0" }, { lib: "Poids commande (kg)", fmt: "#,##0" }],
-      total: ["TOTAL", "", r.lignesP.reduce((s, l) => s + l.items.length, 0), "", "", r.lignesP.reduce((s, l) => s + l.barres.length, 0), "", "", "", Math.round(r.lignesP.reduce((s, l) => s + l.kgNet, 0)), Math.round(r.lignesP.reduce((s, l) => s + l.kgCmd, 0))] },
-    { nom: "Plan de coupe", lignes: coupe, colonnes: [{ lib: "Profil", larg: 16 }, { lib: "Nuance" }, { lib: "Barre" }, { lib: "Longueur barre (mm)", fmt: "#,##0" }, { lib: "Pièces (repère et longueur en mm)", larg: 80 }, { lib: "Chute (mm)", fmt: "#,##0" }] }
-  ];
-  if (toles.length) feuilles.push({ nom: "Tôles", lignes: toles, colonnes: [{ lib: "Épaisseur" }, { lib: "Nuance" }, { lib: "Nb", fmt: "0" }, { lib: "Poids net (kg)", fmt: "#,##0" }, { lib: "Surface nette (m²)", fmt: "#,##0.00" }, { lib: "Surface brute (m²)", fmt: "#,##0.00" }, { lib: "Poids brut (kg)", fmt: "#,##0" }],
-    total: ["TOTAL", "", r.lignesT.reduce((s, l) => s + l.items.length, 0), Math.round(r.lignesT.reduce((s, l) => s + l.kg, 0)), "", "", Math.round(r.lignesT.reduce((s, l) => s + l.kgB, 0))] });
-  await exportClasseur("Debit_achats", "Débit et liste d'achat", feuilles, [["Hypothèses", `Barres ${r.Ls.map(x => x / 1000 + " m").join(" / ")} · trait de scie ${r.scie} mm · chute d'extrémité ${r.bout} mm · chute tôles ${Math.round(r.txTole * 100)} %`]]);
-}
-
-// =====================================================================
-//  ATELIER · 5. PEINTURE & GALVANISATION
+//  ATELIER · PEINTURE & GALVANISATION
 // =====================================================================
 let resPei = null, resGal = null;
 const K_SURF = ["AREA", "SURFACE", "PAINTAREA", "PAINT_AREA", "NETSURFACEAREA", "OUTERSURFACEAREA", "GROSSSURFACEAREA", "AREA_NET", "AREA_GROSS"];
@@ -2326,8 +2210,6 @@ function brancherModules(){
   $("btnCmpXlsx").onclick = () => avecAttente($("btnCmpXlsx"), exportComparaison);
   $("btnCmpReset").onclick = resetVue;
   // ATELIER
-  $("btnDeb").onclick = () => avecAttente($("btnDeb"), calculerDebit);
-  $("btnDebXlsx").onclick = () => avecAttente($("btnDebXlsx"), exportDebit);
   $("btnPei").onclick = () => avecAttente($("btnPei"), calculerPeinture);
   $("btnGal").onclick = () => avecAttente($("btnGal"), controlerGalva);
   $("btnPeiXlsx").onclick = () => avecAttente($("btnPeiXlsx"), exportPeinture);
