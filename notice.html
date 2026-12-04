@@ -76,7 +76,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER, MONTAGE et RENDU 3D</p>
-  <div class="meta">Version de l'extension : v1.11 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v1.12 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -367,22 +367,20 @@
   </div>
   <figure><img src="notice/15_rendu.png" alt=""><figcaption>Onglet RENDU 3D du panneau</figcaption></figure>
 </div>
-<figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/16_studio.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Studio de rendu — une couleur par profil, ombres portées</figcaption></figure>
+<figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/16_studio.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Studio de rendu — acier peint RAL 5005, solives IPE270 sélectionnées (surbrillance jaune) pour leur appliquer la galvanisation</figcaption></figure>
+<p><b>Organisation de l'écran :</b> en haut, <span class="btn">📂 Ouvrir un IFC</span>, <span class="btn">📷 Image HD</span> et <span class="btn plein">🌐 Page de visite</span> ; à gauche, quatre volets numérotés ; en bas de la vue 3D, la barre <b>Iso · Face · Côté · Dessus · 🚶 Se balader</b>.</p>
 <table>
-  <tr><th style="width:28%">Réglage</th><th>Effet</th></tr>
-  <tr><td><b>Rendu matière</b></td><td>Textures réalistes appliquées sur les fers : <b>acier peint</b> (peau d'orange, teinte RAL au choix), <b>thermolaqué</b> (plus lisse et satiné), <b>galvanisé à chaud</b> (fleurage de zinc), <b>acier brut</b> (calamine de laminage), <b>rouillé / Corten</b>, <b>inox brossé</b>. Les autres lots (béton, bardage…) gardent leurs couleurs IFC.</td></tr>
-  <tr><td><b>Texture importée</b></td><td>Bouton <b>📁 Importer une image ou un jeu PBR (ZIP)</b> : une photo de matière (JPG/PNG), ou les cartes d'un matériau complet (couleur, normale, rugosité, métal) sélectionnées ensemble ou dans le ZIP téléchargé — les cartes sont reconnues d'après leur nom (Color / diff, Normal / nor_gl, Roughness / rough, Metalness). Réglages : nom, <b>taille du motif</b> en mètres, aspect métallique, rugosité, teinte. Sources gratuites en licence CC0 : Poly Haven (polyhaven.com) et ambientCG (ambientcg.com).</td></tr>
-  <tr><td><b>Bibliothèque</b></td><td><span class="btn">💾 Enregistrer</span> garde la texture dans « Ma bibliothèque » (mémorisée dans le navigateur du poste) pour la réutiliser d'un projet à l'autre. <span class="btn">Exporter la bibliothèque</span> / <span class="btn">Importer</span> : fichier .json à partager avec le BE. Les textures sont intégrées dans la page HTML de visite.</td></tr>
-  <tr><td><b>Couleurs d'analyse</b></td><td>Couleurs du modèle IFC · une couleur par profil (même attribution que l'extension) · une couleur par type IFC — avec ou sans « effet peinture ».</td></tr>
-  <tr><td><b>Lumière</b></td><td>Ombres portées, orientation et hauteur du soleil, exposition.</td></tr>
-  <tr><td><b>Silhouette</b></td><td>Un compagnon casqué de 1,80 m pour donner l'échelle.</td></tr>
-  <tr><td><b>Vues</b></td><td>Iso, Face, Côté, Dessus. À la souris : clic gauche = tourner, clic droit = déplacer, molette = zoomer.</td></tr>
-  <tr><td><b>🚶 Se balader</b></td><td>Visite à hauteur d'homme : clic dans la vue pour démarrer, Z/Q/S/D ou flèches pour avancer, souris pour regarder, Maj = plus vite, Espace / C = monter / descendre, Échap pour sortir.</td></tr>
-  <tr><td><b>📷 Image HD</b></td><td>PNG en double résolution avec cartouche BC MétalNord (nom du modèle et date) — pour un mémoire technique, une offre, une présentation.</td></tr>
-  <tr><td><b>🌐 Page HTML de visite</b></td><td>Un seul fichier .html contenant le modèle et la navigation (vues + balade). Il s'ouvre dans n'importe quel navigateur, <b>sans internet ni logiciel</b> : à envoyer au client ou au chef de chantier.</td></tr>
+  <tr><th style="width:28%">Volet</th><th>Utilisation</th></tr>
+  <tr><td><b>1 · Matériau général</b></td><td>S'applique à toutes les pièces acier. Tuiles de <b>rendu matière</b> : Peint, Thermolaqué (surface lisse et nette, vernis plus brillant), Galvanisé (fleurage de zinc), Acier brut (calamine), Corten, Inox brossé. Tuiles <b>Texture</b> (texture importée, voir volet 3), <b>Par profil</b> (une couleur par profil, même attribution que l'extension) et <b>Couleurs IFC</b>. Pour le peint et le thermolaqué : pastilles de <b>teinte</b> (RAL 5010, 5005, 7016, 7037, 9006, 9010, 9005, 3003, 1004, 6001, rouille et bleu BCMN) ou couleur libre. Les autres lots (béton, bardage…) gardent leurs couleurs IFC.</td></tr>
+  <tr><td><b>2 · Pièces sélectionnées</b></td><td><b>Clic</b> sur une pièce dans la 3D : elle passe en surbrillance jaune. <b>Ctrl ou Maj + clic</b> pour en ajouter ou en retirer ; <span class="btn">Même profil</span> / <span class="btn">Même type</span> pour étendre la sélection d'un coup. Choisir ensuite la matière (peint ou thermolaqué avec sa teinte, galva, calamine, Corten, inox, une texture de la bibliothèque, la couleur IFC ou « Revenir au matériau général ») puis <span class="btn plein">Appliquer à la sélection</span>. Exemple : charpente peinte RAL 5005, solives galvanisées, garde-corps RAL 1004. <span class="btn">Tout réinitialiser</span> remet toutes les pièces au matériau général.</td></tr>
+  <tr><td><b>3 · Bibliothèque de textures</b></td><td><b>📁 Importer une image ou un ZIP PBR</b> : une photo de matière (JPG/PNG) ou les cartes d'un matériau complet (couleur, normale, rugosité, métal), reconnues d'après leur nom (Color / diff, Normal / nor_gl, Roughness / rough, Metalness). Réglages : nom, <b>taille du motif</b> en mètres, aspect métallique, rugosité, teinte. <span class="btn">💾 Enregistrer</span> garde la texture dans la bibliothèque du poste ; <span class="btn">⤓ Exporter</span> / <span class="btn">⤒ Importer</span> pour la partager au BE (.json). Sources gratuites en licence CC0 : Poly Haven (polyhaven.com) et ambientCG (ambientcg.com).</td></tr>
+  <tr><td><b>4 · Lumière et ambiance</b></td><td>Orientation et hauteur du soleil, exposition, ombres portées, silhouette casquée de 1,80 m pour l'échelle.</td></tr>
+  <tr><td><b>Vues et visite</b></td><td>Barre en bas : Iso, Face, Côté, Dessus. À la souris : clic gauche glissé = tourner, clic droit = déplacer, molette = zoomer. <b>🚶 Se balader</b> : clic dans la vue pour démarrer, Z/Q/S/D ou flèches pour avancer, souris pour regarder, Maj = plus vite, <b>Espace, R ou Page haut = monter · C, F ou Page bas = descendre</b> (la hauteur des yeux s'affiche à l'écran), Échap pour sortir.</td></tr>
+  <tr><td><b>📷 Image HD</b></td><td>PNG en double résolution avec cartouche BC MétalNord (nom du modèle et date).</td></tr>
+  <tr><td><b>🌐 Page de visite</b></td><td>Un seul fichier .html avec le modèle, les matières et textures choisies et la navigation (vues + balade). Il s'ouvre dans n'importe quel navigateur, <b>sans internet ni logiciel</b>.</td></tr>
 </table>
 <figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/18_matieres.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Les six rendus matière de l'acier</figcaption></figure>
-<figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/17_visite.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Page HTML de visite exportée, ouverte hors ligne</figcaption></figure>
+<figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/17_visite.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Page de visite exportée, ouverte hors ligne — les solives galvanisées sont conservées</figcaption></figure>
 <div class="attention">Le rendu utilise la géométrie de l'IFC : un gros modèle (plusieurs milliers de pièces) demande quelques secondes de lecture et donne une page HTML de plusieurs Mo. Pour une page légère, exporter un IFC filtré (une zone, ou sans boulons) depuis Tekla.</div>
 
 <h2 id="depannage">8. Dépannage et questions fréquentes</h2>
@@ -393,6 +391,7 @@
   <tr><td>Un champ reste vide (profil, poids, nuance…)</td><td>⚙ → sélectionner la pièce → <span class="btn">Diagnostic de la pièce</span> → <span class="btn">Copier</span>, et transmettre le texte pour adaptation.</td></tr>
   <tr><td>Le poids total est « ≈ »</td><td>Une partie des poids est estimée (IFC sans poids). Écart habituel de 1 à 3 % avec les tables ; vérifier si le chiffrage est serré.</td></tr>
   <tr><td>Nomenclature avec des boulons ou accessoires</td><td>Cocher « Pièces seules » et, pour les IFC d'autres logiciels, « Ignorer les objets sans profil ni poids ».</td></tr>
+  <tr><td>En visite, impossible de monter ou descendre</td><td>Cliquer d'abord dans la vue 3D (le curseur disparaît), puis Espace / R / Page haut pour monter, C / F / Page bas pour descendre. La hauteur des yeux s'affiche en bas de l'écran.</td></tr>
   <tr><td>La texture importée paraît étirée ou trop grande / trop petite</td><td>Régler la « Taille du motif » (en mètres : taille réelle d'une répétition de l'image). Sur une pièce inclinée, un léger étirement est normal (projection selon l'orientation des faces).</td></tr>
   <tr><td>Le studio de rendu reste blanc ou n'affiche rien</td><td>Utiliser Chrome ou Edge à jour (WebGL nécessaire). Vérifier que le fichier est bien un .ifc ; un IFC très lourd peut prendre une minute à lire.</td></tr>
   <tr><td>Trop de collisions signalées</td><td>Augmenter la pénétration mini (ex. 20 mm), garder « Ignorer les pièces inclinées » coché, masquer les éléments non concernés (boulons, accessoires, autres lots).</td></tr>
@@ -417,6 +416,7 @@
   <tr><td>v1.9</td><td>Pôle RENDU 3D : studio de rendu réaliste, visite à pied, image HD, page HTML de visite autonome.</td></tr>
   <tr><td>v1.10</td><td>Rendu matière sur les fers : acier peint, thermolaqué, galvanisé à chaud, calamine, rouillé / Corten, inox brossé.</td></tr>
   <tr><td>v1.11</td><td>Textures importées (photo ou jeu PBR en ZIP) et bibliothèque de textures partageable.</td></tr>
+  <tr><td>v1.12</td><td>Studio de rendu redessiné (volets, tuiles matière, pastilles RAL, barre de vues), matière pièce par pièce par sélection dans la 3D, peinture et thermolaqué lisses, correction de la montée / descente en visite et affichage de la hauteur des yeux.</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>

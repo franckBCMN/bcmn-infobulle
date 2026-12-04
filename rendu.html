@@ -12,127 +12,220 @@
 } }
 </script>
 <style>
-  :root{--bleu:#0778C8;--bleu-l:#E6F1FA;--noir:#111;--gris:#6B7280;--trait:#D1D5DB;--rouille:#B7472A}
+  :root{--bleu:#0778C8;--bleu-f:#05609f;--bleu-l:#E6F1FA;--noir:#111;--gris:#6B7280;--gris-c:#9CA3AF;--trait:#E3E6EA;--fond:#F6F7F9;--rouille:#B7472A;--sel:#FFC400}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:var(--noir);overflow:hidden}
-  header{height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;background:#fff;border-bottom:4px solid var(--bleu);box-shadow:0 2px 6px rgba(0,0,0,.08);position:relative;z-index:2}
-  header img{height:34px}
-  header .titre{font-weight:bold;letter-spacing:.5px;text-transform:uppercase;border-left:2px solid var(--bleu);padding-left:10px}
-  header .fichier{color:var(--gris);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #app{display:flex;height:calc(100% - 56px)}
-  aside{width:290px;flex:none;overflow:auto;background:#fafbfc;border-right:1px solid var(--trait);padding:10px 12px}
-  aside h3{margin:14px 0 6px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--bleu)}
-  aside h3:first-child{margin-top:4px}
-  .btn{border:1px solid var(--bleu);background:var(--bleu);color:#fff;border-radius:4px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
-  .btn.sec{background:#fff;color:var(--bleu)}
-  .btn:disabled{opacity:.45;cursor:default}
-  .btn.plein{width:100%;margin:3px 0;text-align:left}
-  .ligne{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0}
-  select,input[type=color]{font:inherit;font-size:12px}
-  select{padding:4px;border:1px solid var(--trait);border-radius:3px;width:100%}
-  label.cb{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer}
-  input[type=range]{width:100%}
-  .petit{font-size:11px;color:var(--gris);line-height:1.4}
-  .vues{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-  .vues .btn{padding:5px 0}
-  #legende{max-height:180px;overflow:auto;font-size:11px}
-  #legende div{display:flex;align-items:center;gap:6px;padding:2px 0}
-  #legende i{width:12px;height:12px;border-radius:2px;border:1px solid rgba(0,0,0,.2);flex:none}
+  html,body{margin:0;height:100%;font-family:"Segoe UI",Arial,Helvetica,sans-serif;font-size:13px;color:var(--noir);overflow:hidden;background:var(--fond)}
+  /* ---------- en-tête ---------- */
+  header{height:60px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#fff;border-bottom:4px solid var(--bleu);box-shadow:0 2px 10px rgba(17,17,17,.06);position:relative;z-index:3}
+  header img{height:36px}
+  header .titre{font-weight:700;letter-spacing:1.2px;text-transform:uppercase;font-size:12px;border-left:2px solid var(--bleu);padding-left:12px}
+  header .fichier{flex:1;min-width:0;display:flex}
+  header .fichier span{background:var(--fond);border:1px solid var(--trait);border-radius:999px;padding:5px 12px;color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  header .actions{display:flex;gap:8px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--bleu);background:var(--bleu);color:#fff;border-radius:8px;padding:7px 13px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s,box-shadow .15s,transform .05s;white-space:nowrap}
+  .btn:hover{background:var(--bleu-f)} .btn:active{transform:translateY(1px)}
+  .btn.sec{background:#fff;color:var(--bleu)} .btn.sec:hover{background:var(--bleu-l)}
+  .btn.fantome{background:transparent;border-color:transparent;color:var(--gris)} .btn.fantome:hover{background:var(--fond);color:var(--noir)}
+  .btn:disabled{opacity:.4;cursor:default;transform:none}
+  .btn.plein{width:100%}
+  /* ---------- panneau ---------- */
+  #app{display:flex;height:calc(100% - 60px)}
+  aside{width:336px;flex:none;overflow:auto;background:var(--fond);border-right:1px solid var(--trait);padding:12px}
+  details.carte{background:#fff;border:1px solid var(--trait);border-radius:12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(17,17,17,.04)}
+  details.carte>summary{list-style:none;cursor:pointer;padding:11px 14px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:12px;letter-spacing:.6px;text-transform:uppercase}
+  details.carte>summary::-webkit-details-marker{display:none}
+  details.carte>summary .num{width:22px;height:22px;border-radius:50%;background:var(--bleu);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:0}
+  details.carte>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--gris-c);border-bottom:2px solid var(--gris-c);transform:rotate(45deg);transition:transform .2s}
+  details.carte[open]>summary::after{transform:rotate(-135deg)}
+  details.carte .corps{padding:0 14px 14px}
+  details.carte.selection{border-color:#f3d36b} details.carte.selection>summary .num{background:var(--sel);color:var(--noir)}
+  .etiq{font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--gris);margin:12px 0 6px}
+  .etiq:first-child{margin-top:2px}
+  .petit{font-size:11.5px;color:var(--gris);line-height:1.45}
+  .petit a{color:var(--bleu)}
+  .ligne{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:7px 0}
+  select,input[type=text],input[type=number]{font:inherit;font-size:12.5px;padding:6px 8px;border:1px solid var(--trait);border-radius:8px;background:#fff;color:var(--noir)}
+  select{width:100%}
+  select:focus,input:focus{outline:2px solid var(--bleu-l);border-color:var(--bleu)}
+  label.cb{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer;font-size:12.5px}
+  input[type=checkbox]{accent-color:var(--bleu);width:15px;height:15px}
+  input[type=range]{width:100%;accent-color:var(--bleu)}
+  input[type=color]{width:34px;height:28px;border:1px solid var(--trait);border-radius:8px;padding:2px;background:#fff;cursor:pointer}
+  /* tuiles matière */
+  .tuiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tuile{border:1.5px solid var(--trait);border-radius:10px;background:#fff;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;font:inherit;font-size:11px;font-weight:600;color:#374151;transition:border-color .15s,box-shadow .15s}
+  .tuile:hover{border-color:#b9c7d6}
+  .tuile.actif{border-color:var(--bleu);box-shadow:0 0 0 3px var(--bleu-l);color:var(--noir)}
+  .tuile i{width:38px;height:38px;border-radius:50%;box-shadow:inset 0 -3px 6px rgba(0,0,0,.18),0 1px 2px rgba(0,0,0,.15);background-size:cover;background-position:center}
+  .p-peinture{background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.35),transparent 46%),var(--teinte,#0E518D)}
+  .p-thermo{background:radial-gradient(circle at 30% 26%,rgba(255,255,255,.75),rgba(255,255,255,0) 30%),radial-gradient(circle at 70% 80%,rgba(0,0,0,.25),transparent 60%),var(--teinte,#0E518D)}
+  .p-galva{background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.7),transparent 45%),repeating-conic-gradient(from 20deg,#c9ced3 0 9deg,#aeb4ba 9deg 21deg,#bfc5ca 21deg 33deg)}
+  .p-calamine{background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.25),transparent 45%),radial-gradient(circle at 65% 60%,#59616a,#2e3338 75%)}
+  .p-rouille{background:radial-gradient(circle at 35% 35%,#c47236 0,#8a4520 55%,#5c2c14 100%)}
+  .p-inox{background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.8),transparent 40%),repeating-linear-gradient(0deg,#d9dde1 0 1px,#b7bcc2 1px 3px)}
+  .p-ifc{background:conic-gradient(#d9a441 0 25%,#7f8c8d 0 50%,#5b8bb5 0 75%,#b9b9b9 0)}
+  .p-profil{background:conic-gradient(#E6194B 0 20%,#3CB44B 0 40%,#FFE119 0 60%,#4363D8 0 80%,#F58231 0)}
+  .p-type{background:repeating-linear-gradient(45deg,#4363D8 0 6px,#F58231 6px 12px,#3CB44B 12px 18px)}
+  .p-perso{background:repeating-linear-gradient(45deg,#eef1f5 0 5px,#fff 5px 10px);border:1.5px dashed #b9c7d6;box-shadow:none!important}
+  /* pastilles RAL */
+  .ral{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+  .ral button{width:24px;height:24px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cfd5dc;cursor:pointer;padding:0}
+  .ral button.actif{box-shadow:0 0 0 2px var(--noir)}
+  .ral .nom{font-size:11.5px;color:var(--gris);width:100%}
+  #legende{margin-top:8px;max-height:170px;overflow:auto;font-size:11.5px}
+  #legende div{display:flex;align-items:center;gap:7px;padding:2px 0}
+  #legende i{width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.15);flex:none}
+  .encart{border:1px solid var(--trait);border-radius:10px;padding:10px;background:var(--fond);margin-top:8px}
+  .encart.jaune{border-left:4px solid var(--sel);background:#fffdf4}
+  .curseur{display:grid;grid-template-columns:96px 1fr 38px;align-items:center;gap:8px;margin:6px 0;font-size:12px}
+  .curseur output{font-size:11px;color:var(--gris);text-align:right}
+  .pied{font-size:10.5px;color:var(--gris-c);margin:14px 0 4px;text-align:center}
+  /* ---------- vue 3D ---------- */
   main{flex:1;position:relative;background:#e9edf2}
   #vue3d{position:absolute;inset:0}
-  #accueil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
-  #accueil .boite{background:#fff;border:2px dashed var(--bleu);border-radius:12px;padding:34px 40px;text-align:center;max-width:520px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
-  #accueil h2{margin:8px 0 6px;font-size:20px}
-  #accueil.survol .boite{background:var(--bleu-l)}
-  #chargement{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:8px;padding:16px 22px;box-shadow:0 8px 24px rgba(0,0,0,.15);display:none;z-index:3;min-width:280px}
-  .barre{height:8px;background:#eef1f5;border-radius:4px;overflow:hidden;margin-top:8px}.barre i{display:block;height:100%;width:0;background:var(--bleu)}
-  #aideVisite{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(17,17,17,.78);color:#fff;border-radius:8px;padding:8px 14px;font-size:12px;display:none;z-index:2}
-  #viseur{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid rgba(255,255,255,.9);border-radius:50%;box-shadow:0 0 2px #000;display:none;z-index:2;pointer-events:none}
-  .pied{font-size:10px;color:var(--gris);margin-top:16px;text-align:center}
+  #accueil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1;background:radial-gradient(circle at 50% 40%,#fff 0,#eef2f6 70%)}
+  #accueil .boite{background:#fff;border:2px dashed #b9c7d6;border-radius:18px;padding:38px 46px;text-align:center;max-width:540px;box-shadow:0 20px 50px rgba(17,17,17,.08)}
+  #accueil h2{margin:14px 0 8px;font-size:22px}
+  #accueil.survol .boite{border-color:var(--bleu);background:var(--bleu-l)}
+  #chargement{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:12px;padding:18px 24px;box-shadow:0 12px 34px rgba(0,0,0,.15);display:none;z-index:4;min-width:300px}
+  .barre{height:6px;background:#eef1f5;border-radius:3px;overflow:hidden;margin-top:10px}.barre i{display:block;height:100%;width:0;background:var(--bleu);transition:width .2s}
+  .flottant{position:absolute;z-index:2;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);border:1px solid rgba(17,17,17,.06);box-shadow:0 8px 24px rgba(17,17,17,.12);border-radius:999px}
+  #barreVues{left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:4px;padding:5px}
+  #barreVues .btn{border-radius:999px;padding:7px 14px}
+  #barreVues .sep{width:1px;background:var(--trait);margin:4px 4px}
+  #astuce{left:16px;top:14px;padding:6px 12px;font-size:11.5px;color:var(--gris)}
+  #aideVisite{left:50%;bottom:76px;transform:translateX(-50%);background:rgba(17,17,17,.82);color:#fff;border-radius:12px;padding:9px 16px;font-size:12px;display:none;z-index:2;text-align:center;line-height:1.5}
+  #altitude{color:#ffd76a;font-weight:600}
+  #viseur{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid rgba(255,255,255,.95);border-radius:50%;box-shadow:0 0 2px #000;display:none;z-index:2;pointer-events:none}
 </style>
 </head>
 <body>
 <header>
   <img src="logo-bcmn.png" alt="BC MétalNord">
   <span class="titre">Studio de rendu</span>
-  <span class="fichier" id="nomFichier">Aucun IFC chargé</span>
-  <label class="btn">Ouvrir un IFC<input type="file" id="fichier" accept=".ifc" style="display:none"></label>
+  <span class="fichier"><span id="nomFichier">Aucun IFC chargé</span></span>
+  <div class="actions">
+    <label class="btn sec">📂 Ouvrir un IFC<input type="file" id="fichier" accept=".ifc" style="display:none"></label>
+    <button class="btn sec" id="btnCapture" disabled title="Image PNG haute définition avec cartouche BC MétalNord">📷 Image HD</button>
+    <button class="btn" id="btnHtml" disabled title="Page HTML autonome : modèle + visite, sans internet">🌐 Page de visite</button>
+  </div>
 </header>
 <div id="app">
 <aside>
-  <h3>Matériaux</h3>
-  <select id="mode">
-    <optgroup label="Rendu matière de l'acier">
-      <option value="peinture" selected>Acier peint (teinte RAL)</option>
-      <option value="thermo">Acier thermolaqué (teinte RAL)</option>
-      <option value="galva">Galvanisé à chaud (fleurage)</option>
-      <option value="calamine">Acier brut (calamine)</option>
-      <option value="rouille">Acier rouillé / Corten</option>
-      <option value="inox">Inox brossé</option>
-    </optgroup>
-    <optgroup label="Texture importée">
-      <option value="perso">Image / bibliothèque (ci-dessous)</option>
-    </optgroup>
-    <optgroup label="Couleurs d'analyse">
-      <option value="ifc">Couleurs du modèle IFC</option>
-      <option value="profil">Une couleur par profil</option>
-      <option value="type">Une couleur par type IFC</option>
-    </optgroup>
-  </select>
-  <label class="cb" id="ligneEffet"><input type="checkbox" id="effet" checked> Effet peinture sur les couleurs d'analyse</label>
-  <div class="ligne" id="ligneRal"><span>Teinte</span><input type="color" id="ral" value="#1F4E8C"><select id="ralPreset" style="width:auto;flex:1">
-    <option value="#1F4E8C">RAL 5010 bleu gentiane</option><option value="#0E518D">RAL 5005 bleu de sécurité</option><option value="#7E7B52">RAL 1035 / 7034 gris-jaune</option>
-    <option value="#383E42">RAL 7016 gris anthracite</option><option value="#8F8F8C">RAL 7037 gris poussière</option><option value="#9EA0A1">RAL 9006 alu blanc</option>
-    <option value="#F7F9EF">RAL 9010 blanc pur</option><option value="#9B111E">RAL 3003 rouge rubis</option><option value="#E1A100">RAL 1004 jaune or</option><option value="#2D572C">RAL 6001 vert émeraude</option></select></div>
-  <div id="legende"></div>
-
-  <h3>Texture importée / bibliothèque</h3>
-  <select id="biblio"><option value="">— Ma bibliothèque —</option></select>
-  <label class="btn sec plein" style="text-align:center">📁 Importer une image ou un jeu PBR (ZIP)<input type="file" id="fichierTex" accept="image/*,.zip" multiple style="display:none"></label>
-  <div class="petit">Une photo de matière (JPG/PNG), ou les cartes d'un matériau PBR : couleur + normale + rugosité (+ métal), sélectionnées ensemble ou dans le ZIP téléchargé. Sources gratuites (CC0) : <a href="https://polyhaven.com/textures" target="_blank" rel="noopener">Poly Haven</a>, <a href="https://ambientcg.com" target="_blank" rel="noopener">ambientCG</a>.</div>
-  <div id="texForm" style="display:none;border:1px solid var(--trait);border-radius:6px;padding:8px;margin-top:6px;background:#fff">
-    <div class="ligne"><img id="texApercu" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:4px;border:1px solid var(--trait)"><div id="texCartes" class="petit" style="flex:1"></div></div>
-    <div class="ligne"><span style="width:80px">Nom</span><input type="text" id="texNom" style="flex:1;font:inherit;font-size:12px;padding:3px;border:1px solid var(--trait);border-radius:3px"></div>
-    <div class="ligne"><span style="width:80px">Taille motif</span><input type="number" id="texEchelle" value="1" step="0.1" min="0.05" style="width:70px;font:inherit;font-size:12px;padding:3px;border:1px solid var(--trait);border-radius:3px"> m</div>
-    <div class="ligne"><span style="width:80px">Métallique</span><input type="range" id="texMetal" min="0" max="100" value="30" style="flex:1"></div>
-    <div class="ligne"><span style="width:80px">Rugosité</span><input type="range" id="texRugo" min="5" max="100" value="60" style="flex:1"></div>
-    <div class="ligne"><label class="cb" style="margin:0"><input type="checkbox" id="texTeinteOn"> Teinter</label><input type="color" id="texTeinte" value="#ffffff"></div>
-    <div class="ligne">
-      <button class="btn" id="btnTexAppliquer">Appliquer</button>
-      <button class="btn sec" id="btnTexSauver">💾 Enregistrer</button>
-      <button class="btn sec" id="btnTexSuppr" title="Retirer de la bibliothèque">🗑</button>
+  <details class="carte" open>
+    <summary><span class="num">1</span>Matériau général</summary>
+    <div class="corps">
+      <div class="etiq">Rendu matière de l'acier</div>
+      <div class="tuiles" id="tuilesMode">
+        <button class="tuile" data-mode="peinture"><i class="p-peinture"></i>Peint</button>
+        <button class="tuile" data-mode="thermo"><i class="p-thermo"></i>Thermolaqué</button>
+        <button class="tuile" data-mode="galva"><i class="p-galva"></i>Galvanisé</button>
+        <button class="tuile" data-mode="calamine"><i class="p-calamine"></i>Acier brut</button>
+        <button class="tuile" data-mode="rouille"><i class="p-rouille"></i>Corten</button>
+        <button class="tuile" data-mode="inox"><i class="p-inox"></i>Inox brossé</button>
+      </div>
+      <div class="etiq">Texture et couleurs d'analyse</div>
+      <div class="tuiles">
+        <button class="tuile" data-mode="perso"><i class="p-perso" id="tuilePerso"></i>Texture</button>
+        <button class="tuile" data-mode="profil"><i class="p-profil"></i>Par profil</button>
+        <button class="tuile" data-mode="ifc"><i class="p-ifc"></i>Couleurs IFC</button>
+      </div>
+      <select id="mode" hidden>
+        <option value="peinture" selected>Acier peint</option><option value="thermo">Acier thermolaqué</option><option value="galva">Galvanisé</option>
+        <option value="calamine">Acier brut</option><option value="rouille">Corten</option><option value="inox">Inox brossé</option>
+        <option value="perso">Texture</option><option value="ifc">IFC</option><option value="profil">Par profil</option><option value="type">Par type</option>
+      </select>
+      <div id="ligneRal">
+        <div class="etiq">Teinte</div>
+        <div class="ral" id="ralChips"></div>
+        <div class="ligne"><input type="color" id="ral" value="#0E518D"><span class="petit">Couleur libre</span></div>
+        <select id="ralPreset" hidden>
+          <option value="#1F4E8C">RAL 5010 bleu gentiane</option><option value="#0E518D">RAL 5005 bleu de sécurité</option><option value="#383E42">RAL 7016 gris anthracite</option>
+          <option value="#8F8F8C">RAL 7037 gris poussière</option><option value="#9EA0A1">RAL 9006 alu blanc</option><option value="#F7F9EF">RAL 9010 blanc pur</option>
+          <option value="#0A0A0A">RAL 9005 noir foncé</option><option value="#9B111E">RAL 3003 rouge rubis</option><option value="#E1A100">RAL 1004 jaune or</option>
+          <option value="#2D572C">RAL 6001 vert émeraude</option><option value="#B7472A">Rouille BCMN</option><option value="#0778C8">Bleu BCMN</option></select>
+      </div>
+      <label class="cb" id="ligneEffet"><input type="checkbox" id="effet" checked> Effet peinture sur les couleurs d'analyse</label>
+      <div id="legende"></div>
     </div>
-  </div>
-  <div class="ligne"><button class="btn sec" id="btnBiblioExport" style="flex:1">Exporter la bibliothèque</button><label class="btn sec" style="flex:1;text-align:center">Importer<input type="file" id="fichierBiblio" accept=".json" style="display:none"></label></div>
+  </details>
 
-  <h3>Lumière</h3>
-  <label class="cb"><input type="checkbox" id="ombres" checked> Ombres portées</label>
-  <div class="petit">Orientation du soleil</div><input type="range" id="az" min="0" max="360" value="35">
-  <div class="petit">Hauteur du soleil</div><input type="range" id="haut" min="8" max="85" value="48">
-  <div class="petit">Exposition</div><input type="range" id="expo" min="40" max="180" value="100">
-  <label class="cb"><input type="checkbox" id="silh" checked> Silhouette à l'échelle (1,80 m)</label>
+  <details class="carte selection" open>
+    <summary><span class="num">2</span>Pièces sélectionnées</summary>
+    <div class="corps">
+      <div class="petit" id="selInfo">Cliquez une pièce dans la 3D · Ctrl ou Maj + clic pour en ajouter ou en retirer.</div>
+      <div class="ligne"><button class="btn sec" id="selProfil" disabled style="flex:1">Même profil</button><button class="btn sec" id="selType" disabled style="flex:1">Même type</button><button class="btn fantome" id="selVider" disabled title="Tout désélectionner">✕</button></div>
+      <div id="selForm" class="encart jaune" style="display:none">
+        <div class="etiq" style="margin-top:0">Appliquer à la sélection</div>
+        <select id="selMat">
+          <optgroup label="Rendu matière">
+            <option value="peinture">Acier peint (teinte)</option><option value="thermo">Acier thermolaqué (teinte)</option>
+            <option value="galva">Galvanisé à chaud</option><option value="calamine">Acier brut (calamine)</option>
+            <option value="rouille">Acier rouillé / Corten</option><option value="inox">Inox brossé</option>
+          </optgroup>
+          <optgroup label="Textures" id="selTex"></optgroup>
+          <optgroup label="Autres">
+            <option value="ifc">Couleur du modèle IFC</option>
+            <option value="general">↺ Revenir au matériau général</option>
+          </optgroup>
+        </select>
+        <div id="selTeinteLigne">
+          <div class="ral" id="selRalChips" style="margin-top:8px"></div>
+          <div class="ligne"><input type="color" id="selTeinte" value="#9B111E"><span class="petit">Couleur libre</span></div>
+          <select id="selRal" hidden></select>
+        </div>
+        <button class="btn plein" id="selAppliquer" style="margin-top:6px">Appliquer à la sélection</button>
+      </div>
+      <div class="ligne" style="margin-top:10px"><span class="petit" id="surInfo" style="flex:1">Aucune pièce personnalisée.</span><button class="btn fantome" id="surEffacer" disabled>Tout réinitialiser</button></div>
+    </div>
+  </details>
 
-  <h3>Vues</h3>
-  <div class="vues"><button class="btn sec" data-vue="iso">Iso</button><button class="btn sec" data-vue="face">Face</button><button class="btn sec" data-vue="cote">Côté</button><button class="btn sec" data-vue="dessus">Dessus</button></div>
-  <button class="btn plein" id="btnVisite" disabled>🚶 Se balader dans le modèle</button>
-  <div class="petit">Clic dans la vue pour démarrer · Z/Q/S/D ou flèches · souris pour regarder · Maj = plus vite · Espace / C = monter / descendre · Échap = sortir</div>
+  <details class="carte">
+    <summary><span class="num">3</span>Bibliothèque de textures</summary>
+    <div class="corps">
+      <select id="biblio"><option value="">— Ma bibliothèque —</option></select>
+      <label class="btn sec plein" style="margin-top:8px">📁 Importer une image ou un ZIP PBR<input type="file" id="fichierTex" accept="image/*,.zip" multiple style="display:none"></label>
+      <div class="petit" style="margin-top:6px">Photo de matière (JPG/PNG) ou cartes PBR : couleur + normale + rugosité (+ métal), ensemble ou dans le ZIP. Sources gratuites (CC0) : <a href="https://polyhaven.com/textures" target="_blank" rel="noopener">Poly Haven</a>, <a href="https://ambientcg.com" target="_blank" rel="noopener">ambientCG</a>.</div>
+      <div id="texForm" class="encart" style="display:none">
+        <div class="ligne"><img id="texApercu" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--trait)"><div id="texCartes" class="petit" style="flex:1"></div></div>
+        <div class="curseur"><span>Nom</span><input type="text" id="texNom" style="grid-column:span 2"></div>
+        <div class="curseur"><span>Taille motif</span><input type="number" id="texEchelle" value="1" step="0.1" min="0.05"><output>m</output></div>
+        <div class="curseur"><span>Métallique</span><input type="range" id="texMetal" min="0" max="100" value="30"><output data-pour="texMetal"></output></div>
+        <div class="curseur"><span>Rugosité</span><input type="range" id="texRugo" min="5" max="100" value="60"><output data-pour="texRugo"></output></div>
+        <div class="ligne"><label class="cb" style="margin:0"><input type="checkbox" id="texTeinteOn"> Teinter</label><input type="color" id="texTeinte" value="#ffffff"></div>
+        <div class="ligne"><button class="btn" id="btnTexAppliquer" style="flex:1">Appliquer</button><button class="btn sec" id="btnTexSauver">💾 Enregistrer</button><button class="btn fantome" id="btnTexSuppr" title="Retirer de la bibliothèque">🗑</button></div>
+      </div>
+      <div class="ligne"><button class="btn fantome" id="btnBiblioExport" style="flex:1">⤓ Exporter</button><label class="btn fantome" style="flex:1">⤒ Importer<input type="file" id="fichierBiblio" accept=".json" style="display:none"></label></div>
+    </div>
+  </details>
 
-  <h3>Exporter</h3>
-  <button class="btn plein" id="btnCapture" disabled>📷 Image HD (PNG)</button>
-  <button class="btn plein" id="btnHtml" disabled>🌐 Page HTML de visite (autonome)</button>
-  <div class="petit">La page HTML contient le modèle 3D et la visite : elle s'ouvre dans n'importe quel navigateur, sans internet ni logiciel, et peut être envoyée au client.</div>
+  <details class="carte">
+    <summary><span class="num">4</span>Lumière et ambiance</summary>
+    <div class="corps">
+      <div class="curseur"><span>Soleil (orient.)</span><input type="range" id="az" min="0" max="360" value="35"><output data-pour="az" data-u="°"></output></div>
+      <div class="curseur"><span>Soleil (hauteur)</span><input type="range" id="haut" min="8" max="85" value="48"><output data-pour="haut" data-u="°"></output></div>
+      <div class="curseur"><span>Exposition</span><input type="range" id="expo" min="40" max="180" value="100"><output data-pour="expo" data-u="%"></output></div>
+      <label class="cb"><input type="checkbox" id="ombres" checked> Ombres portées</label>
+      <label class="cb"><input type="checkbox" id="silh" checked> Silhouette à l'échelle (1,80 m)</label>
+    </div>
+  </details>
   <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </aside>
 <main>
   <div id="vue3d"></div>
+  <div id="astuce" class="flottant">Clic : sélectionner · Ctrl + clic : ajouter · clic gauche glissé : tourner · clic droit : déplacer · molette : zoom</div>
+  <div id="barreVues" class="flottant">
+    <button class="btn fantome" data-vue="iso">Iso</button><button class="btn fantome" data-vue="face">Face</button><button class="btn fantome" data-vue="cote">Côté</button><button class="btn fantome" data-vue="dessus">Dessus</button>
+    <span class="sep"></span><button class="btn" id="btnVisite" disabled>🚶 Se balader</button>
+  </div>
   <div id="accueil"><div class="boite">
-    <img src="logo-bcmn.png" alt="" style="height:40px">
+    <img src="logo-bcmn.png" alt="" style="height:44px">
     <h2>Glissez un fichier IFC ici</h2>
     <div class="petit" style="font-size:13px">ou bouton « Ouvrir un IFC » en haut à droite.<br>Depuis Trimble Connect : panneau Fichiers → clic droit sur l'IFC → Télécharger.<br>Le fichier est lu dans votre navigateur : il n'est envoyé nulle part.</div>
   </div></div>
   <div id="chargement"><b id="chTxt">Lecture de l'IFC…</b><div class="barre"><i id="chBarre"></i></div></div>
   <div id="viseur"></div>
-  <div id="aideVisite">Z/Q/S/D ou flèches pour avancer · souris pour regarder · Maj = plus vite · Espace / C = monter / descendre · Échap pour sortir</div>
+  <div id="aideVisite">Z/Q/S/D ou flèches pour avancer · souris pour regarder · Maj = plus vite<br><b>Espace, R ou Page haut = monter · C, F ou Page bas = descendre</b> · Échap pour sortir<br><span id="altitude"></span></div>
 </main>
 </div>
 
@@ -150,7 +243,8 @@ const normProfil = s => { let p = String(s).toUpperCase().replace(/\s+/g, "").re
   m = p.match(/^(PL|FL|PLT|TOLE)(\d+(?:\.\d+)?)[*X](\d+(?:\.\d+)?)$/); if (m) { const a = +m[2], b = +m[3]; p = "TOLE" + Math.min(a, b) + "*" + Math.max(a, b); } return p.replace(/(\d)X(\d)/g, "$1*$2"); };
 const probable = s => s && /\d/.test(s) && RX_PROFIL.test(normProfil(s));
 
-const vue = creerScene($("vue3d"), { surSortieVisite: () => { $("aideVisite").style.display = "none"; $("viseur").style.display = "none"; } });
+const vue = creerScene($("vue3d"), { surSortieVisite: () => { $("aideVisite").style.display = "none"; $("viseur").style.display = "none"; },
+  surAltitude: h => { $("altitude").textContent = "Hauteur des yeux : " + h.toFixed(1).replace(".", ",") + " m"; } });
 let elements = [], maillagesCourants = [], nomIfc = "";
 
 // ------------------------------------------------------------ lecture IFC
@@ -171,7 +265,7 @@ async function chargerIfc(fichier) {
     const api = await initIfc();
     $("chTxt").textContent = "Lecture de " + fichier.name + "…";
     const id = api.OpenModel(new Uint8Array(await fichier.arrayBuffer()), { COORDINATE_TO_ORIGIN: true });
-    elements = [];
+    elements = []; selection = new Set(); surcharges.clear(); majSelection();
     api.StreamAllMeshes(id, (mesh, i, total) => {
       const eid = mesh.expressID;
       let type = ""; try { type = api.GetNameFromTypeCode(api.GetLineType(id, eid)) || ""; } catch (e) {}
@@ -191,7 +285,7 @@ async function chargerIfc(fichier) {
           pos[k * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
           pos[k * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
         }
-        elements.push({ type: type.toUpperCase(), prof: cand ? normProfil(cand) : "", rgba: [pg.color.x, pg.color.y, pg.color.z, pg.color.w], pos, idx: new Uint32Array(idx) });
+        elements.push({ eid, type: type.toUpperCase(), prof: cand ? normProfil(cand) : "", rgba: [pg.color.x, pg.color.y, pg.color.z, pg.color.w], pos, idx: new Uint32Array(idx) });
         geo.delete();
       }
       if (i % 50 === 0) $("chBarre").style.width = Math.round(10 + 85 * i / Math.max(1, total)) + "%";
@@ -211,6 +305,12 @@ const MATIERES_ACIER = ["peinture", "thermo", "galva", "calamine", "rouille", "i
 function materiau(e, mode, cles) {
   const acier = ACIER.test(e.type), effet = $("effet").checked && acier && e.rgba[3] >= 1 ? "peinture" : null;
   const ifcMat = { couleur: hex(e.rgba), metal: 0.1, rugosite: 0.7, opacite: e.rgba[3], matiere: null };
+  const sur = surcharges.get(e.eid);
+  if (sur) {
+    if (sur.type === "ifc") return { ...ifcMat, metal: acier ? 0.45 : 0.1, rugosite: acier ? 0.5 : 0.7 };
+    if (sur.type === "tex") return { couleur: "#ffffff", metal: 0.3, rugosite: 0.5, opacite: 1, matiere: null, tex: sur.tex };
+    return { couleur: sur.teinte || "#ffffff", metal: 0.3, rugosite: 0.5, opacite: 1, matiere: sur.matiere };
+  }
   if (mode === "ifc") return { ...ifcMat, metal: acier ? 0.45 : 0.1, rugosite: acier ? 0.5 : 0.7, matiere: effet };
   if (!acier) return ifcMat;
   if (mode === "perso") return texCourante ? { couleur: "#ffffff", metal: 0.3, rugosite: 0.5, opacite: 1, matiere: null, tex: texCourante } : { couleur: "#9aa0a6", metal: 0.3, rugosite: 0.5, opacite: 1, matiere: "peinture" };
@@ -220,7 +320,7 @@ function materiau(e, mode, cles) {
 }
 function appliquer(recadrer) {
   const mode = $("mode").value;
-  $("ligneRal").style.display = (mode === "peinture" || mode === "thermo") ? "flex" : "none";
+  $("ligneRal").style.display = (mode === "peinture" || mode === "thermo") ? "block" : "none";
   $("ligneEffet").style.display = ["ifc", "profil", "type"].includes(mode) ? "flex" : "none";
   const cles = new Map();
   if (mode === "profil" || mode === "type") {
@@ -237,10 +337,12 @@ function appliquer(recadrer) {
   });
   maillagesCourants = [...groupes.values()].map(g => {
     const positions = new Float32Array(g.nv), indices = new Uint32Array(g.ni); let ov = 0, oi = 0;
-    g.parts.forEach(e => { positions.set(e.pos, ov); const base = ov / 3; for (let i = 0; i < e.idx.length; i++) indices[oi + i] = e.idx[i] + base; ov += e.pos.length; oi += e.idx.length; });
-    return { couleur: g.couleur, metal: g.metal, rugosite: g.rugosite, opacite: g.opacite, matiere: g.matiere, tex: g.tex || null, positions, indices };
+    const plages = [];
+    g.parts.forEach(e => { positions.set(e.pos, ov); const base = ov / 3; for (let i = 0; i < e.idx.length; i++) indices[oi + i] = e.idx[i] + base; plages.push([oi, oi + e.idx.length, e.eid]); ov += e.pos.length; oi += e.idx.length; });
+    return { couleur: g.couleur, metal: g.metal, rugosite: g.rugosite, opacite: g.opacite, matiere: g.matiere, tex: g.tex || null, positions, indices, plages };
   });
   vue.setMaillages(maillagesCourants, recadrer);
+  if (typeof majTuiles === "function") majTuiles();
   if (recadrer) vue.setSoleil(+$("az").value, +$("haut").value);
 }
 
@@ -281,20 +383,23 @@ async function exporterHtml() {
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${nomIfc.replace(/</g, "&lt;")} — Visite 3D BC MétalNord</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;font-size:13px}
-header{height:52px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#fff;border-bottom:4px solid #0778C8;box-shadow:0 2px 6px rgba(0,0,0,.08);position:relative;z-index:2}
-header img{height:32px} header b{border-left:2px solid #0778C8;padding-left:10px;text-transform:uppercase;letter-spacing:.5px} header span{color:#6B7280;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-button{border:1px solid #0778C8;background:#fff;color:#0778C8;border-radius:4px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer} button.p{background:#0778C8;color:#fff}
-#v{position:absolute;top:56px;left:0;right:0;bottom:0}
-#aide{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(17,17,17,.78);color:#fff;border-radius:8px;padding:8px 14px;font-size:12px;z-index:2;text-align:center}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",Arial,Helvetica,sans-serif;font-size:13px;color:#111}
+header{height:58px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#fff;border-bottom:4px solid #0778C8;box-shadow:0 2px 10px rgba(17,17,17,.06);position:relative;z-index:2}
+header img{height:34px} header b{border-left:2px solid #0778C8;padding-left:12px;text-transform:uppercase;letter-spacing:1.2px;font-size:12px} header span{color:#6B7280;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{border:1px solid transparent;background:transparent;color:#374151;border-radius:999px;padding:7px 14px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer} button:hover{background:#F3F5F8}
+button.p{background:#0778C8;color:#fff} button.p:hover{background:#05609f}
+#barre{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);border-radius:999px;box-shadow:0 8px 24px rgba(17,17,17,.14);z-index:2}
+#barre i{width:1px;background:#E3E6EA;margin:4px}
+#v{position:absolute;top:62px;left:0;right:0;bottom:0}
+#aide{position:absolute;left:16px;top:76px;background:rgba(255,255,255,.94);color:#6B7280;border-radius:999px;padding:6px 12px;font-size:11.5px;z-index:2;box-shadow:0 4px 14px rgba(17,17,17,.1)}
 #viseur{position:absolute;left:50%;top:calc(50% + 28px);width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid rgba(255,255,255,.9);border-radius:50%;box-shadow:0 0 2px #000;display:none;pointer-events:none;z-index:2}
 #att{position:absolute;inset:56px 0 0 0;display:flex;align-items:center;justify-content:center;background:#e9edf2;z-index:1;color:#6B7280}
 @media (max-width:700px){header span{display:none} #bVisite{display:none}}
 </style></head><body>
-<header><img src="${logo}" alt="BC MétalNord"><b>Visite 3D</b><span>${nomIfc.replace(/</g, "&lt;")} · ${donnees.date}</span>
-<button data-vue="iso">Iso</button><button data-vue="face">Face</button><button data-vue="dessus">Dessus</button><button class="p" id="bVisite">🚶 Se balader</button><button id="bEcran">⛶</button></header>
+<header><img src="${logo}" alt="BC MétalNord"><b>Visite 3D</b><span>${nomIfc.replace(/</g, "&lt;")} · ${donnees.date}</span></header>
+<div id="barre"><button data-vue="iso">Iso</button><button data-vue="face">Face</button><button data-vue="cote">Côté</button><button data-vue="dessus">Dessus</button><i></i><button class="p" id="bVisite">🚶 Se balader</button><button id="bEcran" title="Plein écran">⛶</button></div>
 <div id="v"></div><div id="att">Chargement du modèle 3D…</div><div id="viseur"></div>
-<div id="aide">Souris : tourner (clic gauche), déplacer (clic droit), zoomer (molette) · « Se balader » : Z/Q/S/D ou flèches, souris pour regarder, Maj = plus vite, Échap pour sortir</div>
+<div id="aide">Souris : tourner (clic gauche) · déplacer (clic droit) · zoom (molette) — « Se balader » : Z/Q/S/D, souris, Maj = vite, Espace/R/Page haut = monter, C/F/Page bas = descendre, Échap = sortir</div>
 <script type="text/plain" id="s-three">${esc(three)}<\/script>
 <script type="text/plain" id="s-orbit">${esc(orbit)}<\/script>
 <script type="text/plain" id="s-plc">${esc(plc)}<\/script>
@@ -317,7 +422,7 @@ v.setMaillages(D.maillages.map(m => ({ couleur: m.couleur, metal: m.metal, rugos
 v.setOmbres(D.ombres); v.setSoleil(D.az, D.haut); v.setExposition(D.expo);
 document.getElementById("att").remove();
 document.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => v.vue(b.dataset.vue));
-document.getElementById("bVisite").onclick = () => { v.setMode("visite"); document.getElementById("viseur").style.display = "block"; };
+document.getElementById("bVisite").onclick = () => { document.getElementById("bVisite").blur(); v.setMode("visite"); document.getElementById("viseur").style.display = "block"; };
 document.getElementById("bEcran").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 <\/script>
 </body></html>`;
@@ -419,6 +524,98 @@ $("fichierBiblio").onchange = async e => {
 };
 rafraichirBiblio();
 
+
+// ------------------------------------------------------------ sélection de pièces & matériau par pièce
+let selection = new Set();            // expressID IFC des pièces sélectionnées
+const surcharges = new Map();         // expressID → { type, matiere, teinte, tex }
+const libType = t => t.replace(/^IFC/, "Ifc");
+function eidDeFace(k, face) {
+  const pl = (maillagesCourants[k] || {}).plages || [], i = face * 3;
+  let a = 0, b = pl.length - 1;
+  while (a <= b) { const m = (a + b) >> 1; if (i < pl[m][0]) b = m - 1; else if (i >= pl[m][1]) a = m + 1; else return pl[m][2]; }
+  return null;
+}
+function majSelection() {
+  const sel = elements.filter(e => selection.has(e.eid));
+  vue.setSurbrillance(sel.map(e => ({ positions: e.pos, indices: e.idx })));
+  const n = selection.size, on = n > 0;
+  ["selProfil", "selType", "selVider"].forEach(id => $(id).disabled = !on);
+  $("selForm").style.display = on ? "block" : "none";
+  if (!on) $("selInfo").textContent = "Cliquez une pièce dans la 3D · Ctrl ou Maj + clic pour en ajouter ou en retirer.";
+  else {
+    const profs = [...new Set(sel.map(e => e.prof || "profil ?"))], types = [...new Set(sel.map(e => libType(e.type)))];
+    $("selInfo").innerHTML = `<b>${n} pièce(s)</b> · ${profs.slice(0, 3).join(", ")}${profs.length > 3 ? "…" : ""} · ${types.slice(0, 2).join(", ")}${types.length > 2 ? "…" : ""}`;
+  }
+  const ns = surcharges.size;
+  $("surInfo").textContent = ns ? `${ns} pièce(s) avec un matériau personnalisé.` : "Aucune pièce personnalisée.";
+  $("surEffacer").disabled = !ns;
+}
+let appui = null;
+$("vue3d").addEventListener("pointerdown", e => { appui = { x: e.clientX, y: e.clientY, b: e.button }; });
+$("vue3d").addEventListener("pointerup", e => {
+  if (!appui || appui.b !== 0 || vue.mode !== "orbite" || !elements.length) return;
+  if (Math.hypot(e.clientX - appui.x, e.clientY - appui.y) > 5) return;   // c'était une rotation, pas un clic
+  const h = vue.choisir(e.clientX, e.clientY), ajout = e.ctrlKey || e.shiftKey || e.metaKey;
+  const eid = h ? eidDeFace(h.k, h.face) : null;
+  if (eid == null) { if (!ajout) selection.clear(); }
+  else if (ajout) selection.has(eid) ? selection.delete(eid) : selection.add(eid);
+  else selection = new Set([eid]);
+  majSelection();
+});
+$("selVider").onclick = () => { selection.clear(); majSelection(); };
+$("selProfil").onclick = () => {
+  const p = new Set(elements.filter(e => selection.has(e.eid) && e.prof).map(e => e.prof));
+  if (!p.size) { alert("Profil non reconnu pour cette pièce : utilisez « Même type »."); return; }
+  elements.forEach(e => { if (p.has(e.prof)) selection.add(e.eid); }); majSelection();
+};
+$("selType").onclick = () => { const t = new Set(elements.filter(e => selection.has(e.eid)).map(e => e.type)); elements.forEach(e => { if (t.has(e.type)) selection.add(e.eid); }); majSelection(); };
+async function remplirTexSel() {
+  const l = (await listerTex()) || [];
+  $("selTex").innerHTML = (texEdition ? '<option value="cur">Texture en cours d\'édition</option>' : "") + l.map(t => `<option value="lib:${t.id}">${t.nom.replace(/</g, "&lt;")}</option>`).join("") || '<option value="" disabled>(bibliothèque vide)</option>';
+}
+$("selMat").onfocus = remplirTexSel;
+$("selMat").onchange = () => { $("selTeinteLigne").style.display = ["peinture", "thermo"].includes($("selMat").value) ? "block" : "none"; };
+$("selRal").innerHTML = $("ralPreset").innerHTML;
+$("selRal").value = "#9B111E"; $("selTeinte").value = "#9B111E";
+$("selRal").onchange = e => { $("selTeinte").value = e.target.value; };
+$("selAppliquer").onclick = async () => {
+  const v = $("selMat").value; let spec = null;
+  if (v === "general") spec = null;
+  else if (v === "ifc") spec = { type: "ifc" };
+  else if (v === "cur") { if (!texEdition) return; const t = { ...lireForm() }; delete t.nom; spec = { type: "tex", tex: t }; }
+  else if (v.startsWith("lib:")) { const t = await bdd("readonly", st => st.get(v.slice(4))); if (!t) return; const c = { ...t }; delete c.nom; spec = { type: "tex", tex: c }; }
+  else spec = { type: "matiere", matiere: v, teinte: ["peinture", "thermo"].includes(v) ? $("selTeinte").value : null };
+  selection.forEach(eid => spec ? surcharges.set(eid, spec) : surcharges.delete(eid));
+  appliquer(false); majSelection();
+};
+$("surEffacer").onclick = () => { if (!confirm("Remettre toutes les pièces au matériau général ?")) return; surcharges.clear(); appliquer(false); majSelection(); };
+
+
+// ------------------------------------------------------------ design : tuiles matière, pastilles RAL, curseurs
+function majTuiles() {
+  const m = $("mode").value;
+  document.querySelectorAll(".tuile[data-mode]").forEach(t => t.classList.toggle("actif", t.dataset.mode === m || (m === "type" && t.dataset.mode === "profil")));
+  document.documentElement.style.setProperty("--teinte", $("ral").value);
+  const tp = $("tuilePerso"); if (texCourante && texCourante.map) { tp.style.backgroundImage = `url(${texCourante.map})`; tp.style.border = "none"; }
+}
+document.querySelectorAll(".tuile[data-mode]").forEach(t => t.onclick = () => {
+  if (t.dataset.mode === "perso" && !texCourante) { document.querySelector("details.carte:nth-of-type(3)").open = true; $("fichierTex").click(); return; }
+  $("mode").value = t.dataset.mode; $("mode").dispatchEvent(new Event("change")); majTuiles();
+});
+function pastilles(zone, cible, nomZone) {
+  const opts = [...$("ralPreset").options];
+  $(zone).innerHTML = opts.map(o => `<button type="button" title="${o.text}" data-c="${o.value}" style="background:${o.value}"></button>`).join("") + (nomZone ? `<span class="nom" id="${nomZone}"></span>` : "");
+  const maj = () => { const v = $(cible).value.toLowerCase(); $(zone).querySelectorAll("button").forEach(b => b.classList.toggle("actif", b.dataset.c.toLowerCase() === v));
+    if (nomZone) { const o = opts.find(o => o.value.toLowerCase() === v); $(nomZone).textContent = o ? o.text : "Couleur libre " + v.toUpperCase(); } };
+  $(zone).querySelectorAll("button").forEach(b => b.onclick = () => { $(cible).value = b.dataset.c; $(cible).dispatchEvent(new Event("input")); maj(); });
+  $(cible).addEventListener("input", maj); maj();
+}
+pastilles("ralChips", "ral", "ralNom");
+pastilles("selRalChips", "selTeinte", null);
+$("ral").addEventListener("input", () => document.documentElement.style.setProperty("--teinte", $("ral").value));
+document.querySelectorAll("output[data-pour]").forEach(o => { const c = $(o.dataset.pour), maj = () => o.textContent = c.value + (o.dataset.u || ""); c.addEventListener("input", maj); maj(); });
+majTuiles();
+
 // ------------------------------------------------------------ interface
 $("fichier").onchange = e => { const f = e.target.files[0]; if (f) chargerIfc(f); e.target.value = ""; };
 const acc = $("accueil");
@@ -434,7 +631,7 @@ $("silh").onchange = e => vue.setSilhouette(e.target.checked);
 $("az").oninput = $("haut").oninput = () => vue.setSoleil(+$("az").value, +$("haut").value);
 $("expo").oninput = e => vue.setExposition(+e.target.value / 100);
 document.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => vue.vue(b.dataset.vue));
-$("btnVisite").onclick = () => { vue.setMode("visite"); $("aideVisite").style.display = "block"; $("viseur").style.display = "block"; };
+$("btnVisite").onclick = () => { $("btnVisite").blur(); vue.setMode("visite"); $("aideVisite").style.display = "block"; $("viseur").style.display = "block"; };
 $("btnCapture").onclick = captureHD;
 $("btnHtml").onclick = exporterHtml;
 window.__studio = { chargerIfc, vue, get n() { return elements.length; } };

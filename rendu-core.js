@@ -12,8 +12,9 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 //  Rendu matière : textures procédurales raccordables (aucun fichier externe)
 // ---------------------------------------------------------------------
 const MATIERES = {
-  peinture:   { lib: "Acier peint",            metal: 0.15, rugo: 0.55, bump: 0.0012, teinte: true,  echelle: 0.8 },
-  thermo:     { lib: "Acier thermolaqué",      metal: 0.10, rugo: 0.32, bump: 0.0006, teinte: true,  echelle: 0.6 },
+  // Peintures : surface lisse et nette (pas de grain), vernis léger pour le thermolaqué
+  peinture:   { lib: "Acier peint",            metal: 0.10, rugo: 0.42, lisse: true, vernis: 0.25, teinte: true },
+  thermo:     { lib: "Acier thermolaqué",      metal: 0.05, rugo: 0.28, lisse: true, vernis: 0.8,  teinte: true },
   galva:      { lib: "Galvanisé à chaud",      metal: 0.85, rugo: 0.40, bump: 0.0008, teinte: false, echelle: 0.45 },
   calamine:   { lib: "Acier brut (calamine)",  metal: 0.65, rugo: 0.55, bump: 0.0010, teinte: false, echelle: 1.2 },
   rouille:    { lib: "Acier rouillé / Corten", metal: 0.15, rugo: 0.92, bump: 0.0030, teinte: false, echelle: 1.0 },
@@ -146,7 +147,11 @@ export function creerScene(conteneur, opts = {}) {
   orbite.enableDamping = true; orbite.dampingFactor = 0.08; orbite.maxPolarAngle = Math.PI * 0.495;
   const visite = new PointerLockControls(camera, renderer.domElement);
   let mode = "orbite"; const touches = {}; let vitesse = 2.5;
-  addEventListener("keydown", e => { touches[e.code] = true; });
+  addEventListener("keydown", e => {
+    touches[e.code] = true;
+    // En visite, Espace / Page haut / Page bas ne doivent pas « cliquer » le bouton qui a le focus ni faire défiler la page
+    if (mode === "visite" && ["Space", "PageUp", "PageDown", "ArrowUp", "ArrowDown"].includes(e.code)) { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+  });
   addEventListener("keyup", e => { touches[e.code] = false; });
   renderer.domElement.addEventListener("click", () => { if (mode === "visite" && !visite.isLocked) visite.lock(); });
   visite.addEventListener("unlock", () => { if (opts.surSortieVisite) opts.surSortieVisite(); });
@@ -182,12 +187,12 @@ export function creerScene(conteneur, opts = {}) {
   /** maillages : [{ couleur:"#rrggbb", metal, rugosite, opacite, positions:Float32Array, indices:Uint32Array }] */
   function setMaillages(liste, recadrer = true) {
     groupe.children.slice().forEach(m => { m.geometry.dispose(); m.material.dispose(); groupe.remove(m); });
-    liste.forEach(l => {
+    liste.forEach((l, k) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(l.positions, 3));
       g.setIndex(new THREE.BufferAttribute(l.indices, 1));
       g.computeVertexNormals();
-      const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(l.couleur), metalness: l.metal ?? 0.5, roughness: l.rugosite ?? 0.5,
+      const mat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(l.couleur), metalness: l.metal ?? 0.5, roughness: l.rugosite ?? 0.5,
         transparent: (l.opacite ?? 1) < 1, opacity: l.opacite ?? 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       if (l.tex && l.tex.map) {
         const t = texturePerso(l.tex);
@@ -197,16 +202,20 @@ export function creerScene(conteneur, opts = {}) {
         if (t.rough) { mat.roughnessMap = t.rough; mat.roughness = 1; } else mat.roughness = l.tex.rugo ?? 0.6;
         if (t.metal) { mat.metalnessMap = t.metal; mat.metalness = 1; } else mat.metalness = l.tex.metal ?? 0.3;
         mat.needsUpdate = true;
+      } else if (l.matiere && MATIERES[l.matiere] && MATIERES[l.matiere].lisse) {
+        const m0 = MATIERES[l.matiere];
+        mat.metalness = m0.metal; mat.roughness = m0.rugo; mat.clearcoat = m0.vernis; mat.clearcoatRoughness = 0.18;
+        mat.needsUpdate = true;
       } else if (l.matiere && MATIERES[l.matiere]) {
         const t = texturesMatiere(l.matiere);
         uvCubique(g, t.echelle);
-        mat.map = t.map; mat.roughnessMap = t.rough; mat.bumpMap = t.rough; mat.bumpScale = t.bump * 1000;
+        mat.map = t.map; mat.roughnessMap = t.rough; mat.bumpMap = t.rough; mat.bumpScale = t.bump * 400;
         mat.metalness = t.metal; mat.roughness = 1;
         if (!t.teinte) mat.color.set(0xffffff);
         mat.roughness = t.rugo / 0.5;   // la carte de rugosité est centrée sur ~0,5
         mat.needsUpdate = true;
       }
-      const m = new THREE.Mesh(g, mat); m.castShadow = (l.opacite ?? 1) >= 1; m.receiveShadow = true; groupe.add(m);
+      const m = new THREE.Mesh(g, mat); m.castShadow = (l.opacite ?? 1) >= 1; m.receiveShadow = true; m.userData.k = k; groupe.add(m);
     });
     if (recadrer) { boite = new THREE.Box3().setFromObject(groupe); if (boite.isEmpty()) boite.set(new THREE.Vector3(-5, 0, -5), new THREE.Vector3(5, 5, 5)); cadrer(); vue("iso"); placerSilhouette(); }
   }
@@ -227,6 +236,28 @@ export function creerScene(conteneur, opts = {}) {
     scene.add(silhouette);
   }
 
+  // Sélection à la souris : renvoie { k : n° du maillage, face : n° de triangle } ou null
+  const rayon = new THREE.Raycaster();
+  function choisir(clientX, clientY) {
+    const r = renderer.domElement.getBoundingClientRect();
+    const p = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    rayon.setFromCamera(p, camera);
+    const hit = rayon.intersectObjects(groupe.children, false)[0];
+    return hit ? { k: hit.object.userData.k, face: hit.faceIndex } : null;
+  }
+  // Surbrillance des pièces sélectionnées (calque jaune translucide par-dessus)
+  let surb = null;
+  function setSurbrillance(parts) {
+    if (surb) { scene.remove(surb); surb.geometry.dispose(); surb = null; }
+    if (!parts || !parts.length) return;
+    let nv = 0, ni = 0; parts.forEach(p => { nv += p.positions.length; ni += p.indices.length; });
+    const pos = new Float32Array(nv), idx = new Uint32Array(ni); let ov = 0, oi = 0;
+    parts.forEach(p => { pos.set(p.positions, ov); const b = ov / 3; for (let i = 0; i < p.indices.length; i++) idx[oi + i] = p.indices[i] + b; ov += p.positions.length; oi += p.indices.length; });
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    surb = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.55, depthTest: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    surb.renderOrder = 2; scene.add(surb);
+  }
+
   const horloge = new THREE.Clock();
   function boucle() {
     requestAnimationFrame(boucle);
@@ -237,7 +268,10 @@ export function creerScene(conteneur, opts = {}) {
       if (touches.KeyS || touches.ArrowDown) visite.moveForward(-v);
       if (touches.KeyA || touches.KeyQ || touches.ArrowLeft) visite.moveRight(-v);
       if (touches.KeyD || touches.ArrowRight) visite.moveRight(v);
-      if (touches.Space) camera.position.y += v; if (touches.KeyC) camera.position.y = Math.max(boite.min.y + 0.3, camera.position.y - v);
+      // Altitude : Espace / Page haut / R = monter · C / Page bas / F = descendre
+      if (touches.Space || touches.PageUp || touches.KeyR) camera.position.y += v;
+      if (touches.KeyC || touches.PageDown || touches.KeyF) camera.position.y = Math.max(boite.min.y + 0.3, camera.position.y - v);
+      if (opts.surAltitude) opts.surAltitude(camera.position.y - boite.min.y);
     } else orbite.update();
     renderer.render(scene, camera);
   }
@@ -253,7 +287,7 @@ export function creerScene(conteneur, opts = {}) {
     return url;
   }
   return {
-    THREE, scene, renderer, camera, setMaillages, vue, setMode, capture,
+    THREE, scene, renderer, camera, setMaillages, vue, setMode, capture, choisir, setSurbrillance,
     get mode() { return mode; },
     setOmbres(on) { renderer.shadowMap.enabled = on; groupe.children.forEach(m => m.material.needsUpdate = true); sol.material.needsUpdate = true; },
     setSilhouette(on) { if (silhouette) silhouette.visible = on; },
