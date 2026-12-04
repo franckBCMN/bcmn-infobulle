@@ -70,6 +70,9 @@
       <option value="rouille">Acier rouillé / Corten</option>
       <option value="inox">Inox brossé</option>
     </optgroup>
+    <optgroup label="Texture importée">
+      <option value="perso">Image / bibliothèque (ci-dessous)</option>
+    </optgroup>
     <optgroup label="Couleurs d'analyse">
       <option value="ifc">Couleurs du modèle IFC</option>
       <option value="profil">Une couleur par profil</option>
@@ -82,6 +85,25 @@
     <option value="#383E42">RAL 7016 gris anthracite</option><option value="#8F8F8C">RAL 7037 gris poussière</option><option value="#9EA0A1">RAL 9006 alu blanc</option>
     <option value="#F7F9EF">RAL 9010 blanc pur</option><option value="#9B111E">RAL 3003 rouge rubis</option><option value="#E1A100">RAL 1004 jaune or</option><option value="#2D572C">RAL 6001 vert émeraude</option></select></div>
   <div id="legende"></div>
+
+  <h3>Texture importée / bibliothèque</h3>
+  <select id="biblio"><option value="">— Ma bibliothèque —</option></select>
+  <label class="btn sec plein" style="text-align:center">📁 Importer une image ou un jeu PBR (ZIP)<input type="file" id="fichierTex" accept="image/*,.zip" multiple style="display:none"></label>
+  <div class="petit">Une photo de matière (JPG/PNG), ou les cartes d'un matériau PBR : couleur + normale + rugosité (+ métal), sélectionnées ensemble ou dans le ZIP téléchargé. Sources gratuites (CC0) : <a href="https://polyhaven.com/textures" target="_blank" rel="noopener">Poly Haven</a>, <a href="https://ambientcg.com" target="_blank" rel="noopener">ambientCG</a>.</div>
+  <div id="texForm" style="display:none;border:1px solid var(--trait);border-radius:6px;padding:8px;margin-top:6px;background:#fff">
+    <div class="ligne"><img id="texApercu" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:4px;border:1px solid var(--trait)"><div id="texCartes" class="petit" style="flex:1"></div></div>
+    <div class="ligne"><span style="width:80px">Nom</span><input type="text" id="texNom" style="flex:1;font:inherit;font-size:12px;padding:3px;border:1px solid var(--trait);border-radius:3px"></div>
+    <div class="ligne"><span style="width:80px">Taille motif</span><input type="number" id="texEchelle" value="1" step="0.1" min="0.05" style="width:70px;font:inherit;font-size:12px;padding:3px;border:1px solid var(--trait);border-radius:3px"> m</div>
+    <div class="ligne"><span style="width:80px">Métallique</span><input type="range" id="texMetal" min="0" max="100" value="30" style="flex:1"></div>
+    <div class="ligne"><span style="width:80px">Rugosité</span><input type="range" id="texRugo" min="5" max="100" value="60" style="flex:1"></div>
+    <div class="ligne"><label class="cb" style="margin:0"><input type="checkbox" id="texTeinteOn"> Teinter</label><input type="color" id="texTeinte" value="#ffffff"></div>
+    <div class="ligne">
+      <button class="btn" id="btnTexAppliquer">Appliquer</button>
+      <button class="btn sec" id="btnTexSauver">💾 Enregistrer</button>
+      <button class="btn sec" id="btnTexSuppr" title="Retirer de la bibliothèque">🗑</button>
+    </div>
+  </div>
+  <div class="ligne"><button class="btn sec" id="btnBiblioExport" style="flex:1">Exporter la bibliothèque</button><label class="btn sec" style="flex:1;text-align:center">Importer<input type="file" id="fichierBiblio" accept=".json" style="display:none"></label></div>
 
   <h3>Lumière</h3>
   <label class="cb"><input type="checkbox" id="ombres" checked> Ombres portées</label>
@@ -114,6 +136,7 @@
 </main>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script type="module">
 import * as WebIFC from "web-ifc";
 import { creerScene } from "./rendu-core.js";
@@ -190,6 +213,7 @@ function materiau(e, mode, cles) {
   const ifcMat = { couleur: hex(e.rgba), metal: 0.1, rugosite: 0.7, opacite: e.rgba[3], matiere: null };
   if (mode === "ifc") return { ...ifcMat, metal: acier ? 0.45 : 0.1, rugosite: acier ? 0.5 : 0.7, matiere: effet };
   if (!acier) return ifcMat;
+  if (mode === "perso") return texCourante ? { couleur: "#ffffff", metal: 0.3, rugosite: 0.5, opacite: 1, matiere: null, tex: texCourante } : { couleur: "#9aa0a6", metal: 0.3, rugosite: 0.5, opacite: 1, matiere: "peinture" };
   if (MATIERES_ACIER.includes(mode)) return { couleur: (mode === "peinture" || mode === "thermo") ? $("ral").value : "#ffffff", metal: 0.3, rugosite: 0.5, opacite: 1, matiere: mode };
   const k = mode === "profil" ? (e.prof || "— profil inconnu") : e.type.replace(/^IFC/, "Ifc");
   return { couleur: k.startsWith("—") ? "#B0B0B0" : cles.get(k), metal: 0.3, rugosite: 0.5, opacite: 1, matiere: effet };
@@ -207,14 +231,14 @@ function appliquer(recadrer) {
   // Regroupement par matériau → un maillage fusionné par teinte
   const groupes = new Map();
   elements.forEach(e => {
-    const m = materiau(e, mode, cles), k = [m.couleur, m.metal, m.rugosite, m.opacite, m.matiere].join("|");
+    const m = materiau(e, mode, cles), k = [m.couleur, m.metal, m.rugosite, m.opacite, m.matiere, m.tex ? m.tex.id + m.tex.echelle + m.tex.metal + m.tex.rugo + m.tex.teinte : ""].join("|");
     if (!groupes.has(k)) groupes.set(k, { ...m, parts: [], nv: 0, ni: 0 });
     const g = groupes.get(k); g.parts.push(e); g.nv += e.pos.length; g.ni += e.idx.length;
   });
   maillagesCourants = [...groupes.values()].map(g => {
     const positions = new Float32Array(g.nv), indices = new Uint32Array(g.ni); let ov = 0, oi = 0;
     g.parts.forEach(e => { positions.set(e.pos, ov); const base = ov / 3; for (let i = 0; i < e.idx.length; i++) indices[oi + i] = e.idx[i] + base; ov += e.pos.length; oi += e.idx.length; });
-    return { couleur: g.couleur, metal: g.metal, rugosite: g.rugosite, opacite: g.opacite, matiere: g.matiere, positions, indices };
+    return { couleur: g.couleur, metal: g.metal, rugosite: g.rugosite, opacite: g.opacite, matiere: g.matiere, tex: g.tex || null, positions, indices };
   });
   vue.setMaillages(maillagesCourants, recadrer);
   if (recadrer) vue.setSoleil(+$("az").value, +$("haut").value);
@@ -252,7 +276,7 @@ async function exporterHtml() {
     ]);
     const esc = t => t.replace(/<\/script/gi, "<\\/script");
     const donnees = { titre: nomIfc, date: new Date().toLocaleDateString("fr-FR"), silhouette: $("silh").checked, ombres: $("ombres").checked, az: +$("az").value, haut: +$("haut").value, expo: +$("expo").value / 100,
-      maillages: maillagesCourants.map(m => ({ couleur: m.couleur, metal: m.metal, rugosite: m.rugosite, opacite: m.opacite, matiere: m.matiere || null, p: b64(m.positions), i: b64(m.indices) })) };
+      maillages: maillagesCourants.map(m => ({ couleur: m.couleur, metal: m.metal, rugosite: m.rugosite, opacite: m.opacite, matiere: m.matiere || null, tex: m.tex || null, p: b64(m.positions), i: b64(m.indices) })) };
     const page = `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${nomIfc.replace(/</g, "&lt;")} — Visite 3D BC MétalNord</title>
@@ -289,7 +313,7 @@ const { creerScene } = await import(url(coeur));
 const D = JSON.parse(src("donnees"));
 const bin = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
 const v = creerScene(document.getElementById("v"), { silhouette: D.silhouette, surSortieVisite: () => { document.getElementById("viseur").style.display = "none"; } });
-v.setMaillages(D.maillages.map(m => ({ couleur: m.couleur, metal: m.metal, rugosite: m.rugosite, opacite: m.opacite, matiere: m.matiere, positions: bin(m.p, Float32Array), indices: bin(m.i, Uint32Array) })));
+v.setMaillages(D.maillages.map(m => ({ couleur: m.couleur, metal: m.metal, rugosite: m.rugosite, opacite: m.opacite, matiere: m.matiere, tex: m.tex, positions: bin(m.p, Float32Array), indices: bin(m.i, Uint32Array) })));
 v.setOmbres(D.ombres); v.setSoleil(D.az, D.haut); v.setExposition(D.expo);
 document.getElementById("att").remove();
 document.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => v.vue(b.dataset.vue));
@@ -301,6 +325,99 @@ document.getElementById("bEcran").onclick = () => document.fullscreenElement ? d
   } catch (e) { console.error(e); alert("Export impossible : " + (e.message || e)); }
   finally { btn.disabled = false; btn.textContent = lib; }
 }
+
+
+// ------------------------------------------------------------ textures importées & bibliothèque (IndexedDB)
+let texCourante = null, texEdition = null;
+const BDD = new Promise((ok, ko) => { const r = indexedDB.open("bcmn-textures", 1); r.onupgradeneeded = () => r.result.createObjectStore("tex", { keyPath: "id" }); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+const bdd = async (mode, fn) => { const db = await BDD; return new Promise((ok, ko) => { const t = db.transaction("tex", mode), st = t.objectStore("tex"), r = fn(st); t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error); }); };
+const listerTex = () => bdd("readonly", st => st.getAll());
+async function rafraichirBiblio(sel) {
+  const l = (await listerTex()) || [];
+  $("biblio").innerHTML = '<option value="">— Ma bibliothèque (' + l.length + ') —</option>' + l.sort((a, b) => a.nom.localeCompare(b.nom, "fr")).map(t => `<option value="${t.id}">${t.nom.replace(/</g, "&lt;")}</option>`).join("");
+  if (sel) $("biblio").value = sel;
+}
+/** Image → dataURL redimensionnée (1024 px maxi) pour garder une page HTML légère */
+function reduire(src, max = 1024, type = "image/jpeg") {
+  return new Promise((ok, ko) => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement("canvas");
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL(type, 0.9)); }; im.onerror = ko; im.src = src; });
+}
+const lireURL = blob => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); });
+/** Rôle d'une carte d'après les DERNIERS mots du nom (ex. « Metal032_2K_Color.jpg », « rusty_metal_rough_1k.jpg ») */
+function role(nom) {
+  const mots = nom.toLowerCase().replace(/\.(jpe?g|png|webp)$/, "").split(/[_\-\s.]+/).filter(m => m && !/^\d+k$/.test(m) && !/^(jpg|png|jpeg|webp)$/.test(m));
+  const regles = [
+    [/^(disp|displacement|height|ao|ambientocclusion|occlusion|opacity|preview|thumb|arm|bump)$/, null],
+    [/^(normaldx|nor_dx|nordx)$/, "normalDX"], [/^(normal|normalgl|norgl|nor|nrm|nor_gl)$/, "normal"],
+    [/^(rough|roughness)$/, "rough"], [/^(metal|metalness|metallic)$/, "metalMap"],
+    [/^(color|colour|diff|diffuse|albedo|basecolor|base|col)$/, "map"]
+  ];
+  for (let k = mots.length - 1; k >= Math.max(0, mots.length - 3); k--) {
+    if (mots[k] === "gl" || mots[k] === "dx") { const prec = mots[k - 1]; if (prec && /^(nor|normal)$/.test(prec)) return mots[k] === "dx" ? "normalDX" : "normal"; continue; }
+    for (const [rx, r] of regles) if (rx.test(mots[k])) return r;
+  }
+  return "map?";
+}
+async function importerTextures(fichiers) {
+  let entrees = [];
+  for (const f of fichiers) {
+    if (/\.zip$/i.test(f.name)) {
+      if (typeof JSZip === "undefined") { alert("Lecture des ZIP indisponible (réseau). Sélectionnez les images directement."); return; }
+      const z = await JSZip.loadAsync(f);
+      for (const nom of Object.keys(z.files)) if (/\.(jpe?g|png|webp)$/i.test(nom) && !z.files[nom].dir) entrees.push({ nom: nom.split("/").pop(), blob: await z.files[nom].async("blob") });
+    } else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name)) entrees.push({ nom: f.name, blob: f });
+  }
+  if (!entrees.length) { alert("Aucune image trouvée."); return; }
+  // Si plusieurs résolutions dans le ZIP, garder la plus légère par rôle
+  const parRole = {};
+  entrees.forEach(e => { const r = role(e.nom); if (!r) return; const k = r === "map?" ? "map?" : r; if (!parRole[k] || e.blob.size < parRole[k].blob.size) parRole[k] = e; });
+  const couleur = parRole.map || parRole["map?"];
+  if (!couleur) { alert("Pas d'image de couleur (diffuse / albedo / color) dans la sélection."); return; }
+  const t = { id: "tex_" + Date.now().toString(36), nom: couleur.nom.replace(/\.(jpe?g|png|webp)$/i, "").replace(/[_-](color|diff|diffuse|albedo|basecolor|col)\b.*$/i, "").replace(/[_-]?\d+k\b.*$/i, "") || "Texture",
+    echelle: 1, metal: 0.3, rugo: 0.6, teinte: null, dx: false };
+  etat("Préparation de la texture…");
+  t.map = await reduire(await lireURL(couleur.blob));
+  const n = parRole.normal || parRole.normalDX;
+  if (n) { t.normal = await reduire(await lireURL(n.blob), 1024, "image/png"); t.dx = !parRole.normal; }
+  if (parRole.rough) t.rough = await reduire(await lireURL(parRole.rough.blob));
+  if (parRole.metalMap) t.metalMap = await reduire(await lireURL(parRole.metalMap.blob));
+  editer(t, false);
+  appliquerTex();
+}
+function etat(t) { $("nomFichier").dataset.etat = t; }
+function editer(t, enregistree) {
+  texEdition = { ...t }; $("texForm").style.display = "block";
+  $("texApercu").src = t.map; $("texNom").value = t.nom; $("texEchelle").value = t.echelle; $("texMetal").value = Math.round((t.metal ?? 0.3) * 100); $("texRugo").value = Math.round((t.rugo ?? 0.6) * 100);
+  $("texTeinteOn").checked = !!t.teinte; $("texTeinte").value = t.teinte || "#ffffff";
+  $("texCartes").innerHTML = "Cartes : couleur" + (t.normal ? " · normale" + (t.dx ? " (DX)" : "") : "") + (t.rough ? " · rugosité" : "") + (t.metalMap ? " · métal" : "") + (enregistree ? "<br>✔ dans la bibliothèque" : "<br>non enregistrée");
+  $("btnTexSuppr").disabled = !enregistree;
+}
+function lireForm() {
+  Object.assign(texEdition, { nom: $("texNom").value.trim() || "Texture", echelle: Math.max(0.05, +$("texEchelle").value || 1), metal: +$("texMetal").value / 100, rugo: +$("texRugo").value / 100, teinte: $("texTeinteOn").checked ? $("texTeinte").value : null });
+  return texEdition;
+}
+function appliquerTex() {
+  if (!texEdition) { alert("Importez d'abord une texture ou choisissez-en une dans la bibliothèque."); return; }
+  texCourante = { ...lireForm() }; delete texCourante.nom;
+  $("mode").value = "perso"; if (elements.length) appliquer(false);
+}
+async function sauverTex() {
+  if (!texEdition) { alert("Importez d'abord une texture."); return; }
+  const t = lireForm(); await bdd("readwrite", st => st.put(t)); await rafraichirBiblio(t.id); editer(t, true);
+}
+$("fichierTex").onchange = e => { const f = [...e.target.files]; if (f.length) importerTextures(f); e.target.value = ""; };
+$("biblio").onchange = async e => { if (!e.target.value) return; const t = await bdd("readonly", st => st.get(e.target.value)); if (t) { editer(t, true); appliquerTex(); } };
+$("btnTexAppliquer").onclick = appliquerTex;
+$("btnTexSauver").onclick = sauverTex;
+$("btnTexSuppr").onclick = async () => { if (!texEdition || !confirm("Retirer « " + texEdition.nom + " » de la bibliothèque ?")) return; await bdd("readwrite", st => st.delete(texEdition.id)); await rafraichirBiblio(); $("texForm").style.display = "none"; };
+["texEchelle", "texMetal", "texRugo", "texTeinte", "texTeinteOn"].forEach(id => $(id).addEventListener("change", () => { if ($("mode").value === "perso") appliquerTex(); }));
+$("btnBiblioExport").onclick = async () => { const l = await listerTex(); if (!l.length) { alert("Bibliothèque vide."); return; } telecharger(URL.createObjectURL(new Blob([JSON.stringify({ format: "bcmn-textures", textures: l })], { type: "application/json" })), "Bibliotheque_textures_BCMN.json"); };
+$("fichierBiblio").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { const j = JSON.parse(await f.text()); const l = j.textures || []; for (const t of l) await bdd("readwrite", st => st.put(t)); await rafraichirBiblio(); alert(l.length + " texture(s) importée(s)."); }
+  catch (x) { alert("Fichier de bibliothèque invalide."); }
+};
+rafraichirBiblio();
 
 // ------------------------------------------------------------ interface
 $("fichier").onchange = e => { const f = e.target.files[0]; if (f) chargerIfc(f); e.target.value = ""; };

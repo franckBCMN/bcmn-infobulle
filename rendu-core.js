@@ -88,6 +88,14 @@ function uvCubique(g, echelle) {
   }
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
 }
+/** Texture importée (image / jeu PBR) : { id, map, normal, rough, metalMap, echelle, metal, rugo, teinte, dx } en dataURL */
+const cachePerso = {};
+const chargeur = new THREE.TextureLoader();
+function texturePerso(t) {
+  if (cachePerso[t.id]) return cachePerso[t.id];
+  const charge = (url, srgb) => { if (!url) return null; const x = chargeur.load(url); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; if (srgb) x.colorSpace = THREE.SRGBColorSpace; return x; };
+  return (cachePerso[t.id] = { map: charge(t.map, true), normal: charge(t.normal), rough: charge(t.rough), metal: charge(t.metalMap) });
+}
 export const LISTE_MATIERES = Object.fromEntries(Object.entries(MATIERES).map(([k, v]) => [k, v.lib]));
 
 export function creerScene(conteneur, opts = {}) {
@@ -181,7 +189,15 @@ export function creerScene(conteneur, opts = {}) {
       g.computeVertexNormals();
       const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(l.couleur), metalness: l.metal ?? 0.5, roughness: l.rugosite ?? 0.5,
         transparent: (l.opacite ?? 1) < 1, opacity: l.opacite ?? 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-      if (l.matiere && MATIERES[l.matiere]) {
+      if (l.tex && l.tex.map) {
+        const t = texturePerso(l.tex);
+        uvCubique(g, l.tex.echelle || 1);
+        mat.map = t.map; mat.color.set(l.tex.teinte || "#ffffff");
+        if (t.normal) { mat.normalMap = t.normal; if (l.tex.dx) mat.normalScale.set(1, -1); }
+        if (t.rough) { mat.roughnessMap = t.rough; mat.roughness = 1; } else mat.roughness = l.tex.rugo ?? 0.6;
+        if (t.metal) { mat.metalnessMap = t.metal; mat.metalness = 1; } else mat.metalness = l.tex.metal ?? 0.3;
+        mat.needsUpdate = true;
+      } else if (l.matiere && MATIERES[l.matiere]) {
         const t = texturesMatiere(l.matiere);
         uvCubique(g, t.echelle);
         mat.map = t.map; mat.roughnessMap = t.rough; mat.bumpMap = t.rough; mat.bumpScale = t.bump * 1000;
