@@ -215,7 +215,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <img src="../logo-bcmn.png" alt="BC MétalNord">
   <div class="titres">
     <div class="app">Chantier</div>
-    <div class="affaire"><span id="hl" title="Connexion"></span><span id="nomAffaire">Aucune maquette</span></div>
+    <div class="affaire"><span id="hl" title="Connexion"></span><span id="nomAffaire">Aucune maquette</span> <button id="badgeSync" style="font-size:12px;font-weight:800;padding:0 4px"></button></div>
   </div>
   <button class="rond" id="btnMenu" aria-label="Menu">⋮</button>
 </header>
@@ -334,6 +334,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <p class="sous">La maquette IFC de l'affaire, dans la poche. Fonctionne aussi sans réseau.</p>
   <label class="gros blanc">📂 Ouvrir une maquette IFC<input type="file" id="fichier" accept=".ifc,.IFC,application/octet-stream,application/x-step" hidden></label>
   <button class="gros verre" id="btnDemo">▶ Essayer avec la démo</button>
+  <div id="blocAffaires" class="cache"><h3>Affaires Trimble Connect</h3><div class="liste" id="affaires"></div></div>
   <div id="blocRecents" class="cache"><h3>Maquettes sur ce téléphone</h3><div class="liste" id="recents"></div></div>
   <h3>Ce que fait l'application</h3>
   <div class="fonctions">
@@ -345,7 +346,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     <div><b>Échanges</b>CSV et rapport pour le BE</div>
   </div>
   <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
-  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.2</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.0</div>
 </section>
 
 <div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
@@ -356,8 +357,9 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <button id="mAccueil">🏠 Maquettes du téléphone</button>
   <button id="mInstaller" class="cache">📲 Installer sur l'écran d'accueil</button>
   <button id="mIos" class="cache">📲 Ajouter à l'écran d'accueil (iPhone)</button>
+  <button id="mTrimble">🔗 Trimble Connect</button>
   <button id="mAide">❓ Mode d'emploi</button>
-  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v1.2</div>
+  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.0</div>
 </div></div>
 
 <div id="dlg"><div class="boite" id="dlgBoite"></div></div>
@@ -410,7 +412,7 @@ const DB = (() => { let p = null; const ouvrir = () => p || (p = new Promise((ok
   return { get: (st, k) => tx(st, "readonly", s => s.get(k)), put: (st, v, k) => tx(st, "readwrite", s => k === undefined ? s.put(v) : s.put(v, k)), del: (st, k) => tx(st, "readwrite", s => s.delete(k)),
     all: st => tx(st, "readonly", s => s.getAll()), parModele: m => tx("notes", "readonly", s => s.index("modele").getAll(m)) };
 })();
-async function sauver() { try { await DB.put("donnees", { av, liv, j: journal.slice(-3000), planning, maj: new Date().toISOString() }, nomModele); } catch (e) { console.warn(e); } }
+async function sauver() { try { horodater(); await DB.put("donnees", { av, liv, j: journal.slice(-3000), planning, stamps, dernier, notesSuppr, planningTs, maj: new Date().toISOString() }, cle()); if (!fusionEnCours) syncPlusTard(); } catch (e) { console.warn(e); } }
 async function sauverAnnuaire() { try { await DB.put("donnees", { contacts: annuaire }, "__annuaire"); } catch (e) { console.warn(e); } }
 
 // ===================================================================== 3D
@@ -629,14 +631,16 @@ async function chargerModele(nom, buffer, garder = true) {
     const parRep = {}; [...assemblages.values()].sort((a, b) => trin(a.guid, b.guid)).forEach(A => (parRep[A.rep] = parRep[A.rep] || []).push(A));
     Object.values(parRep).forEach(l => l.forEach((A, i) => { A.n = i + 1; A.nb = l.length; }));
 
-    nomModele = nom; $("nomAffaire").textContent = nom.replace(/\.ifc$/i, "");
+    nomModele = nom; $("nomAffaire").textContent = affaireCourante && affaireCourante.nom ? affaireCourante.nom : nom.replace(/\.ifc$/i, ""); etatSync.dossierId = null; majBadge();
     isole = null; selection = null; rapide = null; $("rapide").style.display = "none"; $("btnToutAfficher").classList.add("cache");
     prog("Affichage…", 92); await pause();
     construireMaillage();
-    const d = await DB.get("donnees", nomModele).catch(() => null); av = (d && d.av) || {}; liv = (d && d.liv) || {}; journal = (d && d.j) || []; planning = (d && d.planning) || { taches: [], ouvres: true };
-    notes = await DB.parModele(nomModele).catch(() => []) || [];
+    const d = await DB.get("donnees", cle()).catch(() => null); av = (d && d.av) || {}; liv = (d && d.liv) || {}; journal = (d && d.j) || []; planning = (d && d.planning) || { taches: [], ouvres: true };
+    stamps = (d && d.stamps) || {}; dernier = (d && d.dernier) || {}; notesSuppr = (d && d.notesSuppr) || {}; planningTs = (d && d.planningTs) || 0;
+    notes = await DB.parModele(cle()).catch(() => []) || [];
+    for (const n of notes) if (!n.uid) { n.uid = uid(); n.maj = Date.parse(n.date) || Date.now(); DB.put("notes", n).catch(() => {}); }
     peindre(); vueType("iso"); anim.d = 1;
-    if (garder) DB.put("modeles", { nom, taille: buffer.byteLength, date: new Date().toISOString(), buf: buffer }, nom).catch(e => toast("Maquette non gardée hors ligne (mémoire pleine ?)"));
+    if (garder) DB.put("modeles", { nom, taille: buffer.byteLength, date: new Date().toISOString(), buf: buffer, affaire: affaireCourante }, nom).catch(e => toast("Maquette non gardée hors ligne (mémoire pleine ?)"));
     $("accueil").style.display = "none"; activerOnglets(true); ouvrirPanneau("vue");
     const sansPoids = elements.filter(e => e.kgEst).length, sansNuance = elements.filter(e => e.nuanceDef).length;
     toast(`${elements.length} pièces · ${assemblages.size} repères` + (sansPoids ? ` · ${sansPoids} poids estimés ≈` : "") + (sansNuance ? ` · ${sansNuance} sans nuance` : ""), null, 4200);
@@ -721,7 +725,8 @@ function afficherFiche() {
     <label class="interrupteur"><input type="checkbox" id="fRecu" ${recu(A) ? "checked" : ""}> Colis ${esc(A.rep)}${A.nb > 1 ? " " + A.n + "/" + A.nb : ""} reçu sur chantier</label>
     <h3>Problèmes, photos et remarques ${mesNotes.length ? "(" + mesNotes.length + ")" : ""}</h3>
     <div class="notes" id="fNotes">${mesNotes.map(n => `<div class="note ${n.probleme ? "pb" + (n.ouvert ? "" : " leve") : n.demande ? "dem" + (n.ouvert ? "" : " leve") : ""}">${n.photo ? `<img data-nid="${n.id}" alt="">` : ""}<div>${n.probleme ? `<span class="etat">${n.ouvert ? "⚠ Problème" : "✓ Levé"}</span>` : n.demande ? `<span class="etat">${n.urgent && n.ouvert ? "🔴 " : ""}✉ ${esc(n.num)} ${n.ouvert ? esc(n.type) : "· close"}</span>` : ""}${esc(n.texte || "(photo)")}
-      <small>${esc(n.date.slice(0, 16).replace("T", " "))}${n.reps && n.reps.length > 1 ? " · " + n.reps.length + " repères" : ""}${n.leveLe ? " · levé le " + esc(n.leveLe) : ""}</small>
+      <small>${esc(n.date.slice(0, 16).replace("T", " "))}${n.reps && n.reps.length > 1 ? " · " + n.reps.length + " repères" : ""}${n.leveLe ? " · levé le " + esc(n.leveLe) : ""}${n.auteur ? " · " + esc(n.auteur) : ""}</small>
+      ${n.reponse ? `<div style="margin-top:6px;padding:7px 9px;background:#fff;border-radius:9px;font-size:13.5px"><b style="color:var(--baudin)">Réponse du BE${n.reponduPar ? " (" + esc(n.reponduPar) + ")" : ""} :</b> ${esc(n.reponse)}</div>` : ""}
       ${n.probleme || n.demande ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="btn contour" style="min-height:34px;padding:4px 10px;font-size:12.5px" data-lever="${n.id}">${n.ouvert ? (n.demande ? "✓ Clore" : "✓ Lever") : "↺ Rouvrir"}</button><button class="btn contour" style="min-height:34px;padding:4px 10px;font-size:12.5px" data-prev="${n.id}">📣 Prévenir</button></div>` : ""}</div>
       <button data-suppr="${n.id}" aria-label="Supprimer">🗑</button></div>`).join("")}</div>
     <div class="actions">
@@ -737,10 +742,10 @@ function afficherFiche() {
   $("fIsoler").onclick = () => isoler(e.A.parts);
   $("fPb").onclick = () => editerProbleme(A.parts.length > 1 && granu !== "piece" ? A.parts : [e]);
   $("fDem").onclick = () => editerDemande(A.parts.length > 1 && granu !== "piece" ? A.parts : [e]);
-  $("fCorps").querySelectorAll("[data-lever]").forEach(b => b.onclick = async () => { const n = notes.find(x => x.id === +b.dataset.lever); n.ouvert = !n.ouvert; n.leveLe = n.ouvert ? null : aujourdhui();
+  $("fCorps").querySelectorAll("[data-lever]").forEach(b => b.onclick = async () => { const n = notes.find(x => x.id === +b.dataset.lever); n.ouvert = !n.ouvert; n.leveLe = n.ouvert ? null : aujourdhui(); n.maj = Date.now();
     await DB.put("notes", n); journaliser(n.demande ? (n.ouvert ? "demande" : "close") : (n.ouvert ? "probleme" : "leve"), null, cibleNoteParts(n), n.demande ? n.num + " " + (n.objet || n.texte) : n.texte); sauver(); peindre(); afficherFiche(); toast(n.ouvert ? "Problème rouvert" : "Problème levé", null); });
   $("fCorps").querySelectorAll("[data-prev]").forEach(b => b.onclick = () => { const n = notes.find(x => x.id === +b.dataset.prev); n.demande ? prevenir("demande", messageDemande(n), n.photo) : prevenir("probleme", messageProbleme(n), n.photo); });
-  $("fCorps").querySelectorAll("[data-suppr]").forEach(b => b.onclick = async () => { if (!confirm("Supprimer cette photo / remarque ?")) return; await DB.del("notes", +b.dataset.suppr); notes = notes.filter(n => n.id !== +b.dataset.suppr); afficherFiche(); });
+  $("fCorps").querySelectorAll("[data-suppr]").forEach(b => b.onclick = async () => { if (!confirm("Supprimer cette photo / remarque ?")) return; const nx = notes.find(n => n.id === +b.dataset.suppr); if (nx && nx.uid) notesSuppr[nx.uid] = Date.now(); await DB.del("notes", +b.dataset.suppr); notes = notes.filter(n => n.id !== +b.dataset.suppr); sauver(); afficherFiche(); });
 }
 
 // ===================================================================== statuts / livraison (avec « Annuler »)
@@ -838,7 +843,7 @@ function editerProbleme(parts) {
   $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
   $("dOk").onclick = async () => {
     const texte = $("dTexte").value.trim(); if (!texte) { $("dTexte").focus(); $("dTexte").style.borderColor = "var(--rouge)"; return; }
-    const n = { modele: nomModele, probleme: true, ouvert: true, guids: parts.map(e => e.guid), reps: A.map(a => a.rep), guid: parts[0].guid, aguid: A[0].guid,
+    const n = { modele: cle(), uid: uid(), maj: Date.now(), auteur: tid && tid.user ? tid.user.nom : "", probleme: true, ouvert: true, guids: parts.map(e => e.guid), reps: A.map(a => a.rep), guid: parts[0].guid, aguid: A[0].guid,
       rep: A.length === 1 ? A[0].rep : `${A[0].rep} … (${A.length} repères)`, pm: parts.length === 1 ? parts[0].pm : "", prof: [...new Set(parts.map(e => e.prof).filter(Boolean))].slice(0, 4).join(" + "),
       date: new Date().toISOString(), texte, photo: photoPbBlob };
     try { n.id = await DB.put("notes", n); notes.push(n); } catch (er) { return alert("Enregistrement impossible : " + er.message); }
@@ -850,7 +855,7 @@ function editerProbleme(parts) {
   };
 }
 $("photoPb").onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { photoPbBlob = await compresser(f); const i = $("dApercu"); if (i) { i.src = URL.createObjectURL(photoPbBlob); i.style.display = "block"; } } catch (e) { alert("Photo illisible : " + e.message); } };
-const affaire = () => nomModele.replace(/\.ifc$/i, "");
+const affaire = () => affaireCourante && affaireCourante.nom ? affaireCourante.nom : nomModele.replace(/\.ifc$/i, "");
 const dateFr = iso => new Date(iso).toLocaleDateString("fr-FR") + " à " + new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 function listeReps(l, max = 30) { const u = [...new Set(l)].sort(trin); return u.slice(0, max).join(", ") + (u.length > max ? ` + ${u.length - max} autres` : ""); }
 function messageProbleme(n) {
@@ -1001,7 +1006,7 @@ function editerDemande(parts) {
   $("dOk").onclick = async () => {
     const objet = $("dObjet").value.trim(), texte = $("dTexte").value.trim();
     if (!objet && !texte) { $("dObjet").focus(); $("dObjet").style.borderColor = "var(--rouge)"; return; }
-    const n = { modele: nomModele, demande: true, ouvert: true, num, type: $("dType").value, objet, urgent: $("dUrgent").checked,
+    const n = { modele: cle(), uid: uid(), maj: Date.now(), auteur: tid && tid.user ? tid.user.nom : "", demande: true, ouvert: true, num, type: $("dType").value, objet, urgent: $("dUrgent").checked,
       guids: parts.map(e => e.guid), reps: A.map(a => a.rep), guid: parts[0].guid, aguid: A[0].guid,
       rep: A.length === 1 ? A[0].rep : `${A[0].rep} … (${A.length} repères)`, pm: parts.length === 1 ? parts[0].pm : "", prof: [...new Set(parts.map(e => e.prof).filter(Boolean))].slice(0, 4).join(" + "),
       date: new Date().toISOString(), texte: (objet ? objet + (texte ? " — " : "") : "") + texte, detail: texte, photo: photoPbBlob };
@@ -1143,7 +1148,7 @@ function editerPlanning() {
       planning.taches = phases.map(p => { const deb = t; let n = 1; while (n < 5) { t += J; if (ouvre(t)) n++; } const fin = t; t += J; while (!ouvre(t)) t += J; return { nom: "Montage phase " + p, phase: p, debut: sJ(deb), fin: sJ(fin), t: 0 }; }); rendre(); };
     $("plImport").onchange = async ev => { const f = ev.target.files[0]; if (!f) return; const n = importerPlanning(await f.text()); toast(`${n} tâche(s) importée(s)`); rendre(); };
     $("plExport").onclick = () => telecharger(new Blob([csv([["tâche", "phase", "début", "fin", "tonnage (t)"], ...planning.taches.map(t => [t.nom, t.phase, t.debut, t.fin, nf(kgTache(t) / 1000, 2)])])], { type: "text/csv;charset=utf-8" }), `Planning_${base()}.csv`);
-    $("dAnnuler").onclick = async () => { const d = await DB.get("donnees", nomModele).catch(() => null); planning = (d && d.planning) || { taches: [], ouvres: true }; $("dlg").style.display = "none"; };
+    $("dAnnuler").onclick = async () => { const d = await DB.get("donnees", cle()).catch(() => null); planning = (d && d.planning) || { taches: [], ouvres: true }; $("dlg").style.display = "none"; };
     $("plOk").onclick = async () => { await sauver(); $("dlg").style.display = "none"; majPlanning(); toast("Planning enregistré"); };
   };
   $("dlg").style.display = "flex"; rendre();
@@ -1161,6 +1166,281 @@ function importerPlanning(txt) {
 }
 
 $("btnPlanning").onclick = editerPlanning;
+
+// =====================================================================
+//  NIVEAU 2 — Trimble Connect : connexion Trimble ID (PKCE) + synchronisation
+//  Chaque téléphone écrit SON fichier « saisies_<utilisateur>_<appareil>.json » dans le dossier
+//  « BCMN Chantier » du projet ; tout le monde lit tous les fichiers et fusionne (la saisie la plus récente gagne).
+//  Les photos sont déposées à côté (photo_<uid>.jpg). L'extension (BE) lit et écrit le même dossier.
+// =====================================================================
+// À compléter après l'enregistrement de l'application chez Trimble (voir la notice) — ou dans Menu › Trimble Connect › Réglages
+const TRIMBLE_ID = { clientId: "", appName: "" };
+const TID = { authorize: "https://id.trimble.com/oauth/authorize", token: "https://id.trimble.com/oauth/token", userinfo: "https://id.trimble.com/oauth/userinfo" };
+const HOTES_TC = { northAmerica: "https://app.connect.trimble.com", europe: "https://app21.connect.trimble.com", unitedKingdom: "https://app22.connect.trimble.com", asiaPacific: "https://app31.connect.trimble.com", australia: "https://app32.connect.trimble.com" };
+const ALIAS_REGION = { na: "northAmerica", us: "northAmerica", northamerica: "northAmerica", eu: "europe", europe: "europe", uk: "unitedKingdom", gb: "unitedKingdom", unitedkingdom: "unitedKingdom", ap: "asiaPacific", asia: "asiaPacific", asiapacific: "asiaPacific", au: "australia", australia: "australia" };
+const normRegion = r => ALIAS_REGION[String(r || "").toLowerCase().replace(/[\s_-]/g, "")] || "europe";
+const DOSSIER_SYNC = "BCMN Chantier";
+let affaireCourante = null;            // { projectId, region, nom, ifcId, ifcNom }
+let tid = null;                        // { access, refresh, exp, user:{nom,email} }
+let etatSync = { etat: "off", derniere: null, erreur: "", dossierId: null };
+let stamps = {}, dernier = {}, notesSuppr = {}, planningTs = 0, fusionEnCours = false;
+const appareil = (() => { try { let d = localStorage.getItem("bcmn-appareil"); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem("bcmn-appareil", d); } return d; } catch (e) { return "app" + Math.random().toString(36).slice(2, 8); } })();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const cle = () => affaireCourante ? "tc:" + affaireCourante.projectId : nomModele;
+function configTID() { let c = {}; try { c = JSON.parse(localStorage.getItem("bcmn-tid-config") || "{}"); } catch (e) {} return { clientId: (c.clientId || TRIMBLE_ID.clientId || "").trim(), appName: (c.appName || TRIMBLE_ID.appName || "").trim() }; }
+const tidConfigure = () => { const c = configTID(); return !!(c.clientId && c.appName); };
+const urlRetour = () => location.origin + location.pathname;
+
+// ---------------------------------------------------------------- horodatage des saisies (pour la fusion)
+function horodater() {
+  if (fusionEnCours) return;
+  const now = Date.now(), vus = new Set();
+  for (const [p, o] of [["av", av], ["liv", liv]]) for (const k in o) { const key = p + ":" + k, j = JSON.stringify(o[k]); vus.add(key); if (dernier[key] !== j) { dernier[key] = j; stamps[key] = now; } }
+  for (const key in dernier) if (!vus.has(key)) { delete dernier[key]; stamps[key] = now; }
+  const pj = JSON.stringify(planning); if (dernier.__planning !== pj) { if (dernier.__planning !== undefined) planningTs = now; dernier.__planning = pj; }
+}
+
+// ---------------------------------------------------------------- connexion Trimble ID (Authorization Code + PKCE)
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function seConnecter() {
+  const c = configTID(); if (!c.clientId) { reglagesTrimble(); return; }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48))), state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  sessionStorage.setItem("bcmn-pkce", JSON.stringify({ verifier, state, affaire: affaireCourante }));
+  const p = new URLSearchParams({ response_type: "code", client_id: c.clientId, redirect_uri: urlRetour(), scope: "openid " + c.appName, state, code_challenge: challenge, code_challenge_method: "S256" });
+  location.href = TID.authorize + "?" + p.toString();
+}
+async function finConnexion() {
+  const q = new URLSearchParams(location.search); if (!q.get("code") && !q.get("error")) return false;
+  let s = {}; try { s = JSON.parse(sessionStorage.getItem("bcmn-pkce") || "{}"); } catch (e) {}
+  history.replaceState(null, "", urlRetour());
+  if (q.get("error")) { alert("Connexion Trimble refusée : " + (q.get("error_description") || q.get("error"))); return false; }
+  if (!s.state || s.state !== q.get("state")) { alert("Connexion Trimble interrompue (jeton de sécurité différent). Recommencez."); return false; }
+  sessionStorage.removeItem("bcmn-pkce");
+  const c = configTID();
+  const r = await fetch(TID.token, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: urlRetour(), client_id: c.clientId, code_verifier: s.verifier }) });
+  if (!r.ok) { alert("Connexion Trimble impossible (" + r.status + ")."); return false; }
+  await memoriserJetons(await r.json());
+  if (s.affaire) { affaireCourante = s.affaire; await memoriserAffaire(s.affaire); }
+  return true;
+}
+async function memoriserJetons(d) {
+  tid = { access: d.access_token, refresh: d.refresh_token || (tid && tid.refresh) || "", exp: Date.now() + (+d.expires_in || 3600) * 1000, user: (tid && tid.user) || null };
+  try { const r = await fetch(TID.userinfo, { headers: { Authorization: "Bearer " + tid.access } }); if (r.ok) { const u = await r.json(); tid.user = { nom: [u.given_name, u.family_name].filter(Boolean).join(" ") || u.name || u.email || "", email: u.email || "" }; } } catch (e) {}
+  await DB.put("donnees", tid, "__tid");
+}
+async function jetonTC() {
+  if (!tid) tid = await DB.get("donnees", "__tid").catch(() => null);
+  if (!tid || !tid.access) throw Object.assign(new Error("non connecté à Trimble"), { code: "NOAUTH" });
+  if (Date.now() < tid.exp - 60000) return tid.access;
+  if (!tid.refresh) throw Object.assign(new Error("session Trimble expirée"), { code: "NOAUTH" });
+  // le jeton de rafraîchissement est à usage unique : on garde le nouveau
+  const r = await fetch(TID.token, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tid.refresh, client_id: configTID().clientId }) });
+  if (!r.ok) { tid = null; await DB.del("donnees", "__tid"); throw Object.assign(new Error("session Trimble expirée"), { code: "NOAUTH" }); }
+  await memoriserJetons(await r.json()); return tid.access;
+}
+async function seDeconnecter() { tid = null; await DB.del("donnees", "__tid").catch(() => {}); etatSync.etat = "off"; majBadge(); }
+
+// ---------------------------------------------------------------- appels à l'API Trimble Connect
+async function tc(chemin, opts = {}) {
+  const base = HOTES_TC[normRegion(affaireCourante && affaireCourante.region)] + "/tc/api/2.0";
+  const r = await fetch(base + chemin, { method: opts.method || "GET", headers: { Authorization: "Bearer " + await jetonTC(), Accept: "application/json", ...(opts.body ? { "Content-Type": "application/json" } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (r.status === 401) { tid = null; await DB.del("donnees", "__tid").catch(() => {}); throw Object.assign(new Error("session Trimble expirée"), { code: "NOAUTH" }); }
+  if (!r.ok) throw Object.assign(new Error(`Trimble Connect ${r.status} sur ${chemin.split("?")[0]}`), { code: r.status });
+  const t = await r.text(); return t ? JSON.parse(t) : {};
+}
+const liste = d => Array.isArray(d) ? d : (d && (d.items || d.data || d.contents)) || [];
+const normItem = x => ({ id: x.id || x.fileId, nom: x.name || x.nm || "", type: String(x.type || x.tp || "").toUpperCase(), vid: x.versionId || x.vid || x.modifiedOn || "", parent: x.parentId || x.pid || "" });
+async function dossierSync() {
+  if (etatSync.dossierId) return etatSync.dossierId;
+  const p = await tc(`/projects/${encodeURIComponent(affaireCourante.projectId)}`), racine = p.rootId || p.rootFolderId;
+  if (!racine) throw new Error("dossier racine du projet introuvable");
+  if (p.name && !affaireCourante.nom) affaireCourante.nom = p.name;
+  const items = liste(await tc(`/folders/${encodeURIComponent(racine)}/items`)).map(normItem);
+  let d = items.find(x => x.type === "FOLDER" && x.nom === DOSSIER_SYNC);
+  if (!d) { const c = await tc(`/folders`, { method: "POST", body: { name: DOSSIER_SYNC, parentId: racine } }); d = { id: c.id }; }
+  return (etatSync.dossierId = d.id);
+}
+async function telechargerTC(fileId) {
+  const d = await tc(`/files/fs/${encodeURIComponent(fileId)}/downloadurl`), url = d.url || d.downloadUrl || d.signedUrl;
+  if (!url) throw new Error("adresse de téléchargement absente");
+  const r = await fetch(url); if (!r.ok) throw new Error("téléchargement refusé (" + r.status + ")"); return r.blob();
+}
+async function deposerTC(parentId, nom, blob) {
+  const d = await tc(`/files/fs/upload?parentId=${encodeURIComponent(parentId)}&parentType=FOLDER`, { method: "POST", body: { name: nom } });
+  const url = (d.contents && d.contents[0] && d.contents[0].url) || d.uploadUrl || d.url;
+  if (!url) throw new Error("adresse de dépôt absente");
+  const r = await fetch(url, { method: "PUT", body: blob }); if (!r.ok) throw new Error("dépôt refusé (" + r.status + ")");
+  if (d.uploadId && !d.contents) { try { await tc(`/files/fs/commit`, { method: "POST", body: { uploadId: d.uploadId } }); } catch (e) {} }
+}
+async function ifcDuProjet() {
+  const d = await tc(`/files/fs/snapshot?projectId=${encodeURIComponent(affaireCourante.projectId)}&objectTypes=FILE&maxItems=20000`);
+  return liste(d).map(normItem).filter(x => /\.ifc$/i.test(x.nom));
+}
+
+// ---------------------------------------------------------------- fusion
+const slugNom = s => String(s || "anonyme").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 30) || "anonyme";
+const monFichier = () => `saisies_${slugNom(tid && tid.user && (tid.user.nom || tid.user.email))}_${appareil}.json`;
+function etatLocal() {
+  horodater();
+  return { format: "bcmn-sync", version: 1, appareil, utilisateur: tid && tid.user, maj: new Date().toISOString(), modele: nomModele, av, liv, stamps,
+    notes: notes.map(n => ({ ...n, id: undefined, photo: undefined, aPhoto: !!(n.photo || n.photoNom), photoNom: n.photoNom || (n.photo ? `photo_${n.uid}.jpg` : "") })), notesSuppr,
+    planning, planningTs, journal: journal.slice(-3000) };
+}
+async function fusionner(sources) {
+  // sources : [{ av, liv, stamps, notes, notesSuppr, planning, planningTs, journal, utilisateur }]
+  let nouveautes = [];
+  fusionEnCours = true;
+  for (const p of ["av", "liv"]) {
+    const loc = p === "av" ? av : liv, cles = new Set(Object.keys(loc));
+    sources.forEach(s => { Object.keys(s[p] || {}).forEach(k => cles.add(k)); Object.keys(s.stamps || {}).filter(k => k.startsWith(p + ":")).forEach(k => cles.add(k.slice(p.length + 1))); });
+    for (const k of cles) {
+      const key = p + ":" + k; let gagnant = null, ts = stamps[key] || 0;
+      for (const s of sources) { const t = (s.stamps || {})[key] || 0; if (t > ts) { ts = t; gagnant = s; } }
+      if (!gagnant) continue;
+      const v = (gagnant[p] || {})[k];
+      if (v === undefined) delete loc[k]; else loc[k] = v;
+      stamps[key] = ts; if (v === undefined) delete dernier[key]; else dernier[key] = JSON.stringify(v);
+    }
+  }
+  for (const s of sources) Object.entries(s.notesSuppr || {}).forEach(([u, t]) => { if (!notesSuppr[u] || t > notesSuppr[u]) notesSuppr[u] = t; });
+  for (const s of sources) for (const rn of s.notes || []) {
+    if (!rn.uid || notesSuppr[rn.uid]) continue;
+    const ln = notes.find(n => n.uid === rn.uid);
+    if (!ln) { const n = { ...rn, modele: cle(), photo: null }; delete n.id; n.id = await DB.put("notes", n); notes.push(n); nouveautes.push(rn); continue; }
+    if ((rn.maj || 0) > (ln.maj || 0)) { const avant = ln.ouvert, rep = ln.reponse; Object.assign(ln, { ...rn, id: ln.id, photo: ln.photo, modele: cle() }); await DB.put("notes", ln); if (avant !== ln.ouvert || rep !== ln.reponse) nouveautes.push(ln); }
+  }
+  for (const u of Object.keys(notesSuppr)) { const n = notes.find(x => x.uid === u); if (n) { await DB.del("notes", n.id); notes = notes.filter(x => x !== n); } }
+  for (const s of sources) if ((s.planningTs || 0) > planningTs && s.planning) { planning = s.planning; planningTs = s.planningTs; dernier.__planning = JSON.stringify(planning); }
+  const vus = new Set(journal.map(j => j.d + j.t + (j.dev || "") + j.reps.join())); for (const s of sources) for (const j of s.journal || []) { const k = j.d + j.t + (j.dev || "") + (j.reps || []).join(); if (!vus.has(k)) { vus.add(k); journal.push(j); } }
+  journal.sort((a, b) => a.d.localeCompare(b.d));
+  fusionEnCours = false;
+  return nouveautes;
+}
+let syncEnCours = null, minuterieSync = null;
+function syncPlusTard(ms = 15000) { if (!affaireCourante || !tid) return; clearTimeout(minuterieSync); minuterieSync = setTimeout(() => synchroniser(true), ms); }
+async function synchroniser(silencieux) {
+  if (!affaireCourante) { if (!silencieux) toast("Maquette non rattachée à un projet Trimble Connect (flashez le QR projet)."); return; }
+  if (syncEnCours) return syncEnCours;
+  if (!navigator.onLine) { etatSync.etat = "horsligne"; majBadge(); return; }
+  syncEnCours = (async () => {
+    etatSync.etat = "encours"; majBadge();
+    try {
+      await jetonTC();
+      const dossier = await dossierSync(), items = liste(await tc(`/folders/${encodeURIComponent(dossier)}/items`)).map(normItem);
+      const cache = (await DB.get("donnees", "__sync:" + cle()).catch(() => null)) || { fichiers: {} }, sources = [];
+      for (const it of items.filter(x => /^saisies_.*\.json$/i.test(x.nom) && x.nom !== monFichier())) {
+        let c = cache.fichiers[it.nom];
+        if (!c || c.vid !== it.vid || !it.vid) { try { const d = JSON.parse(await (await telechargerTC(it.id)).text()); if (d && d.format === "bcmn-sync") { c = { vid: it.vid, data: d }; cache.fichiers[it.nom] = c; } } catch (e) { console.warn("fichier illisible", it.nom, e); } }
+        if (c) sources.push(c.data);
+      }
+      const nouv = await fusionner(sources);
+      // photos des autres : téléchargées si absentes (20 par passage)
+      let k = 0; for (const n of notes.filter(n => n.aPhoto && !n.photo && n.photoNom)) { const it = items.find(x => x.nom === n.photoNom); if (!it || k++ >= 20) continue; try { n.photo = await telechargerTC(it.id); await DB.put("notes", n); } catch (e) {} }
+      // mes photos pas encore déposées
+      for (const n of notes.filter(n => n.photo && !n.photoEnvoyee)) { n.photoNom = n.photoNom || `photo_${n.uid}.jpg`; if (!items.some(x => x.nom === n.photoNom)) await deposerTC(dossier, n.photoNom, n.photo); n.photoEnvoyee = true; await DB.put("notes", n); }
+      await deposerTC(dossier, monFichier(), new Blob([JSON.stringify(etatLocal())], { type: "application/json" }));
+      await DB.put("donnees", cache, "__sync:" + cle());
+      fusionEnCours = true; await sauver(); fusionEnCours = false;
+      peindre(); if (selection) afficherFiche();
+      etatSync = { ...etatSync, etat: "ok", derniere: new Date().toISOString(), erreur: "" };
+      if (nouv.length) toast(`☁ ${nouv.length} nouveauté(s) : ` + esc(nouv.slice(0, 3).map(n => (n.demande ? n.num + (n.reponse ? " répondue" : "") : n.probleme ? "problème " + n.rep : "remarque " + n.rep)).join(", ")), null, 6000);
+      else if (!silencieux) toast("☁ Synchronisé avec Trimble Connect");
+    } catch (e) {
+      console.warn(e); etatSync = { ...etatSync, etat: e.code === "NOAUTH" ? "noauth" : "erreur", erreur: e.message || String(e) };
+      if (!silencieux) toast(e.code === "NOAUTH" ? "Connectez-vous à Trimble (menu ⋮ › Trimble Connect)" : "Synchronisation impossible : " + esc(e.message), null, 5000);
+    } finally { majBadge(); syncEnCours = null; }
+  })();
+  return syncEnCours;
+}
+function majBadge() {
+  const b = $("badgeSync"); if (!b) return;
+  const e = affaireCourante ? etatSync.etat : "aucune";
+  b.textContent = { aucune: "", off: "☁", noauth: "☁ ✕", ok: "☁ ✓", encours: "☁ …", erreur: "☁ !", horsligne: "☁ ⏸" }[e] || "☁";
+  b.style.color = { ok: "var(--vert)", erreur: "var(--rouge)", noauth: "var(--orange)", horsligne: "var(--orange)" }[e] || "var(--gris)";
+  b.title = { off: "Projet Trimble Connect lié — non connecté", noauth: "Connexion Trimble à refaire", ok: "Synchronisé " + (etatSync.derniere ? new Date(etatSync.derniere).toLocaleTimeString("fr-FR") : ""), encours: "Synchronisation…", erreur: "Erreur : " + etatSync.erreur, horsligne: "Hors ligne — synchronisation au retour du réseau" }[e] || "";
+}
+
+// ---------------------------------------------------------------- affaires liées (QR projet)
+async function memoriserAffaire(a) { const l = ((await DB.get("donnees", "__affaires").catch(() => null)) || { liste: [] }).liste.filter(x => x.projectId !== a.projectId); l.unshift({ ...a, vu: new Date().toISOString() }); await DB.put("donnees", { liste: l.slice(0, 30) }, "__affaires"); }
+async function lireLienQR() {
+  const q = new URLSearchParams(location.search), id = q.get("projet");
+  if (!id || !/^[\w\-]{4,80}$/.test(id)) return null;
+  const a = { projectId: id, region: normRegion(q.get("region")), nom: (q.get("nom") || "").slice(0, 120), ifcId: /^[\w\-]{4,80}$/.test(q.get("ifc") || "") ? q.get("ifc") : "", ifcNom: (q.get("ifcnom") || "").slice(0, 160) };
+  history.replaceState(null, "", urlRetour());
+  await memoriserAffaire(a); return a;
+}
+async function ouvrirAffaire(a) {
+  affaireCourante = a; etatSync = { etat: tid ? "off" : "noauth", derniere: null, erreur: "", dossierId: null };
+  const m = (await DB.all("modeles").catch(() => [])).filter(x => x.affaire && x.affaire.projectId === a.projectId).sort((x, y) => y.date.localeCompare(x.date))[0];
+  if (tidConfigure() && !tid) tid = await DB.get("donnees", "__tid").catch(() => null);
+  if (tid && navigator.onLine) {
+    try {
+      $("chargement").style.display = "grid"; prog("Connexion au projet Trimble Connect…", 5, a.nom);
+      let ifcId = a.ifcId, ifcNom = a.ifcNom;
+      if (!ifcId) { const l = await ifcDuProjet(); if (l.length === 1) { ifcId = l[0].id; ifcNom = l[0].nom; } else if (l.length > 1) { $("chargement").style.display = "none"; const ch = await choisirIfc(l); if (!ch) return; ifcId = ch.id; ifcNom = ch.nom; $("chargement").style.display = "grid"; } }
+      if (ifcId) { prog("Téléchargement de la maquette…", 10, ifcNom); const blob = await telechargerTC(ifcId); a.ifcId = ifcId; a.ifcNom = ifcNom; await memoriserAffaire(a); await chargerModele(ifcNom || (a.nom + ".ifc"), await blob.arrayBuffer(), true); synchroniser(true); return; }
+    } catch (e) { console.warn(e); $("chargement").style.display = "none"; toast("Trimble Connect injoignable (" + esc(e.message) + ") : maquette du téléphone utilisée", null, 5000); }
+  }
+  if (m) { await chargerModele(m.nom, m.buf, true); if (tid) synchroniser(true); return; }
+  $("chargement").style.display = "none";
+  $("dlgBoite").innerHTML = `<h2>📌 ${esc(a.nom || "Projet Trimble Connect")}</h2>
+    <p>Ce téléphone est rattaché au projet. ${tidConfigure() ? "Connectez-vous avec votre compte Trimble pour récupérer la maquette et partager les saisies avec l'équipe." : "La connexion Trimble n'est pas encore configurée par le BE : ouvrez l'IFC de l'affaire depuis les fichiers du téléphone."}</p>
+    <div class="actions" style="grid-template-columns:1fr">${tidConfigure() ? '<button class="btn prim" id="aCo">🔐 Se connecter avec Trimble ID</button>' : ""}<label class="btn contour">📂 Ouvrir l'IFC de l'affaire<input type="file" id="aFic" accept=".ifc,.IFC,application/octet-stream" hidden></label><button class="btn" id="dAnnuler">Plus tard</button></div>`;
+  $("dlg").style.display = "flex";
+  if ($("aCo")) $("aCo").onclick = () => seConnecter();
+  $("aFic").onchange = async ev => { const f = ev.target.files[0]; if (!f) return; $("dlg").style.display = "none"; await chargerModele(f.name, await f.arrayBuffer(), true); };
+  $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
+}
+function choisirIfc(l) {
+  return new Promise(ok => {
+    $("dlgBoite").innerHTML = `<h2>Quelle maquette ?</h2><p class="aide">Plusieurs IFC dans le projet : choisissez celle du montage.</p><div class="liste">${l.slice(0, 60).map((x, i) => `<button class="ligne" data-i="${i}"><span class="t"><b>${esc(x.nom)}</b></span><span class="fl">›</span></button>`).join("")}</div><div class="actions" style="grid-template-columns:1fr"><button class="btn" id="dAnnuler">Annuler</button></div>`;
+    $("dlg").style.display = "flex";
+    $("dlgBoite").querySelectorAll("[data-i]").forEach(b => b.onclick = () => { $("dlg").style.display = "none"; ok(l[+b.dataset.i]); });
+    $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; ok(null); };
+  });
+}
+// À l'ouverture par le QR projet : proposer d'installer l'application si elle ne l'est pas déjà
+function proposerInstallation(a) {
+  const installee = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (installee) return Promise.resolve();
+  return new Promise(ok => {
+    const iosSafari = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    $("dlgBoite").innerHTML = `<div style="text-align:center"><img src="icone-192.png" alt="" style="width:72px;height:72px;border-radius:18px"><h2 style="margin:10px 0 4px">BCMN Chantier</h2>
+      <p style="margin:0 0 6px">Affaire <b>${esc(a.nom || a.projectId)}</b></p>
+      <p class="aide">Installez l'application sur l'écran d'accueil : elle s'ouvre comme une appli, fonctionne sans réseau et garde l'affaire en mémoire.</p></div>
+      ${iosSafari ? `<div class="carte"><b>Sur iPhone :</b> touchez <b>Partager</b> ⎋ en bas de Safari, puis <b>« Sur l'écran d'accueil »</b>.</div>` : ""}
+      <div class="actions" style="grid-template-columns:1fr 1fr">${!iosSafari ? `<button class="btn prim" id="iOui" ${invite ? "" : "disabled"}>📲 Installer</button>` : `<span></span>`}<button class="btn" id="iNon">Continuer</button></div>
+      ${!iosSafari && !invite ? '<p class="aide">Si le bouton reste grisé : menu ⋮ du navigateur › « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».</p>' : ""}`;
+    $("dlg").style.display = "flex";
+    const fin = () => { $("dlg").style.display = "none"; ok(); };
+    if ($("iOui")) $("iOui").onclick = async () => { if (invite) { invite.prompt(); try { await invite.userChoice; } catch (e) {} invite = null; } fin(); };
+    $("iNon").onclick = fin;
+    addEventListener("beforeinstallprompt", () => { if ($("iOui")) $("iOui").disabled = false; }, { once: true });
+  });
+}
+function reglagesTrimble() {
+  const c = configTID();
+  $("dlgBoite").innerHTML = `<h2>🔗 Trimble Connect</h2>
+    <div class="kpi" style="margin-bottom:8px"><small>Projet lié</small><b style="font-size:15px">${affaireCourante ? esc(affaireCourante.nom || affaireCourante.projectId) : "Aucun (flashez le QR projet)"}</b></div>
+    <div class="kpi" style="margin-bottom:8px"><small>Compte Trimble</small><b style="font-size:15px">${tid && tid.user ? esc(tid.user.nom || tid.user.email) : tid ? "connecté" : "non connecté"}</b></div>
+    <div class="kpi" style="margin-bottom:8px"><small>Synchronisation</small><b style="font-size:14px">${{ ok: "✓ " + (etatSync.derniere ? new Date(etatSync.derniere).toLocaleString("fr-FR") : ""), erreur: "Erreur : " + esc(etatSync.erreur), encours: "en cours…", horsligne: "hors ligne", noauth: "connexion à refaire", off: "pas encore faite" }[etatSync.etat] || "—"}</b></div>
+    <div class="envoi">${tid ? '<button class="btn prim" id="rSync">☁ Synchroniser</button><button class="btn contour" id="rDeco">Se déconnecter</button>' : `<button class="btn prim" id="rCo" ${tidConfigure() ? "" : "disabled"}>🔐 Se connecter</button><span></span>`}</div>
+    <h3>Réglages techniques (fournis par Trimble)</h3>
+    <label class="champ"><small>Client ID</small><input id="rCid" value="${esc(c.clientId)}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocapitalize="off"></label>
+    <label class="champ"><small>Nom de l'application (scope)</small><input id="rApp" value="${esc(c.appName)}" placeholder="bcmn-chantier" autocapitalize="off"></label>
+    <p class="aide">Adresse de retour à déclarer chez Trimble : <code>${esc(urlRetour())}</code></p>
+    <div class="actions" style="grid-template-columns:1fr 1fr"><button class="btn" id="dAnnuler">Fermer</button><button class="btn contour" id="rOk">Enregistrer les réglages</button></div>`;
+  $("dlg").style.display = "flex";
+  $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
+  $("rOk").onclick = () => { try { localStorage.setItem("bcmn-tid-config", JSON.stringify({ clientId: $("rCid").value.trim(), appName: $("rApp").value.trim() })); } catch (e) {} reglagesTrimble(); };
+  if ($("rCo")) $("rCo").onclick = () => seConnecter();
+  if ($("rSync")) $("rSync").onclick = async () => { await synchroniser(false); reglagesTrimble(); };
+  if ($("rDeco")) $("rDeco").onclick = async () => { await seDeconnecter(); reglagesTrimble(); };
+}
+addEventListener("online", () => syncPlusTard(2000));
+setInterval(() => { if (document.visibilityState === "visible") syncPlusTard(1000); }, 300000);
+
 // ===================================================================== isolement
 function isoler(parts) { isole = new Set(parts); construireIndex(); $("btnToutAfficher").classList.remove("cache"); cadrer(parts, 1.5); fermerPanneaux(); }
 $("btnToutAfficher").onclick = () => { isole = null; construireIndex(); $("btnToutAfficher").classList.add("cache"); };
@@ -1239,7 +1519,7 @@ function editerNote(e, photo) {
   $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
   $("dOk").onclick = async () => {
     const texte = $("dTexte").value.trim(); if (!texte && !photo) { $("dlg").style.display = "none"; return; }
-    const n = { modele: nomModele, guid: e.guid, aguid: e.A.guid, rep: e.A.rep, pm: e.pm, prof: e.prof, date: new Date().toISOString(), texte, photo: photo || null };
+    const n = { modele: cle(), uid: uid(), maj: Date.now(), auteur: tid && tid.user ? tid.user.nom : "", guid: e.guid, aguid: e.A.guid, rep: e.A.rep, pm: e.pm, prof: e.prof, date: new Date().toISOString(), texte, photo: photo || null };
     try { n.id = await DB.put("notes", n); notes.push(n); } catch (er) { alert("Enregistrement impossible : " + er.message); }
     $("dlg").style.display = "none"; afficherFiche(); toast(photo ? "Photo enregistrée" : "Remarque enregistrée");
   };
@@ -1310,7 +1590,7 @@ $("imTout").onchange = async ev => {
   try { const d = JSON.parse(await f.text()); if (d.format !== "bcmn-chantier") throw new Error("ce n'est pas une sauvegarde BCMN Chantier");
     if (d.modele && d.modele !== nomModele && !confirm(`Cette sauvegarde vient de « ${d.modele} ». La fusionner quand même avec « ${nomModele} » ?`)) return;
     Object.assign(av, d.av || {}); Object.assign(liv, d.liv || {}); if (d.planning && d.planning.taches && !planning.taches.length) planning = d.planning; if (Array.isArray(d.journal)) journal = journal.concat(d.journal.filter(j => !journal.some(x => x.d === j.d && x.t === j.t))); let k = 0;
-    for (const x of d.notes || []) { if (notes.some(n => n.date === x.date && n.guid === x.guid)) continue; const n = { ...x, modele: nomModele, photo: x.photo ? await (await fetch(x.photo)).blob() : null }; delete n.id; n.id = await DB.put("notes", n); notes.push(n); k++; }
+    for (const x of d.notes || []) { if (notes.some(n => n.date === x.date && n.guid === x.guid)) continue; const n = { ...x, modele: cle(), uid: x.uid || uid(), maj: x.maj || Date.now(), photo: x.photo ? await (await fetch(x.photo)).blob() : null }; delete n.id; n.id = await DB.put("notes", n); notes.push(n); k++; }
     await sauver(); peindre(); toast(`Sauvegarde fusionnée · ${k} photo(s)/remarque(s) ajoutée(s)`);
   } catch (e) { alert("Restauration impossible : " + e.message); }
 };
@@ -1359,21 +1639,30 @@ function toast(txt, annuler, duree = 3200) {
 }
 
 // ===================================================================== accueil / fichiers / menu
-async function ouvrirFichier(f) { if (!f) return; $("menu").style.display = "none"; chargerModele(f.name, await f.arrayBuffer()); }
+async function ouvrirFichier(f) { if (!f) return; $("menu").style.display = "none"; if (!(affaireCourante && $("accueil").style.display === "none" && confirm(`Rattacher « ${f.name} » au projet « ${affaire()} » ?\n(Annuler = maquette indépendante)`))) affaireCourante = null; chargerModele(f.name, await f.arrayBuffer()); }
 $("fichier").onchange = e => ouvrirFichier(e.target.files[0]);
 $("fichier2").onchange = e => ouvrirFichier(e.target.files[0]);
-$("btnDemo").onclick = async () => { try { const r = await fetch("demo_chantier.ifc"); chargerModele("Démo BCMN Chantier.ifc", await r.arrayBuffer(), false); } catch (e) { alert("Démo indisponible hors ligne tant qu'elle n'a pas été ouverte une première fois."); } };
-async function listerRecents() {
+$("btnDemo").onclick = async () => { affaireCourante = null; try { const r = await fetch("demo_chantier.ifc"); chargerModele("Démo BCMN Chantier.ifc", await r.arrayBuffer(), false); } catch (e) { alert("Démo indisponible hors ligne tant qu'elle n'a pas été ouverte une première fois."); } };
+async function listerAffaires() {
+  const l = ((await DB.get("donnees", "__affaires").catch(() => null)) || { liste: [] }).liste;
+  $("blocAffaires").classList.toggle("cache", !l.length);
+  $("affaires").innerHTML = l.map((a, i) => `<div class="ligne"><button class="t" data-a="${i}" style="text-align:left;color:#fff"><b>📌 ${esc(a.nom || a.projectId)}</b><small>Projet Trimble Connect${a.ifcNom ? " · " + esc(a.ifcNom) : ""}</small></button><button class="fl" data-ax="${i}" aria-label="Retirer" style="font-size:18px">✕</button></div>`).join("");
+  $("affaires").querySelectorAll("[data-a]").forEach(b => b.onclick = () => ouvrirAffaire(l[+b.dataset.a]));
+  $("affaires").querySelectorAll("[data-ax]").forEach(b => b.onclick = async () => { if (!confirm("Retirer cette affaire de la liste ?")) return; l.splice(+b.dataset.ax, 1); await DB.put("donnees", { liste: l }, "__affaires"); listerAffaires(); });
+}
+async function listerRecents() { listerAffaires();
   let l = []; try { l = await DB.all("modeles"); } catch (e) {}
   $("blocRecents").classList.toggle("cache", !l.length);
   l.sort((a, b) => b.date.localeCompare(a.date));
   $("recents").innerHTML = l.map((m, i) => `<div class="ligne"><button class="t" data-o="${i}" style="text-align:left;color:#fff"><b>${esc(m.nom.replace(/\.ifc$/i, ""))}</b><small>${nf(m.taille / 1048576, 1)} Mo · ouverte le ${new Date(m.date).toLocaleDateString("fr-FR")}</small></button><button class="fl" data-x="${i}" aria-label="Retirer" style="font-size:18px">✕</button></div>`).join("");
-  $("recents").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { const m = l[+b.dataset.o]; chargerModele(m.nom, m.buf, true); });
+  $("recents").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { const m = l[+b.dataset.o]; affaireCourante = m.affaire || null; etatSync.dossierId = null; chargerModele(m.nom, m.buf, true); if (affaireCourante) syncPlusTard(1500); });
   $("recents").querySelectorAll("[data-x]").forEach(b => b.onclick = async () => { const m = l[+b.dataset.x]; if (!confirm(`Retirer « ${m.nom} » du téléphone ?\n(les saisies sont conservées)`)) return; await DB.del("modeles", m.nom); listerRecents(); });
 }
 $("btnMenu").onclick = () => { $("menu").style.display = "block"; };
 $("menu").onclick = e => { if (e.target.id === "menu") $("menu").style.display = "none"; };
 $("mAccueil").onclick = () => { $("menu").style.display = "none"; listerRecents(); $("accueil").style.display = "flex"; };
+$("mTrimble").onclick = () => { $("menu").style.display = "none"; reglagesTrimble(); };
+$("badgeSync").onclick = () => reglagesTrimble();
 $("mAide").onclick = () => { $("menu").style.display = "none"; location.href = "../notice.html#chantier"; };
 let invite = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); invite = e; $("mInstaller").classList.remove("cache"); });
@@ -1389,9 +1678,16 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 DB.get("donnees", "__annuaire").then(d => { annuaire = (d && d.contacts) || []; }).catch(() => {});
-window.__chantier = { setAv: o => { av = o; sauver(); peindre(); }, setPlanning: p => { planning = p; sauver(); }, analysePlanning: () => analysePlanning(), bilanTexte: () => bilanTexte(), bilan: () => prevenir("bilan", bilanTexte()), get journal() { return journal; }, get annuaire() { return annuaire; }, dansZone, n: 0, get elements() { return elements; }, get assemblages() { return assemblages; }, toucher, selectionner, camera, controles, get av() { return av; }, get liv() { return liv; }, rendre, cadrer, vueType };
-listerRecents();
-if (new URLSearchParams(location.search).has("demo")) $("btnDemo").click();
+window.__chantier = { synchroniser, get affaire() { return affaireCourante; }, get etatSync() { return etatSync; }, get notes() { return notes; }, get stamps() { return stamps; }, ouvrirAffaire, setAv: o => { av = o; sauver(); peindre(); }, setLiv: o => { liv = o; sauver(); peindre(); }, setPlanning: p => { planning = p; sauver(); }, analysePlanning: () => analysePlanning(), bilanTexte: () => bilanTexte(), bilan: () => prevenir("bilan", bilanTexte()), get journal() { return journal; }, get annuaire() { return annuaire; }, dansZone, n: 0, get elements() { return elements; }, get assemblages() { return assemblages; }, toucher, selectionner, camera, controles, get av() { return av; }, get liv() { return liv; }, rendre, cadrer, vueType };
+(async () => {
+  try { tid = await DB.get("donnees", "__tid").catch(() => null); } catch (e) {}
+  try { await finConnexion(); } catch (e) { console.warn(e); }
+  const a = await lireLienQR().catch(() => null);
+  listerRecents();
+  if (a) { await proposerInstallation(a); ouvrirAffaire(a); }
+  else if (affaireCourante) ouvrirAffaire(affaireCourante);       // retour de connexion Trimble
+  else if (new URLSearchParams(location.search).has("demo")) $("btnDemo").click();
+})();
 </script>
 </body>
 </html>

@@ -457,6 +457,14 @@
       Ses exports CSV d'avancement se relisent ici avec <b>Importer CSV</b>.<br>
       <a href="chantier/" target="_blank" rel="noopener">Ouvrir BCMN Chantier ↗</a></div>
   </div>
+  <h3>🔗 Projet lié : QR et synchronisation</h3>
+  <div class="ligne">
+    <button class="btn" id="btnQrProjet">📱 QR projet de l'affaire</button>
+    <button class="btn sec" id="btnSyncChantier">🔄 Synchroniser avec le chantier</button>
+  </div>
+  <div id="qrProjet"></div>
+  <div id="syncRes"></div>
+  <div class="resume">Le QR projet s'imprime en affiche A4 (base vie, bungalow, dossier de plans). En le flashant, n'importe quel téléphone installe BCMN Chantier, ouvre l'affaire et, après connexion Trimble, télécharge la maquette du projet. Les saisies du chantier sont déposées dans le dossier « BCMN Chantier » du projet ; « Synchroniser » les rapatrie ici (statuts, problèmes, demandes BE) et envoie vos réponses.</div>
   <h3>📇 Intervenants à prévenir (mail / WhatsApp)</h3>
   <div class="ligne">
     <button class="btn sec petit" id="btnInterv">Lire l'équipe du projet</button>
@@ -487,7 +495,7 @@
   <div class="resume">Le fichier IFC est lu dans votre navigateur : il n'est envoyé sur aucun serveur.</div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.15</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.0</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -2250,6 +2258,131 @@ async function creerVuesPhases(){
 }
 
 
+
+// =====================================================================
+//  MONTAGE · PROJET LIÉ (QR projet + synchronisation avec BCMN Chantier)
+// =====================================================================
+const HOTES_TC = { northAmerica: "https://app.connect.trimble.com", europe: "https://app21.connect.trimble.com", unitedKingdom: "https://app22.connect.trimble.com", asiaPacific: "https://app31.connect.trimble.com", australia: "https://app32.connect.trimble.com" };
+const normRegionTC = r => ({ na: "northAmerica", us: "northAmerica", northamerica: "northAmerica", eu: "europe", europe: "europe", uk: "unitedKingdom", unitedkingdom: "unitedKingdom", ap: "asiaPacific", asia: "asiaPacific", asiapacific: "asiaPacific", au: "australia", australia: "australia" })[String(r || "").toLowerCase().replace(/[\s_-]/g, "")] || "europe";
+const URL_CHANTIER = "https://franckbcmn.github.io/bcmn-infobulle/chantier/";
+async function projetCourant(){
+  if (modeDemo || !api) return { id: "DEMO-PROJET", name: "Affaire de démonstration", location: "europe" };
+  try { if (api.project.getCurrentProject) return await api.project.getCurrentProject(); } catch(e){}
+  return await api.project.getProject();
+}
+async function apiTC(chemin, opts = {}){
+  const p = await projetCourant(), base = HOTES_TC[normRegionTC(p.location || p.region)] + "/tc/api/2.0";
+  const r = await fetch(base + chemin, { method: opts.method || "GET", headers: { Authorization: "Bearer " + await obtenirJeton(), Accept: "application/json", ...(opts.body ? { "Content-Type": "application/json" } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (!r.ok) throw new Error("Trimble Connect " + r.status + " sur " + chemin.split("?")[0]);
+  const t = await r.text(); return t ? JSON.parse(t) : {};
+}
+const listeTC = d => Array.isArray(d) ? d : (d && (d.items || d.data || d.contents)) || [];
+const itemTC = x => ({ id: x.id, nom: x.name || x.nm || "", type: String(x.type || x.tp || "").toUpperCase(), vid: x.versionId || x.vid || "" });
+function chargerScript(url){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = url; s.onload = ok; s.onerror = () => ko(new Error("bibliothèque indisponible : " + url)); document.head.appendChild(s); }); }
+async function qrDataUrl(texte, taille = 8){
+  if (!window.qrcode) await chargerScript("https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js");
+  const q = qrcode(0, "M"); q.addData(unescape(encodeURIComponent(texte))); q.make();
+  const n = q.getModuleCount(), m = 4, c = document.createElement("canvas"); c.width = c.height = (n + 2 * m) * taille;
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#1F4E8C";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + m) * taille, (y + m) * taille, taille, taille);
+  return c.toDataURL("image/png");
+}
+let lienProjet = null;
+async function genererQrProjet(){
+  const z = $("qrProjet"); z.innerHTML = '<div class="info">Préparation du QR projet…</div>';
+  try {
+    const p = await projetCourant(); let ifc = null;
+    try { if (!modeDemo) { const l = listeTC(await apiTC(`/files/fs/snapshot?projectId=${encodeURIComponent(p.id)}&objectTypes=FILE&maxItems=20000`)).map(itemTC).filter(x => /\.ifc$/i.test(x.nom)); if (l.length) ifc = l.length === 1 ? l[0] : await choisirIfcExt(l); } } catch(e){ console.warn("liste IFC", e); }
+    const q = new URLSearchParams({ projet: p.id, region: normRegionTC(p.location || p.region), nom: p.name || "Affaire" }); if (ifc) { q.set("ifc", ifc.id); q.set("ifcnom", ifc.nom); }
+    lienProjet = { url: URL_CHANTIER + "?" + q.toString(), nom: p.name || "Affaire", ifc: ifc && ifc.nom };
+    const img = await qrDataUrl(lienProjet.url, 6);
+    z.innerHTML = `<div class="info" style="display:flex;gap:10px;align-items:center"><img src="${img}" alt="QR projet" style="width:120px;height:120px;flex:none">
+      <div><b>${esc(lienProjet.nom)}</b><br>${ifc ? "Maquette : " + esc(ifc.nom) : "Maquette : choisie sur le téléphone"}<br>
+      <button class="btn petit" id="btnAffiche" style="margin-top:6px">🖨 Affiche A4</button> <button class="btn sec petit" id="btnCopierLien">Copier le lien</button></div></div>`;
+    $("btnAffiche").onclick = afficheA4; $("btnCopierLien").onclick = () => { navigator.clipboard && navigator.clipboard.writeText(lienProjet.url); etat("Lien du projet copié"); };
+  } catch(e){ z.innerHTML = `<div class="info">QR projet impossible : ${esc(e.message || e)}</div>`; }
+}
+function choisirIfcExt(l){ return new Promise(ok => { const z = $("qrProjet"); z.innerHTML = '<div class="info"><b>Quelle maquette ouvrir sur le chantier ?</b><br>' + l.slice(0, 40).map((x, i) => `<label style="display:block;margin:3px 0"><input type="radio" name="ifcQr" value="${i}" ${i ? "" : "checked"}> ${esc(x.nom)}</label>`).join("") + '<button class="btn petit" id="okIfc">Valider</button> <button class="btn sec petit" id="sansIfc">Sans maquette</button></div>';
+  $("okIfc").onclick = () => ok(l[+document.querySelector("input[name=ifcQr]:checked").value]); $("sansIfc").onclick = () => ok(null); }); }
+async function afficheA4(){
+  const w = window.open("", "_blank"); if (!w) { alert("Autorisez les fenêtres pour imprimer l'affiche."); return; }
+  w.document.write("<p style='font-family:sans-serif'>Préparation de l'affiche…</p>");
+  const img = await qrDataUrl(lienProjet.url, 14);
+  let logo = new URL("logo-bcmn.png", location.href).href;
+  try { const bl = await (await fetch(logo)).blob(); logo = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(bl); }); } catch(e){}
+  w.document.open(); w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>QR projet — ${esc(lienProjet.nom)}</title><style>@page{size:A4;margin:14mm}body{font-family:Segoe UI,Arial,sans-serif;color:#14243B;margin:0;text-align:center}
+  .bande{background:#1F4E8C;color:#fff;padding:18px;border-radius:10px}h1{margin:0;font-size:34px}h2{margin:18px 0 6px;font-size:28px}.qr{width:118mm;height:118mm;margin:8mm auto 4mm;display:block}
+  ol{text-align:left;max-width:150mm;margin:6mm auto;font-size:17px;line-height:1.6}.url{font-size:10px;color:#5F6B7A;word-break:break-all;max-width:170mm;margin:auto}footer{margin-top:8mm;font-size:12px;color:#5F6B7A}.imp{margin:10px;padding:10px 18px;font-size:16px}@media print{.imp{display:none}}</style></head><body>
+  <button class="imp" onclick="print()">🖨 Imprimer</button>
+  <div class="bande"><img src="${logo}" style="height:40px;background:#fff;border-radius:6px;padding:4px 8px"><h1>BCMN Chantier</h1>Suivi de montage de l'affaire</div>
+  <h2>${esc(lienProjet.nom)}</h2>${lienProjet.ifc ? `<div>Maquette : ${esc(lienProjet.ifc)}</div>` : ""}
+  <img class="qr" src="${img}">
+  <ol><li>Flashez ce code avec l'appareil photo du téléphone.</li><li>Installez BCMN Chantier sur l'écran d'accueil (proposé à l'ouverture).</li><li>Connectez-vous avec votre compte Trimble : la maquette s'ouvre, vos saisies sont partagées avec le BE.</li></ol>
+  <div class="url">${esc(lienProjet.url)}</div><footer>BC MétalNord — Fait par : BCMN · ${new Date().toLocaleDateString("fr-FR")}</footer></body></html>`);
+  w.document.close();
+}
+// ---------- synchronisation BE ⇄ chantier
+let syncNotes = [], syncDossier = null, syncModifs = new Map();
+async function synchroChantier(){
+  const z = $("syncRes"); z.innerHTML = '<div class="info">Lecture du dossier « BCMN Chantier » du projet…</div>';
+  try {
+    await chargerAvancement();
+    let sources = [];
+    if (modeDemo) sources = [{ utilisateur: { nom: "Conducteur (démo)" }, av: {}, stamps: {}, notes: [{ uid: "demo1", demande: true, ouvert: true, num: "DBE-001", type: "Modification", rep: "A9", reps: ["A9"], texte: "Décaler la platine d'about A9 de 20 mm", date: new Date().toISOString(), maj: Date.now(), auteur: "Conducteur (démo)" }, { uid: "demo2", probleme: true, ouvert: true, rep: "P14", reps: ["P14"], texte: "Tige d'ancrage décalée de 15 mm", date: new Date().toISOString(), maj: Date.now(), auteur: "Conducteur (démo)", aPhoto: true }] }];
+    else {
+      const p = await projetCourant(), pr = await apiTC(`/projects/${encodeURIComponent(p.id)}`), racine = pr.rootId || pr.rootFolderId;
+      const d = listeTC(await apiTC(`/folders/${encodeURIComponent(racine)}/items`)).map(itemTC).find(x => x.type === "FOLDER" && x.nom === "BCMN Chantier");
+      if (!d) { z.innerHTML = '<div class="info">Aucune saisie de chantier pour l\'instant (dossier « BCMN Chantier » absent du projet).</div>'; return; }
+      syncDossier = d.id;
+      const items = listeTC(await apiTC(`/folders/${encodeURIComponent(d.id)}/items`)).map(itemTC).filter(x => /^saisies_.*\.json$/i.test(x.nom) && !/_ext\.json$/i.test(x.nom));
+      for (const it of items) { try { const u = await apiTC(`/files/fs/${encodeURIComponent(it.id)}/downloadurl`), r = await fetch(u.url || u.downloadUrl); const j = await r.json(); if (j.format === "bcmn-sync") sources.push(j); } catch(e){ console.warn(it.nom, e); } }
+    }
+    // statuts : le plus récent gagne (la date du BE vaut minuit)
+    let n = 0;
+    for (const s of sources) for (const [k, v] of Object.entries(s.av || {})) {
+      const ts = (s.stamps || {})["av:" + k] || Date.parse(v.date) || 0, loc = donneesAv[k], tl = loc ? (Date.parse(loc.date) || 0) : 0;
+      if (!loc || ts > tl + 86399000 || (ts > tl && loc.s !== v.s)) { donneesAv[k] = { s: v.s, date: v.date, rep: v.rep }; n++; }
+    }
+    sauverAvancement();
+    const parUid = new Map(); for (const s of sources) for (const nt of s.notes || []) { if (!nt.uid || (s.notesSuppr || {})[nt.uid]) continue; const a = parUid.get(nt.uid); if (!a || (nt.maj || 0) > (a.maj || 0)) parUid.set(nt.uid, nt); }
+    syncNotes = [...parUid.values()].filter(x => x.probleme || x.demande).sort((a, b) => (b.ouvert - a.ouvert) || String(b.date).localeCompare(String(a.date)));
+    afficherSyncNotes(sources.length, n);
+    if (typeof afficherAvancement === "function") await afficherAvancement();
+  } catch(e){ console.warn(e); z.innerHTML = `<div class="info">Synchronisation impossible : ${esc(e.message || e)}<br>Vérifiez que l'extension a l'autorisation d'utiliser votre accès Trimble Connect.</div>`; }
+}
+function afficherSyncNotes(nbSources, nbStatuts){
+  const z = $("syncRes");
+  z.innerHTML = `<div class="info">${nbSources} téléphone(s) · ${nbStatuts} statut(s) mis à jour · ${syncNotes.filter(x => x.ouvert).length} point(s) ouvert(s)</div>` +
+    (syncNotes.length ? syncNotes.map((x, i) => `<div style="border:1px solid #e5e7eb;border-left:4px solid ${x.ouvert ? (x.demande ? "#0778C8" : "#D9473A") : "#2E9E44"};border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px">
+      <b>${x.demande ? "✉ " + esc(x.num || "Demande") + (x.urgent ? " · URGENT" : "") : "⚠ Problème"} · ${esc((x.reps || [x.rep]).slice(0, 8).join(", "))}</b> ${x.ouvert ? "" : "<span style='color:#2E9E44'>(clos)</span>"}${x.aPhoto ? " 📷" : ""}<br>
+      ${esc(x.texte)}<br><span style="color:#6B7280">${esc(x.auteur || "")} · ${esc(String(x.date || "").slice(0, 16).replace("T", " "))}</span>
+      ${x.reponse ? `<br><b style="color:#1F4E8C">Réponse :</b> ${esc(x.reponse)}` : ""}
+      ${x.ouvert ? `<div class="ligne" style="margin-top:4px"><input data-rep="${i}" placeholder="Réponse du BE…" style="flex:1;font-size:12px"><button class="btn petit" data-env="${i}">Répondre</button><button class="btn sec petit" data-clore="${i}">Répondre et clore</button></div>` : ""}</div>`).join("") : "") +
+    (syncModifs.size ? `<button class="btn" id="btnEnvoyerRep">📤 Envoyer ${syncModifs.size} réponse(s) au chantier</button>` : "");
+  z.querySelectorAll("[data-env],[data-clore]").forEach(b => b.onclick = () => { const i = +(b.dataset.env || b.dataset.clore), x = syncNotes[i], t = (z.querySelector(`[data-rep="${i}"]`).value || "").trim(); if (!t && b.dataset.env) return;
+    x.reponse = t || x.reponse || "Clos par le BE"; x.reponduLe = new Date().toISOString().slice(0, 10); if (b.dataset.clore !== undefined) { x.ouvert = false; x.leveLe = x.reponduLe; } x.maj = Date.now(); syncModifs.set(x.uid, x); afficherSyncNotes(nbSources, nbStatuts); });
+  if ($("btnEnvoyerRep")) $("btnEnvoyerRep").onclick = envoyerReponses;
+}
+async function envoyerReponses(){
+  try {
+    let qui = "BE"; try { const u = await api.user.getUser(); qui = [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email || qui; } catch(e){}
+    const notesBE = [...syncModifs.values()].map(x => ({ ...x, reponduPar: qui }));
+    const av = {}, stamps = {}; for (const [k, v] of Object.entries(donneesAv)) if (k.startsWith("G:")) { av[k] = v; stamps["av:" + k] = Date.parse(v.date) || 0; }
+    const corps = JSON.stringify({ format: "bcmn-sync", version: 1, appareil: "extension", utilisateur: { nom: qui }, maj: new Date().toISOString(), av, liv: {}, stamps, notes: notesBE, notesSuppr: {}, planning: null, planningTs: 0, journal: [] });
+    if (modeDemo) { syncModifs.clear(); etat("Démo : " + notesBE.length + " réponse(s) prête(s) (" + corps.length + " octets)"); afficherSyncNotes(1, 0); return; }
+    const nom = "saisies_be-" + qui.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").toLowerCase().slice(0, 30) + "_ext.json";
+    // notes déjà envoyées auparavant par le BE : on les garde dans le fichier (sinon elles seraient écrasées)
+    try { const ex = listeTC(await apiTC(`/folders/${encodeURIComponent(syncDossier)}/items`)).map(itemTC).find(x => x.nom === nom);
+      if (ex) { const u = await apiTC(`/files/fs/${encodeURIComponent(ex.id)}/downloadurl`), ancien = await (await fetch(u.url || u.downloadUrl)).json();
+        (ancien.notes || []).forEach(o => { if (!notesBE.some(x => x.uid === o.uid)) notesBE.push(o); }); } } catch(e){ console.warn("ancien fichier BE", e); }
+    const corps2 = JSON.stringify({ ...JSON.parse(corps), notes: notesBE });
+    const d = await apiTC(`/files/fs/upload?parentId=${encodeURIComponent(syncDossier)}&parentType=FOLDER`, { method: "POST", body: { name: nom } });
+    const url = (d.contents && d.contents[0] && d.contents[0].url) || d.uploadUrl; if (!url) throw new Error("adresse de dépôt absente");
+    const r = await fetch(url, { method: "PUT", body: new Blob([corps2], { type: "application/json" }) }); if (!r.ok) throw new Error("dépôt refusé (" + r.status + ")");
+    etat(syncModifs.size + " réponse(s) envoyée(s) au chantier"); syncModifs.clear(); await synchroChantier();
+  } catch(e){ alert("Envoi impossible : " + (e.message || e)); }
+}
+
 // =====================================================================
 //  MONTAGE · INTERVENANTS (pour les notifications de BCMN Chantier)
 // =====================================================================
@@ -2463,6 +2596,8 @@ function brancherModules(){
   $("btnIntervColle").onclick = () => { const l = ($("intervColle").value.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || []).map(m => ({ nom: "", email: m.toLowerCase(), role: "Autre" }));
     const n = fusionnerIntervenants(l); $("intervColle").value = ""; etat(n + " adresse(s) ajoutée(s)"); };
   $("btnIntervExport").onclick = exporterIntervenants;
+  $("btnQrProjet").onclick = genererQrProjet;
+  $("btnSyncChantier").onclick = synchroChantier;
   $("fichierAv").onchange = e => { const f = e.target.files[0]; if (f) importerAvancement(f); e.target.value = ""; };
 }
 
