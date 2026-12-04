@@ -105,7 +105,8 @@
   <span class="titre">Studio de rendu</span>
   <span class="fichier"><span id="nomFichier">Aucun IFC chargé</span></span>
   <div class="actions">
-    <label class="btn sec">📂 Ouvrir un IFC<input type="file" id="fichier" accept=".ifc" style="display:none"></label>
+    <label class="btn sec" title="Ouvrir un fichier IFC, ou un projet d'habillage .json enregistré">📂 Ouvrir<input type="file" id="fichier" accept=".ifc,.json" style="display:none"></label>
+    <button class="btn sec" id="btnProjet" disabled title="Enregistrer l'habillage : matières par pièce, teintes, textures, soleil et point de vue">💾 Enregistrer le projet</button>
     <button class="btn sec" id="btnCapture" disabled title="Image PNG haute définition avec cartouche BC MétalNord">📷 Image HD</button>
     <button class="btn" id="btnHtml" disabled title="Page HTML autonome : modèle + visite, sans internet">🌐 Page de visite</button>
   </div>
@@ -223,6 +224,7 @@
     <h2>Glissez un fichier IFC ici</h2>
     <div class="petit" style="font-size:13px">ou bouton « Ouvrir un IFC » en haut à droite.<br>Depuis Trimble Connect : panneau Fichiers → clic droit sur l'IFC → Télécharger.<br>Le fichier est lu dans votre navigateur : il n'est envoyé nulle part.</div>
   </div></div>
+  <div id="bandeau" class="flottant" style="display:none;left:50%;top:14px;transform:translateX(-50%);border-radius:12px;padding:8px 10px 8px 16px;align-items:center;gap:10px;font-size:12.5px"></div>
   <div id="chargement"><b id="chTxt">Lecture de l'IFC…</b><div class="barre"><i id="chBarre"></i></div></div>
   <div id="viseur"></div>
   <div id="aideVisite">Z/Q/S/D ou flèches pour avancer · souris pour regarder · Maj = plus vite<br><b>Espace, R ou Page haut = monter · C, F ou Page bas = descendre</b> · Échap pour sortir<br><span id="altitude"></span></div>
@@ -273,6 +275,7 @@ async function chargerIfc(fichier) {
       let ligne = {}; try { ligne = api.GetLine(id, eid) || {}; } catch (e) {}
       const v = k => ligne[k] && ligne[k].value != null ? String(ligne[k].value) : "";
       const cand = [v("ObjectType"), v("Description"), v("Name"), v("Tag")].find(probable);
+      const guid = v("GlobalId");
       const geoms = mesh.geometries;
       for (let g = 0; g < geoms.size(); g++) {
         const pg = geoms.get(g), geo = api.GetGeometry(id, pg.geometryExpressID);
@@ -285,7 +288,7 @@ async function chargerIfc(fichier) {
           pos[k * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
           pos[k * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
         }
-        elements.push({ eid, type: type.toUpperCase(), prof: cand ? normProfil(cand) : "", rgba: [pg.color.x, pg.color.y, pg.color.z, pg.color.w], pos, idx: new Uint32Array(idx) });
+        elements.push({ eid, guid, type: type.toUpperCase(), prof: cand ? normProfil(cand) : "", rgba: [pg.color.x, pg.color.y, pg.color.z, pg.color.w], pos, idx: new Uint32Array(idx) });
         geo.delete();
       }
       if (i % 50 === 0) $("chBarre").style.width = Math.round(10 + 85 * i / Math.max(1, total)) + "%";
@@ -293,7 +296,8 @@ async function chargerIfc(fichier) {
     api.CloseModel(id);
     if (!elements.length) throw new Error("aucune géométrie trouvée dans ce fichier");
     appliquer(true);
-    ["btnVisite", "btnCapture", "btnHtml"].forEach(b => $(b).disabled = false);
+    ["btnVisite", "btnCapture", "btnHtml", "btnProjet"].forEach(b => $(b).disabled = false);
+    await proposerReprise();
   } catch (e) {
     console.error(e); alert("Impossible de lire cet IFC : " + (e.message || e)); $("accueil").style.display = "flex";
   } finally { $("chargement").style.display = "none"; }
@@ -436,7 +440,7 @@ document.getElementById("bEcran").onclick = () => document.fullscreenElement ? d
 let texCourante = null, texEdition = null;
 const BDD = new Promise((ok, ko) => { const r = indexedDB.open("bcmn-textures", 1); r.onupgradeneeded = () => r.result.createObjectStore("tex", { keyPath: "id" }); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
 const bdd = async (mode, fn) => { const db = await BDD; return new Promise((ok, ko) => { const t = db.transaction("tex", mode), st = t.objectStore("tex"), r = fn(st); t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error); }); };
-const listerTex = () => bdd("readonly", st => st.getAll());
+const listerTex = () => bdd("readonly", st => st.getAll()).then(l => (l || []).filter(t => t.nom !== "__auto__"));
 async function rafraichirBiblio(sel) {
   const l = (await listerTex()) || [];
   $("biblio").innerHTML = '<option value="">— Ma bibliothèque (' + l.length + ') —</option>' + l.sort((a, b) => a.nom.localeCompare(b.nom, "fr")).map(t => `<option value="${t.id}">${t.nom.replace(/</g, "&lt;")}</option>`).join("");
@@ -591,6 +595,73 @@ $("selAppliquer").onclick = async () => {
 $("surEffacer").onclick = () => { if (!confirm("Remettre toutes les pièces au matériau général ?")) return; surcharges.clear(); appliquer(false); majSelection(); };
 
 
+
+// ------------------------------------------------------------ projet d'habillage (enregistrer / rouvrir)
+const cleAuto = () => "habillage:" + nomIfc;
+function habillage() {
+  const parEid = new Map(elements.map(e => [e.eid, e.guid]));
+  return {
+    format: "bcmn-habillage", version: 1, ifc: nomIfc, date: new Date().toISOString(),
+    general: { mode: $("mode").value, ral: $("ral").value, effet: $("effet").checked, texture: texCourante || null },
+    lumiere: { az: +$("az").value, haut: +$("haut").value, expo: +$("expo").value, ombres: $("ombres").checked, silhouette: $("silh").checked },
+    camera: vue.getCamera(),
+    pieces: [...surcharges.entries()].map(([eid, spec]) => ({ guid: parEid.get(eid) || null, eid, spec }))
+  };
+}
+function appliquerHabillage(h) {
+  if (!h || h.format !== "bcmn-habillage") { alert("Ce fichier n'est pas un projet d'habillage BCMN."); return; }
+  const g = h.general || {}, l = h.lumiere || {};
+  if (g.texture) texCourante = g.texture;
+  if (g.mode) $("mode").value = g.mode; if (g.ral) { $("ral").value = g.ral; $("ral").dispatchEvent(new Event("input")); }
+  $("effet").checked = g.effet !== false;
+  [["az", l.az], ["haut", l.haut], ["expo", l.expo]].forEach(([id, v]) => { if (v != null) { $(id).value = v; $(id).dispatchEvent(new Event("input")); } });
+  if (l.ombres != null) { $("ombres").checked = l.ombres; vue.setOmbres(l.ombres); }
+  if (l.silhouette != null) { $("silh").checked = l.silhouette; vue.setSilhouette(l.silhouette); }
+  // Pièces : retrouvées par leur GUID IFC (stable d'un export Tekla à l'autre), sinon par numéro interne si c'est le même fichier
+  const parGuid = new Map(elements.filter(e => e.guid).map(e => [e.guid, e.eid]));
+  const memeFichier = h.ifc === nomIfc;
+  surcharges.clear(); let ok = 0, ko = 0;
+  (h.pieces || []).forEach(p => { const eid = (p.guid && parGuid.get(p.guid)) ?? (memeFichier && elements.some(e => e.eid === p.eid) ? p.eid : null); if (eid != null) { surcharges.set(eid, p.spec); ok++; } else ko++; });
+  selection.clear(); appliquer(false); majSelection(); majTuiles();
+  if (h.camera) vue.setCamera(h.camera);
+  bandeau(`Habillage appliqué : ${ok} pièce(s) personnalisée(s)` + (ko ? ` · ${ko} introuvable(s) dans cet IFC` : "") + ".", null, 6000);
+}
+let projetEnAttente = null;
+async function ouvrirProjet(f) {
+  let h; try { h = JSON.parse(await f.text()); } catch (e) { alert("Fichier de projet illisible."); return; }
+  if (!elements.length) { projetEnAttente = h; bandeau(`Projet « ${h.ifc || "?"} » prêt : ouvrez maintenant l'IFC correspondant.`, null, 8000); return; }
+  if (h.ifc && h.ifc !== nomIfc && !confirm(`Ce projet a été fait sur « ${h.ifc} ».\\nL'appliquer quand même à « ${nomIfc} » ? (les pièces sont retrouvées par leur identifiant IFC)`)) return;
+  appliquerHabillage(h);
+}
+function enregistrerProjet() {
+  const h = habillage(), nom = `Habillage_${nomIfc}_${new Date().toISOString().slice(0, 10)}.json`;
+  telecharger(URL.createObjectURL(new Blob([JSON.stringify(h)], { type: "application/json" })), nom);
+  sauverAuto();
+  bandeau(`Projet enregistré : ${nom}. Rangez-le avec l'IFC dans le dossier de l'affaire.`, null, 6000);
+}
+// Sauvegarde automatique dans le navigateur, par nom d'IFC
+let minuterieAuto = null;
+function sauverAuto() { if (!elements.length) return; const h = habillage(); bdd("readwrite", st => st.put({ id: cleAuto(), nom: "__auto__", habillage: h })).catch(() => {}); }
+function programmerAuto() { clearTimeout(minuterieAuto); minuterieAuto = setTimeout(sauverAuto, 1500); }
+async function proposerReprise() {
+  if (projetEnAttente) { const h = projetEnAttente; projetEnAttente = null; appliquerHabillage(h); return; }
+  let r = null; try { r = await bdd("readonly", st => st.get(cleAuto())); } catch (e) {}
+  if (!r || !r.habillage || !(r.habillage.pieces || []).length && r.habillage.general.mode === "peinture") return;
+  const d = new Date(r.habillage.date);
+  bandeau(`Reprendre l'habillage du ${d.toLocaleDateString("fr-FR")} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} (${(r.habillage.pieces || []).length} pièce(s) personnalisée(s)) ?`,
+    [["Reprendre", () => appliquerHabillage(r.habillage)], ["Non", null]]);
+}
+function bandeau(txt, boutons, duree) {
+  const b = $("bandeau"); b.innerHTML = ""; const s = document.createElement("span"); s.textContent = txt; b.appendChild(s);
+  (boutons || [["OK", null]]).forEach(([lib, fn], i) => { const x = document.createElement("button"); x.className = "btn" + (i ? " fantome" : ""); x.textContent = lib; x.onclick = () => { b.style.display = "none"; if (fn) fn(); }; b.appendChild(x); });
+  b.style.display = "flex"; clearTimeout(b._t); if (duree) b._t = setTimeout(() => b.style.display = "none", duree);
+}
+$("btnProjet").onclick = enregistrerProjet;
+// sauvegarde auto après chaque modification d'aspect
+["mode", "ral", "effet", "az", "haut", "expo", "ombres", "silh"].forEach(id => $(id).addEventListener("change", programmerAuto));
+$("selAppliquer").addEventListener("click", () => setTimeout(programmerAuto, 300));
+$("surEffacer").addEventListener("click", () => setTimeout(programmerAuto, 300));
+
 // ------------------------------------------------------------ design : tuiles matière, pastilles RAL, curseurs
 function majTuiles() {
   const m = $("mode").value;
@@ -600,7 +671,7 @@ function majTuiles() {
 }
 document.querySelectorAll(".tuile[data-mode]").forEach(t => t.onclick = () => {
   if (t.dataset.mode === "perso" && !texCourante) { document.querySelector("details.carte:nth-of-type(3)").open = true; $("fichierTex").click(); return; }
-  $("mode").value = t.dataset.mode; $("mode").dispatchEvent(new Event("change")); majTuiles();
+  $("mode").value = t.dataset.mode; $("mode").dispatchEvent(new Event("change")); majTuiles(); programmerAuto();
 });
 function pastilles(zone, cible, nomZone) {
   const opts = [...$("ralPreset").options];
@@ -617,11 +688,14 @@ document.querySelectorAll("output[data-pour]").forEach(o => { const c = $(o.data
 majTuiles();
 
 // ------------------------------------------------------------ interface
-$("fichier").onchange = e => { const f = e.target.files[0]; if (f) chargerIfc(f); e.target.value = ""; };
+$("fichier").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; if (/\.json$/i.test(f.name)) ouvrirProjet(f); else chargerIfc(f); };
 const acc = $("accueil");
 ["dragenter", "dragover"].forEach(t => addEventListener(t, e => { e.preventDefault(); acc.classList.add("survol"); }));
 ["dragleave", "drop"].forEach(t => addEventListener(t, e => { e.preventDefault(); acc.classList.remove("survol"); }));
-addEventListener("drop", e => { const f = [...(e.dataTransfer.files || [])].find(x => /\.ifc$/i.test(x.name)); if (f) chargerIfc(f); else if (e.dataTransfer.files.length) alert("Déposez un fichier .ifc"); });
+addEventListener("drop", e => {
+  const fs = [...(e.dataTransfer.files || [])], f = fs.find(x => /\.ifc$/i.test(x.name)), j = fs.find(x => /\.json$/i.test(x.name));
+  if (f) chargerIfc(f).then(() => { if (j) ouvrirProjet(j); }); else if (j) ouvrirProjet(j); else if (fs.length) alert("Déposez un fichier .ifc (ou un projet .json)");
+});
 $("mode").onchange = () => elements.length && appliquer(false);
 $("ral").oninput = () => elements.length && ["peinture", "thermo"].includes($("mode").value) && appliquer(false);
 $("effet").onchange = () => elements.length && appliquer(false);

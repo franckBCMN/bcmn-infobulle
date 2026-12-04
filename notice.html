@@ -76,7 +76,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER, MONTAGE et RENDU 3D</p>
-  <div class="meta">Version de l'extension : v1.12 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v1.13 · Notice du 03/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -368,7 +368,7 @@
   <figure><img src="notice/15_rendu.png" alt=""><figcaption>Onglet RENDU 3D du panneau</figcaption></figure>
 </div>
 <figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/16_studio.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Studio de rendu — acier peint RAL 5005, solives IPE270 sélectionnées (surbrillance jaune) pour leur appliquer la galvanisation</figcaption></figure>
-<p><b>Organisation de l'écran :</b> en haut, <span class="btn">📂 Ouvrir un IFC</span>, <span class="btn">📷 Image HD</span> et <span class="btn plein">🌐 Page de visite</span> ; à gauche, quatre volets numérotés ; en bas de la vue 3D, la barre <b>Iso · Face · Côté · Dessus · 🚶 Se balader</b>.</p>
+<p><b>Organisation de l'écran :</b> en haut, <span class="btn">📂 Ouvrir</span> (un IFC ou un projet d'habillage), <span class="btn">💾 Enregistrer le projet</span>, <span class="btn">📷 Image HD</span> et <span class="btn plein">🌐 Page de visite</span> ; à gauche, quatre volets numérotés ; en bas de la vue 3D, la barre <b>Iso · Face · Côté · Dessus · 🚶 Se balader</b>.</p>
 <table>
   <tr><th style="width:28%">Volet</th><th>Utilisation</th></tr>
   <tr><td><b>1 · Matériau général</b></td><td>S'applique à toutes les pièces acier. Tuiles de <b>rendu matière</b> : Peint, Thermolaqué (surface lisse et nette, vernis plus brillant), Galvanisé (fleurage de zinc), Acier brut (calamine), Corten, Inox brossé. Tuiles <b>Texture</b> (texture importée, voir volet 3), <b>Par profil</b> (une couleur par profil, même attribution que l'extension) et <b>Couleurs IFC</b>. Pour le peint et le thermolaqué : pastilles de <b>teinte</b> (RAL 5010, 5005, 7016, 7037, 9006, 9010, 9005, 3003, 1004, 6001, rouille et bleu BCMN) ou couleur libre. Les autres lots (béton, bardage…) gardent leurs couleurs IFC.</td></tr>
@@ -376,6 +376,7 @@
   <tr><td><b>3 · Bibliothèque de textures</b></td><td><b>📁 Importer une image ou un ZIP PBR</b> : une photo de matière (JPG/PNG) ou les cartes d'un matériau complet (couleur, normale, rugosité, métal), reconnues d'après leur nom (Color / diff, Normal / nor_gl, Roughness / rough, Metalness). Réglages : nom, <b>taille du motif</b> en mètres, aspect métallique, rugosité, teinte. <span class="btn">💾 Enregistrer</span> garde la texture dans la bibliothèque du poste ; <span class="btn">⤓ Exporter</span> / <span class="btn">⤒ Importer</span> pour la partager au BE (.json). Sources gratuites en licence CC0 : Poly Haven (polyhaven.com) et ambientCG (ambientcg.com).</td></tr>
   <tr><td><b>4 · Lumière et ambiance</b></td><td>Orientation et hauteur du soleil, exposition, ombres portées, silhouette casquée de 1,80 m pour l'échelle.</td></tr>
   <tr><td><b>Vues et visite</b></td><td>Barre en bas : Iso, Face, Côté, Dessus. À la souris : clic gauche glissé = tourner, clic droit = déplacer, molette = zoomer. <b>🚶 Se balader</b> : clic dans la vue pour démarrer, Z/Q/S/D ou flèches pour avancer, souris pour regarder, Maj = plus vite, <b>Espace, R ou Page haut = monter · C, F ou Page bas = descendre</b> (la hauteur des yeux s'affiche à l'écran), Échap pour sortir.</td></tr>
+  <tr><td><b>💾 Projet d'habillage</b></td><td><span class="btn">💾 Enregistrer le projet</span> crée un fichier <code>Habillage_&lt;nom de l'IFC&gt;_&lt;date&gt;.json</code> qui mémorise le matériau général et la teinte, les matières, teintes et textures <b>pièce par pièce</b>, le soleil, les ombres et le point de vue. À ranger avec l'IFC dans le dossier de l'affaire. Pour reprendre : <span class="btn">📂 Ouvrir</span> l'IFC puis le fichier .json (ou glisser les deux ensemble). Les pièces sont retrouvées par leur <b>identifiant IFC (GUID)</b>, qui reste le même d'un export Tekla à l'autre : l'habillage s'applique donc aussi au nouvel indice de l'IFC (les pièces supprimées sont signalées). En plus, le studio garde automatiquement le dernier habillage de chaque IFC sur le poste et propose de le <b>reprendre</b> à la réouverture.</td></tr>
   <tr><td><b>📷 Image HD</b></td><td>PNG en double résolution avec cartouche BC MétalNord (nom du modèle et date).</td></tr>
   <tr><td><b>🌐 Page de visite</b></td><td>Un seul fichier .html avec le modèle, les matières et textures choisies et la navigation (vues + balade). Il s'ouvre dans n'importe quel navigateur, <b>sans internet ni logiciel</b>.</td></tr>
 </table>
@@ -416,6 +417,7 @@
   <tr><td>v1.9</td><td>Pôle RENDU 3D : studio de rendu réaliste, visite à pied, image HD, page HTML de visite autonome.</td></tr>
   <tr><td>v1.10</td><td>Rendu matière sur les fers : acier peint, thermolaqué, galvanisé à chaud, calamine, rouillé / Corten, inox brossé.</td></tr>
   <tr><td>v1.11</td><td>Textures importées (photo ou jeu PBR en ZIP) et bibliothèque de textures partageable.</td></tr>
+  <tr><td>v1.13</td><td>Projet d'habillage du rendu : enregistrement / réouverture (.json), reprise automatique du dernier habillage, pièces retrouvées par GUID IFC.</td></tr>
   <tr><td>v1.12</td><td>Studio de rendu redessiné (volets, tuiles matière, pastilles RAL, barre de vues), matière pièce par pièce par sélection dans la 3D, peinture et thermolaqué lisses, correction de la montée / descente en visite et affichage de la hauteur des yeux.</td></tr>
 </table>
 

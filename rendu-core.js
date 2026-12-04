@@ -293,6 +293,8 @@ export function creerScene(conteneur, opts = {}) {
     setSilhouette(on) { if (silhouette) silhouette.visible = on; },
     setSoleil(az, haut) { const c = boite.getCenter(new THREE.Vector3()), r = boite.getSize(new THREE.Vector3()).length() || 10, a = az * Math.PI / 180, h = haut * Math.PI / 180;
       soleil.position.set(c.x + r * Math.cos(h) * Math.cos(a), c.y + r * Math.sin(h) + 1, c.z + r * Math.cos(h) * Math.sin(a)); soleil.target.position.copy(c); },
-    setExposition(v) { renderer.toneMappingExposure = v; }
+    setExposition(v) { renderer.toneMappingExposure = v; },
+    getCamera() { return { pos: camera.position.toArray(), cible: orbite.target.toArray() }; },
+    setCamera(c) { if (!c || !c.pos) return; if (mode === "visite") setMode("orbite"); camera.position.fromArray(c.pos); orbite.target.fromArray(c.cible || [0, 0, 0]); orbite.update(); }
   };
 }
