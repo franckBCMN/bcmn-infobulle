@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio de rendu — Outils BCMN</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "web-ifc": "https://cdn.jsdelivr.net/npm/web-ifc@0.0.81/web-ifc-api.js"
+} }
+</script>
+<style>
+  :root{--bleu:#0778C8;--bleu-l:#E6F1FA;--noir:#111;--gris:#6B7280;--trait:#D1D5DB;--rouille:#B7472A}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:var(--noir);overflow:hidden}
+  header{height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;background:#fff;border-bottom:4px solid var(--bleu);box-shadow:0 2px 6px rgba(0,0,0,.08);position:relative;z-index:2}
+  header img{height:34px}
+  header .titre{font-weight:bold;letter-spacing:.5px;text-transform:uppercase;border-left:2px solid var(--bleu);padding-left:10px}
+  header .fichier{color:var(--gris);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #app{display:flex;height:calc(100% - 56px)}
+  aside{width:290px;flex:none;overflow:auto;background:#fafbfc;border-right:1px solid var(--trait);padding:10px 12px}
+  aside h3{margin:14px 0 6px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--bleu)}
+  aside h3:first-child{margin-top:4px}
+  .btn{border:1px solid var(--bleu);background:var(--bleu);color:#fff;border-radius:4px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
+  .btn.sec{background:#fff;color:var(--bleu)}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn.plein{width:100%;margin:3px 0;text-align:left}
+  .ligne{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0}
+  select,input[type=color]{font:inherit;font-size:12px}
+  select{padding:4px;border:1px solid var(--trait);border-radius:3px;width:100%}
+  label.cb{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer}
+  input[type=range]{width:100%}
+  .petit{font-size:11px;color:var(--gris);line-height:1.4}
+  .vues{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .vues .btn{padding:5px 0}
+  #legende{max-height:180px;overflow:auto;font-size:11px}
+  #legende div{display:flex;align-items:center;gap:6px;padding:2px 0}
+  #legende i{width:12px;height:12px;border-radius:2px;border:1px solid rgba(0,0,0,.2);flex:none}
+  main{flex:1;position:relative;background:#e9edf2}
+  #vue3d{position:absolute;inset:0}
+  #accueil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+  #accueil .boite{background:#fff;border:2px dashed var(--bleu);border-radius:12px;padding:34px 40px;text-align:center;max-width:520px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+  #accueil h2{margin:8px 0 6px;font-size:20px}
+  #accueil.survol .boite{background:var(--bleu-l)}
+  #chargement{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:8px;padding:16px 22px;box-shadow:0 8px 24px rgba(0,0,0,.15);display:none;z-index:3;min-width:280px}
+  .barre{height:8px;background:#eef1f5;border-radius:4px;overflow:hidden;margin-top:8px}.barre i{display:block;height:100%;width:0;background:var(--bleu)}
+  #aideVisite{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(17,17,17,.78);color:#fff;border-radius:8px;padding:8px 14px;font-size:12px;display:none;z-index:2}
+  #viseur{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid rgba(255,255,255,.9);border-radius:50%;box-shadow:0 0 2px #000;display:none;z-index:2;pointer-events:none}
+  .pied{font-size:10px;color:var(--gris);margin-top:16px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-bcmn.png" alt="BC MétalNord">
+  <span class="titre">Studio de rendu</span>
+  <span class="fichier" id="nomFichier">Aucun IFC chargé</span>
+  <label class="btn">Ouvrir un IFC<input type="file" id="fichier" accept=".ifc" style="display:none"></label>
+</header>
+<div id="app">
+<aside>
+  <h3>Matériaux</h3>
+  <select id="mode">
+    <option value="ifc">Couleurs du modèle IFC</option>
+    <option value="galva">Acier galvanisé</option>
+    <option value="ral" selected>Acier peint (couleur au choix)</option>
+    <option value="profil">Une couleur par profil</option>
+    <option value="type">Une couleur par type IFC</option>
+  </select>
+  <div class="ligne" id="ligneRal"><span>Teinte</span><input type="color" id="ral" value="#1F4E8C"><select id="ralPreset" style="width:auto;flex:1">
+    <option value="#1F4E8C">RAL 5010 bleu gentiane</option><option value="#0E518D">RAL 5005 bleu de sécurité</option><option value="#7E7B52">RAL 1035 / 7034 gris-jaune</option>
+    <option value="#383E42">RAL 7016 gris anthracite</option><option value="#8F8F8C">RAL 7037 gris poussière</option><option value="#9EA0A1">RAL 9006 alu blanc</option>
+    <option value="#F7F9EF">RAL 9010 blanc pur</option><option value="#9B111E">RAL 3003 rouge rubis</option><option value="#E1A100">RAL 1004 jaune or</option><option value="#2D572C">RAL 6001 vert émeraude</option></select></div>
+  <div id="legende"></div>
+
+  <h3>Lumière</h3>
+  <label class="cb"><input type="checkbox" id="ombres" checked> Ombres portées</label>
+  <div class="petit">Orientation du soleil</div><input type="range" id="az" min="0" max="360" value="35">
+  <div class="petit">Hauteur du soleil</div><input type="range" id="haut" min="8" max="85" value="48">
+  <div class="petit">Exposition</div><input type="range" id="expo" min="40" max="180" value="100">
+  <label class="cb"><input type="checkbox" id="silh" checked> Silhouette à l'échelle (1,80 m)</label>
+
+  <h3>Vues</h3>
+  <div class="vues"><button class="btn sec" data-vue="iso">Iso</button><button class="btn sec" data-vue="face">Face</button><button class="btn sec" data-vue="cote">Côté</button><button class="btn sec" data-vue="dessus">Dessus</button></div>
+  <button class="btn plein" id="btnVisite" disabled>🚶 Se balader dans le modèle</button>
+  <div class="petit">Clic dans la vue pour démarrer · Z/Q/S/D ou flèches · souris pour regarder · Maj = plus vite · Espace / C = monter / descendre · Échap = sortir</div>
+
+  <h3>Exporter</h3>
+  <button class="btn plein" id="btnCapture" disabled>📷 Image HD (PNG)</button>
+  <button class="btn plein" id="btnHtml" disabled>🌐 Page HTML de visite (autonome)</button>
+  <div class="petit">La page HTML contient le modèle 3D et la visite : elle s'ouvre dans n'importe quel navigateur, sans internet ni logiciel, et peut être envoyée au client.</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+</aside>
+<main>
+  <div id="vue3d"></div>
+  <div id="accueil"><div class="boite">
+    <img src="logo-bcmn.png" alt="" style="height:40px">
+    <h2>Glissez un fichier IFC ici</h2>
+    <div class="petit" style="font-size:13px">ou bouton « Ouvrir un IFC » en haut à droite.<br>Depuis Trimble Connect : panneau Fichiers → clic droit sur l'IFC → Télécharger.<br>Le fichier est lu dans votre navigateur : il n'est envoyé nulle part.</div>
+  </div></div>
+  <div id="chargement"><b id="chTxt">Lecture de l'IFC…</b><div class="barre"><i id="chBarre"></i></div></div>
+  <div id="viseur"></div>
+  <div id="aideVisite">Z/Q/S/D ou flèches pour avancer · souris pour regarder · Maj = plus vite · Espace / C = monter / descendre · Échap pour sortir</div>
+</main>
+</div>
+
+<script type="module">
+import * as WebIFC from "web-ifc";
+import { creerScene } from "./rendu-core.js";
+
+const $ = id => document.getElementById(id);
+const PALETTE = ["#E6194B","#3CB44B","#FFE119","#4363D8","#F58231","#911EB4","#42D4F4","#F032E6","#BFEF45","#FABED4","#469990","#DCBEFF","#9A6324","#FFFAC8","#800000","#AAFFC3","#808000","#FFD8B1","#000075","#A9A9A9"];
+const ACIER = /BEAM|COLUMN|MEMBER|PLATE|FASTENER|DISCRETEACCESSORY|RAILING|STAIR|FOOTING_STEEL/;
+const IGNORE = /SPACE|OPENINGELEMENT|ANNOTATION|GRID|VIRTUAL|SITE$/;
+const RX_PROFIL = /^(IPE|IPN|HEA|HEB|HEM|HE\d|UPN|UPE|UAP|L\d|CAE|CAI|RHS|SHS|CHS|TCAR|TREC|TRON|TUBE|PL|FL|TOLE|PLAT|RD|ROND|T\d|W\d|C\d|Z\d|U\d|HD|HL|IPEA|IPEO)/;
+const normProfil = s => { let p = String(s).toUpperCase().replace(/\s+/g, "").replace(/,/g, "."); let m = p.match(/^HE(\d+)([ABM])$/); if (m) p = "HE" + m[2] + m[1];
+  m = p.match(/^(PL|FL|PLT|TOLE)(\d+(?:\.\d+)?)[*X](\d+(?:\.\d+)?)$/); if (m) { const a = +m[2], b = +m[3]; p = "TOLE" + Math.min(a, b) + "*" + Math.max(a, b); } return p.replace(/(\d)X(\d)/g, "$1*$2"); };
+const probable = s => s && /\d/.test(s) && RX_PROFIL.test(normProfil(s));
+
+const vue = creerScene($("vue3d"), { surSortieVisite: () => { $("aideVisite").style.display = "none"; $("viseur").style.display = "none"; } });
+let elements = [], maillagesCourants = [], nomIfc = "";
+
+// ------------------------------------------------------------ lecture IFC
+let ifcApi = null;
+async function initIfc() {
+  if (ifcApi) return ifcApi;
+  ifcApi = new WebIFC.IfcAPI();
+  ifcApi.SetWasmPath("https://cdn.jsdelivr.net/npm/web-ifc@0.0.81/", true);
+  await ifcApi.Init();
+  return ifcApi;
+}
+async function chargerIfc(fichier) {
+  nomIfc = fichier.name.replace(/\.ifc$/i, "");
+  $("nomFichier").textContent = fichier.name; $("accueil").style.display = "none";
+  $("chargement").style.display = "block"; $("chTxt").textContent = "Préparation du lecteur IFC…"; $("chBarre").style.width = "5%";
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const api = await initIfc();
+    $("chTxt").textContent = "Lecture de " + fichier.name + "…";
+    const id = api.OpenModel(new Uint8Array(await fichier.arrayBuffer()), { COORDINATE_TO_ORIGIN: true });
+    elements = [];
+    api.StreamAllMeshes(id, (mesh, i, total) => {
+      const eid = mesh.expressID;
+      let type = ""; try { type = api.GetNameFromTypeCode(api.GetLineType(id, eid)) || ""; } catch (e) {}
+      if (IGNORE.test(type.toUpperCase())) return;
+      let ligne = {}; try { ligne = api.GetLine(id, eid) || {}; } catch (e) {}
+      const v = k => ligne[k] && ligne[k].value != null ? String(ligne[k].value) : "";
+      const cand = [v("ObjectType"), v("Description"), v("Name"), v("Tag")].find(probable);
+      const geoms = mesh.geometries;
+      for (let g = 0; g < geoms.size(); g++) {
+        const pg = geoms.get(g), geo = api.GetGeometry(id, pg.geometryExpressID);
+        const vert = api.GetVertexArray(geo.GetVertexData(), geo.GetVertexDataSize());
+        const idx = api.GetIndexArray(geo.GetIndexData(), geo.GetIndexDataSize());
+        const m = pg.flatTransformation, n = vert.length / 6, pos = new Float32Array(n * 3);
+        for (let k = 0; k < n; k++) {
+          const x = vert[k * 6], y = vert[k * 6 + 1], z = vert[k * 6 + 2];
+          pos[k * 3] = m[0] * x + m[4] * y + m[8] * z + m[12];
+          pos[k * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+          pos[k * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+        }
+        elements.push({ type: type.toUpperCase(), prof: cand ? normProfil(cand) : "", rgba: [pg.color.x, pg.color.y, pg.color.z, pg.color.w], pos, idx: new Uint32Array(idx) });
+        geo.delete();
+      }
+      if (i % 50 === 0) $("chBarre").style.width = Math.round(10 + 85 * i / Math.max(1, total)) + "%";
+    });
+    api.CloseModel(id);
+    if (!elements.length) throw new Error("aucune géométrie trouvée dans ce fichier");
+    appliquer(true);
+    ["btnVisite", "btnCapture", "btnHtml"].forEach(b => $(b).disabled = false);
+  } catch (e) {
+    console.error(e); alert("Impossible de lire cet IFC : " + (e.message || e)); $("accueil").style.display = "flex";
+  } finally { $("chargement").style.display = "none"; }
+}
+
+// ------------------------------------------------------------ matériaux
+const hex = c => "#" + c.slice(0, 3).map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("");
+function materiau(e, mode, cles) {
+  const acier = ACIER.test(e.type), ifcMat = { couleur: hex(e.rgba), metal: 0.1, rugosite: 0.7, opacite: e.rgba[3] };
+  if (mode === "ifc") return { ...ifcMat, metal: acier ? 0.45 : 0.1, rugosite: acier ? 0.5 : 0.7 };
+  if (!acier) return ifcMat;
+  if (mode === "galva") return { couleur: "#B9BEC3", metal: 0.9, rugosite: 0.38, opacite: 1 };
+  if (mode === "ral") return { couleur: $("ral").value, metal: 0.25, rugosite: 0.5, opacite: 1 };
+  const k = mode === "profil" ? (e.prof || "— profil inconnu") : e.type.replace(/^IFC/, "Ifc");
+  return { couleur: k.startsWith("—") ? "#B0B0B0" : cles.get(k), metal: 0.3, rugosite: 0.5, opacite: 1 };
+}
+function appliquer(recadrer) {
+  const mode = $("mode").value;
+  $("ligneRal").style.display = mode === "ral" ? "flex" : "none";
+  const cles = new Map();
+  if (mode === "profil" || mode === "type") {
+    const vals = [...new Set(elements.filter(e => ACIER.test(e.type)).map(e => mode === "profil" ? e.prof : e.type.replace(/^IFC/, "Ifc")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
+    vals.forEach((v, i) => cles.set(v, PALETTE[i % PALETTE.length]));
+    $("legende").innerHTML = vals.map(v => `<div><i style="background:${cles.get(v)}"></i>${v}</div>`).join("") + (mode === "profil" && elements.some(e => ACIER.test(e.type) && !e.prof) ? '<div><i style="background:#B0B0B0"></i>— profil inconnu</div>' : "");
+  } else $("legende").innerHTML = "";
+  // Regroupement par matériau → un maillage fusionné par teinte
+  const groupes = new Map();
+  elements.forEach(e => {
+    const m = materiau(e, mode, cles), k = [m.couleur, m.metal, m.rugosite, m.opacite].join("|");
+    if (!groupes.has(k)) groupes.set(k, { ...m, parts: [], nv: 0, ni: 0 });
+    const g = groupes.get(k); g.parts.push(e); g.nv += e.pos.length; g.ni += e.idx.length;
+  });
+  maillagesCourants = [...groupes.values()].map(g => {
+    const positions = new Float32Array(g.nv), indices = new Uint32Array(g.ni); let ov = 0, oi = 0;
+    g.parts.forEach(e => { positions.set(e.pos, ov); const base = ov / 3; for (let i = 0; i < e.idx.length; i++) indices[oi + i] = e.idx[i] + base; ov += e.pos.length; oi += e.idx.length; });
+    return { couleur: g.couleur, metal: g.metal, rugosite: g.rugosite, opacite: g.opacite, positions, indices };
+  });
+  vue.setMaillages(maillagesCourants, recadrer);
+  if (recadrer) vue.setSoleil(+$("az").value, +$("haut").value);
+}
+
+// ------------------------------------------------------------ exports
+function telecharger(url, nom) { const a = document.createElement("a"); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); if (url.startsWith("blob:")) URL.revokeObjectURL(url); }, 1500); }
+async function captureHD() {
+  const src = vue.capture(2), img = new Image(); img.src = src; await img.decode();
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d");
+  g.drawImage(img, 0, 0);
+  // Cartouche BCMN
+  const logo = new Image(); logo.src = "logo-bcmn.png"; try { await logo.decode(); } catch (e) {}
+  const h = Math.round(c.height * 0.07), lw = logo.width ? logo.width * h / logo.height : 0, pad = Math.round(h * 0.35);
+  g.fillStyle = "rgba(255,255,255,0.92)"; g.fillRect(pad, c.height - h - pad * 2, lw + pad * 2 + Math.round(c.width * 0.28), h + pad);
+  if (lw) g.drawImage(logo, pad * 2, c.height - h - pad * 1.5, lw, h * 0.85);
+  g.fillStyle = "#111"; g.font = `bold ${Math.round(h * 0.34)}px Arial`; g.fillText(nomIfc, pad * 3 + lw, c.height - h * 0.62 - pad);
+  g.fillStyle = "#6B7280"; g.font = `${Math.round(h * 0.26)}px Arial`; g.fillText("BC MétalNord — rendu du " + new Date().toLocaleDateString("fr-FR"), pad * 3 + lw, c.height - h * 0.22 - pad);
+  c.toBlob(b => telecharger(URL.createObjectURL(b), `Rendu_${nomIfc}.png`), "image/png");
+}
+function b64(arr) {
+  const u8 = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength); let s = "";
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function texte(url) { const r = await fetch(url); if (!r.ok) throw new Error("téléchargement impossible : " + url); return r.text(); }
+async function exporterHtml() {
+  const btn = $("btnHtml"); btn.disabled = true; const lib = btn.textContent; btn.textContent = "⏳ Préparation de la page…";
+  try {
+    const base = "https://cdn.jsdelivr.net/npm/three@0.170.0/";
+    const [three, orbit, plc, room, coeur, logo] = await Promise.all([
+      texte(base + "build/three.module.min.js"), texte(base + "examples/jsm/controls/OrbitControls.js"),
+      texte(base + "examples/jsm/controls/PointerLockControls.js"), texte(base + "examples/jsm/environments/RoomEnvironment.js"),
+      texte("rendu-core.js"), fetch("logo-bcmn.png").then(r => r.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }))
+    ]);
+    const esc = t => t.replace(/<\/script/gi, "<\\/script");
+    const donnees = { titre: nomIfc, date: new Date().toLocaleDateString("fr-FR"), silhouette: $("silh").checked, ombres: $("ombres").checked, az: +$("az").value, haut: +$("haut").value, expo: +$("expo").value / 100,
+      maillages: maillagesCourants.map(m => ({ couleur: m.couleur, metal: m.metal, rugosite: m.rugosite, opacite: m.opacite, p: b64(m.positions), i: b64(m.indices) })) };
+    const page = `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${nomIfc.replace(/</g, "&lt;")} — Visite 3D BC MétalNord</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;font-size:13px}
+header{height:52px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#fff;border-bottom:4px solid #0778C8;box-shadow:0 2px 6px rgba(0,0,0,.08);position:relative;z-index:2}
+header img{height:32px} header b{border-left:2px solid #0778C8;padding-left:10px;text-transform:uppercase;letter-spacing:.5px} header span{color:#6B7280;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{border:1px solid #0778C8;background:#fff;color:#0778C8;border-radius:4px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer} button.p{background:#0778C8;color:#fff}
+#v{position:absolute;top:56px;left:0;right:0;bottom:0}
+#aide{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(17,17,17,.78);color:#fff;border-radius:8px;padding:8px 14px;font-size:12px;z-index:2;text-align:center}
+#viseur{position:absolute;left:50%;top:calc(50% + 28px);width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid rgba(255,255,255,.9);border-radius:50%;box-shadow:0 0 2px #000;display:none;pointer-events:none;z-index:2}
+#att{position:absolute;inset:56px 0 0 0;display:flex;align-items:center;justify-content:center;background:#e9edf2;z-index:1;color:#6B7280}
+@media (max-width:700px){header span{display:none} #bVisite{display:none}}
+</style></head><body>
+<header><img src="${logo}" alt="BC MétalNord"><b>Visite 3D</b><span>${nomIfc.replace(/</g, "&lt;")} · ${donnees.date}</span>
+<button data-vue="iso">Iso</button><button data-vue="face">Face</button><button data-vue="dessus">Dessus</button><button class="p" id="bVisite">🚶 Se balader</button><button id="bEcran">⛶</button></header>
+<div id="v"></div><div id="att">Chargement du modèle 3D…</div><div id="viseur"></div>
+<div id="aide">Souris : tourner (clic gauche), déplacer (clic droit), zoomer (molette) · « Se balader » : Z/Q/S/D ou flèches, souris pour regarder, Maj = plus vite, Échap pour sortir</div>
+<script type="text/plain" id="s-three">${esc(three)}<\/script>
+<script type="text/plain" id="s-orbit">${esc(orbit)}<\/script>
+<script type="text/plain" id="s-plc">${esc(plc)}<\/script>
+<script type="text/plain" id="s-room">${esc(room)}<\/script>
+<script type="text/plain" id="s-coeur">${esc(coeur)}<\/script>
+<script type="application/json" id="donnees">${JSON.stringify(donnees)}<\/script>
+<script type="module">
+const src = id => document.getElementById(id).textContent;
+const url = t => URL.createObjectURL(new Blob([t], { type: "text/javascript" }));
+const uThree = url(src("s-three"));
+const lie = t => t.replace(/from\\s*["']three["']/g, 'from "' + uThree + '"');
+const uOrbit = url(lie(src("s-orbit"))), uPlc = url(lie(src("s-plc"))), uRoom = url(lie(src("s-room")));
+const coeur = lie(src("s-coeur")).replace(/["']three\\/addons\\/controls\\/OrbitControls\\.js["']/, '"' + uOrbit + '"')
+  .replace(/["']three\\/addons\\/controls\\/PointerLockControls\\.js["']/, '"' + uPlc + '"').replace(/["']three\\/addons\\/environments\\/RoomEnvironment\\.js["']/, '"' + uRoom + '"');
+const { creerScene } = await import(url(coeur));
+const D = JSON.parse(src("donnees"));
+const bin = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
+const v = creerScene(document.getElementById("v"), { silhouette: D.silhouette, surSortieVisite: () => { document.getElementById("viseur").style.display = "none"; } });
+v.setMaillages(D.maillages.map(m => ({ couleur: m.couleur, metal: m.metal, rugosite: m.rugosite, opacite: m.opacite, positions: bin(m.p, Float32Array), indices: bin(m.i, Uint32Array) })));
+v.setOmbres(D.ombres); v.setSoleil(D.az, D.haut); v.setExposition(D.expo);
+document.getElementById("att").remove();
+document.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => v.vue(b.dataset.vue));
+document.getElementById("bVisite").onclick = () => { v.setMode("visite"); document.getElementById("viseur").style.display = "block"; };
+document.getElementById("bEcran").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+<\/script>
+</body></html>`;
+    telecharger(URL.createObjectURL(new Blob([page], { type: "text/html" })), `Visite_3D_${nomIfc}.html`);
+  } catch (e) { console.error(e); alert("Export impossible : " + (e.message || e)); }
+  finally { btn.disabled = false; btn.textContent = lib; }
+}
+
+// ------------------------------------------------------------ interface
+$("fichier").onchange = e => { const f = e.target.files[0]; if (f) chargerIfc(f); e.target.value = ""; };
+const acc = $("accueil");
+["dragenter", "dragover"].forEach(t => addEventListener(t, e => { e.preventDefault(); acc.classList.add("survol"); }));
+["dragleave", "drop"].forEach(t => addEventListener(t, e => { e.preventDefault(); acc.classList.remove("survol"); }));
+addEventListener("drop", e => { const f = [...(e.dataTransfer.files || [])].find(x => /\.ifc$/i.test(x.name)); if (f) chargerIfc(f); else if (e.dataTransfer.files.length) alert("Déposez un fichier .ifc"); });
+$("mode").onchange = () => elements.length && appliquer(false);
+$("ral").oninput = () => elements.length && $("mode").value === "ral" && appliquer(false);
+$("ralPreset").onchange = e => { $("ral").value = e.target.value; if (elements.length) appliquer(false); };
+$("ombres").onchange = e => vue.setOmbres(e.target.checked);
+$("silh").onchange = e => vue.setSilhouette(e.target.checked);
+$("az").oninput = $("haut").oninput = () => vue.setSoleil(+$("az").value, +$("haut").value);
+$("expo").oninput = e => vue.setExposition(+e.target.value / 100);
+document.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => vue.vue(b.dataset.vue));
+$("btnVisite").onclick = () => { vue.setMode("visite"); $("aideVisite").style.display = "block"; $("viseur").style.display = "block"; };
+$("btnCapture").onclick = captureHD;
+$("btnHtml").onclick = exporterHtml;
+window.__studio = { chargerIfc, vue, get n() { return elements.length; } };
+</script>
+</body>
+</html>

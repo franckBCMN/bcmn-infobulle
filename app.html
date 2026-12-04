@@ -28,6 +28,8 @@
   #navPoles button{letter-spacing:1px;font-size:12px}
   #navPoles button[data-pole="atelier"].actif{color:var(--rouille);border-bottom-color:var(--rouille)}
   #navPoles button[data-pole="montage"].actif{color:#374151;border-bottom-color:#374151}
+  #navPoles button[data-pole="rendu"].actif{color:#111;border-bottom-color:#111}
+  #navPoles button{font-size:11px}
   nav.sous{flex-wrap:wrap;background:#fff}
   nav.sous button{flex:1 1 auto;font-size:11px;padding:6px 5px;font-weight:bold}
   table.tab{border-collapse:collapse;width:100%;font-size:12px}
@@ -137,6 +139,7 @@
   <button data-pole="be" class="actif">BE</button>
   <button data-pole="atelier">ATELIER</button>
   <button data-pole="montage">MONTAGE</button>
+  <button data-pole="rendu">RENDU 3D</button>
 </nav>
 <nav class="sous" data-pole="be">
   <button data-onglet="bulle" class="actif">Bulle</button>
@@ -149,6 +152,9 @@
 </nav>
 <nav class="sous" data-pole="atelier" style="display:none">
   <button data-onglet="peinture" class="actif">Peinture / galva</button>
+</nav>
+<nav class="sous" data-pole="rendu" style="display:none">
+  <button data-onglet="rendu" class="actif">Rendu réaliste &amp; visite</button>
 </nav>
 <nav class="sous" data-pole="montage" style="display:none">
   <button data-onglet="transport">Transport &amp; levage</button>
@@ -446,7 +452,24 @@
   <div id="avRes"></div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.8</div>
+<!-- ===================== RENDU 3D ===================== -->
+<section id="rendu">
+  <h3>Rendu réaliste &amp; visite de l'IFC</h3>
+  <div class="info">Le studio s'ouvre dans un nouvel onglet, en plein écran : rendu réaliste (lumière du soleil, ombres, reflets de l'acier), visite à pied dans le modèle, image HD et page HTML autonome à envoyer au client.</div>
+  <a class="btn" href="rendu.html" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;padding:9px;font-size:13px;margin:8px 0">🎬 Ouvrir le studio de rendu</a>
+  <h3>Mode d'emploi</h3>
+  <ol style="padding-left:18px;margin:4px 0;font-size:12px;line-height:1.5">
+    <li>Dans Trimble Connect : panneau <b>Fichiers</b> → clic droit sur l'IFC → <b>Télécharger</b>.</li>
+    <li>Ouvrir le studio et <b>glisser l'IFC</b> dans la fenêtre (ou « Ouvrir un IFC »).</li>
+    <li>Choisir les <b>matériaux</b> : couleurs IFC, acier galvanisé, acier peint (teinte RAL), une couleur par profil ou par type.</li>
+    <li>Régler le <b>soleil</b> (orientation, hauteur), les ombres et la silhouette à l'échelle.</li>
+    <li><b>Se balader</b> : Z/Q/S/D ou flèches + souris, Maj = plus vite, Échap pour sortir.</li>
+    <li>Exporter une <b>image HD</b> avec cartouche BC MétalNord ou une <b>page HTML de visite</b> qui fonctionne sans internet.</li>
+  </ol>
+  <div class="resume">Le fichier IFC est lu dans votre navigateur : il n'est envoyé sur aucun serveur.</div>
+</section>
+
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v1.9</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
