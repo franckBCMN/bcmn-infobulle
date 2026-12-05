@@ -461,10 +461,11 @@
   <div class="ligne">
     <button class="btn" id="btnQrProjet">📱 QR projet de l'affaire</button>
     <button class="btn sec" id="btnSyncChantier">🔄 Synchroniser avec le chantier</button>
+    <button class="btn sec" id="btnSauvegardeWin">💾 Sauvegarde Windows</button>
   </div>
   <div id="qrProjet"></div>
   <div id="syncRes"></div>
-  <div class="resume">Le QR projet s'imprime en affiche A4 (base vie, bungalow, dossier de plans). En le flashant, n'importe quel téléphone installe BCMN Chantier, ouvre l'affaire et, après connexion Trimble, télécharge la maquette du projet. Les saisies du chantier sont déposées dans le dossier « BCMN Chantier » du projet ; « Synchroniser » les rapatrie ici (statuts, problèmes, demandes BE) et envoie vos réponses.</div>
+  <div class="resume">Le QR projet s'imprime en affiche A4 (base vie, bungalow, dossier de plans). En le flashant, n'importe quel téléphone installe BCMN Chantier, ouvre l'affaire et, après connexion Trimble, télécharge la maquette. Tout le suivi est rangé dans le dossier <b>Chantier suivi</b> du projet : déposez-y les <b>IFC du montage</b> (la plus récente est proposée au chantier, le QR ne change jamais) ; les sous-dossiers <b>Saisies</b>, <b>Photos</b>, <b>Messages</b> (mails et WhatsApp envoyés depuis l'appli) et <b>WhatsApp</b> (discussions du groupe importées, avec résumé) se remplissent tout seuls. <b>Sauvegarde Windows</b> recopie l'affaire dans un dossier du PC (seuls les fichiers nouveaux ou modifiés à chaque fois).</div>
   <h3>📇 Intervenants à prévenir (mail / WhatsApp)</h3>
   <div class="ligne">
     <button class="btn sec petit" id="btnInterv">Lire l'équipe du projet</button>
@@ -2277,7 +2278,18 @@ async function apiTC(chemin, opts = {}){
   const t = await r.text(); return t ? JSON.parse(t) : {};
 }
 const listeTC = d => Array.isArray(d) ? d : (d && (d.items || d.data || d.contents)) || [];
-const itemTC = x => ({ id: x.id, nom: x.name || x.nm || "", type: String(x.type || x.tp || "").toUpperCase(), vid: x.versionId || x.vid || "" });
+const itemTC = x => ({ id: x.id, nom: x.name || x.nm || "", type: String(x.type || x.tp || "").toUpperCase(), vid: x.versionId || x.vid || "", mod: x.modifiedOn || x.modifiedAt || "", taille: +(x.size || x.sz || 0) });
+// dossier « Chantier suivi » et ses sous-dossiers (créés au besoin) — même rangement que BCMN Chantier
+const SUIVI_BE = "Chantier suivi", SOUS_BE = { saisies: "Saisies", photos: "Photos", messages: "Messages", whatsapp: "WhatsApp" };
+async function dossiersSuiviBE(creer){
+  const p = await projetCourant(), pr = await apiTC(`/projects/${encodeURIComponent(p.id)}`), racine = pr.rootId || pr.rootFolderId;
+  const sous = async (parent, nom, items) => { let d = (items || listeTC(await apiTC(`/folders/${encodeURIComponent(parent)}/items`)).map(itemTC)).find(x => x.type === "FOLDER" && x.nom === nom);
+    if (!d && creer) { const c = await apiTC(`/folders`, { method: "POST", body: { name: nom, parentId: parent } }); d = { id: c.id }; } return d ? d.id : null; };
+  const suivi = await sous(racine, SUIVI_BE); if (!suivi) return null;
+  const items = listeTC(await apiTC(`/folders/${encodeURIComponent(suivi)}/items`)).map(itemTC), D = { suivi, racine, items };
+  for (const [k, nom] of Object.entries(SOUS_BE)) D[k] = await sous(suivi, nom, items);
+  return D;
+}
 function chargerScript(url){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = url; s.onload = ok; s.onerror = () => ko(new Error("bibliothèque indisponible : " + url)); document.head.appendChild(s); }); }
 async function qrDataUrl(texte, taille = 8){
   if (!window.qrcode) await chargerScript("https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js");
@@ -2291,13 +2303,14 @@ let lienProjet = null;
 async function genererQrProjet(){
   const z = $("qrProjet"); z.innerHTML = '<div class="info">Préparation du QR projet…</div>';
   try {
-    const p = await projetCourant(); let ifc = null;
-    try { if (!modeDemo) { const l = listeTC(await apiTC(`/files/fs/snapshot?projectId=${encodeURIComponent(p.id)}&objectTypes=FILE&maxItems=20000`)).map(itemTC).filter(x => /\.ifc$/i.test(x.nom)); if (l.length) ifc = l.length === 1 ? l[0] : await choisirIfcExt(l); } } catch(e){ console.warn("liste IFC", e); }
-    const q = new URLSearchParams({ projet: p.id, region: normRegionTC(p.location || p.region), nom: p.name || "Affaire" }); if (ifc) { q.set("ifc", ifc.id); q.set("ifcnom", ifc.nom); }
-    lienProjet = { url: URL_CHANTIER + "?" + q.toString(), nom: p.name || "Affaire", ifc: ifc && ifc.nom };
+    const p = await projetCourant(); let ifcs = [], infoIfc = "";
+    try { if (!modeDemo) { const D = await dossiersSuiviBE(true); ifcs = D.items.filter(x => x.type !== "FOLDER" && /\.ifc$/i.test(x.nom)).sort((a, b) => String(b.mod).localeCompare(String(a.mod))); } } catch(e){ console.warn("dossier Chantier suivi", e); infoIfc = "Dossier « Chantier suivi » non créé (droits du projet ?) : le téléphone proposera les IFC du projet."; }
+    if (!infoIfc) infoIfc = modeDemo ? "Démo : maquette de démonstration" : ifcs.length ? `Maquette proposée : ${esc(ifcs[0].nom)}${ifcs.length > 1 ? ` (+${ifcs.length - 1} autre(s) au choix)` : ""}` : "⚠ Déposez l'IFC du montage dans le dossier <b>Chantier suivi</b> du projet (créé à l'instant).";
+    const q = new URLSearchParams({ projet: p.id, region: normRegionTC(p.location || p.region), nom: p.name || "Affaire" });
+    lienProjet = { url: URL_CHANTIER + "?" + q.toString(), nom: p.name || "Affaire", ifc: "" };
     const img = await qrDataUrl(lienProjet.url, 6);
     z.innerHTML = `<div class="info" style="display:flex;gap:10px;align-items:center"><img src="${img}" alt="QR projet" style="width:120px;height:120px;flex:none">
-      <div><b>${esc(lienProjet.nom)}</b><br>${ifc ? "Maquette : " + esc(ifc.nom) : "Maquette : choisie sur le téléphone"}<br>
+      <div><b>${esc(lienProjet.nom)}</b><br>${infoIfc}<br>
       <button class="btn petit" id="btnAffiche" style="margin-top:6px">🖨 Affiche A4</button> <button class="btn sec petit" id="btnCopierLien">Copier le lien</button></div></div>`;
     $("btnAffiche").onclick = afficheA4; $("btnCopierLien").onclick = () => { navigator.clipboard && navigator.clipboard.writeText(lienProjet.url); etat("Lien du projet copié"); };
   } catch(e){ z.innerHTML = `<div class="info">QR projet impossible : ${esc(e.message || e)}</div>`; }
@@ -2321,30 +2334,43 @@ async function afficheA4(){
   <div class="url">${esc(lienProjet.url)}</div><footer>BC MétalNord — Fait par : BCMN · ${new Date().toLocaleDateString("fr-FR")}</footer></body></html>`);
   w.document.close();
 }
+// ---------- sauvegarde de l'affaire sur le PC (page « sauvegarde.html », même site : le jeton lui est passé directement)
+async function sauvegardeWindows(){
+  const w = window.open(new URL("sauvegarde.html", location.href).href, "bcmn-sauvegarde"); if (!w) { alert("Autorisez l'ouverture des fenêtres pour Trimble Connect, puis recommencez."); return; }
+  try {
+    const p = await projetCourant(), jeton = modeDemo ? "" : await obtenirJeton();
+    const msg = { type: "bcmn-sauvegarde", demo: !!modeDemo, projet: { id: p.id, nom: p.name || "Affaire", region: normRegionTC(p.location || p.region) }, jeton };
+    // la page répond « prête » quand elle est chargée ; on renvoie quelques fois au cas où
+    const envoyer = () => { try { w.postMessage(msg, location.origin); } catch(e){} };
+    const ecoute = ev => { if (ev.source === w && ev.data && ev.data.type === "bcmn-sauvegarde-prete") envoyer(); if (ev.source === w && ev.data && ev.data.type === "bcmn-sauvegarde-jeton") obtenirJeton().then(j => w.postMessage({ type: "bcmn-sauvegarde-jeton", jeton: j }, location.origin)).catch(() => {}); };
+    window.addEventListener("message", ecoute); for (let i = 0; i < 10; i++) setTimeout(envoyer, 400 * i);
+    etat("Sauvegarde Windows ouverte dans un nouvel onglet");
+  } catch(e){ alert("Sauvegarde impossible : " + (e.message || e)); }
+}
 // ---------- synchronisation BE ⇄ chantier
 let syncNotes = [], syncDossier = null, syncModifs = new Map();
 async function synchroChantier(){
-  const z = $("syncRes"); z.innerHTML = '<div class="info">Lecture du dossier « BCMN Chantier » du projet…</div>';
+  const z = $("syncRes"); z.innerHTML = '<div class="info">Lecture du dossier « Chantier suivi › Saisies » du projet…</div>';
   try {
     await chargerAvancement();
     let sources = [];
     if (modeDemo) sources = [{ utilisateur: { nom: "Conducteur (démo)" }, av: {}, stamps: {}, notes: [{ uid: "demo1", demande: true, ouvert: true, num: "DBE-001", type: "Modification", rep: "A9", reps: ["A9"], texte: "Décaler la platine d'about A9 de 20 mm", date: new Date().toISOString(), maj: Date.now(), auteur: "Conducteur (démo)" }, { uid: "demo2", probleme: true, ouvert: true, rep: "P14", reps: ["P14"], texte: "Tige d'ancrage décalée de 15 mm", date: new Date().toISOString(), maj: Date.now(), auteur: "Conducteur (démo)", aPhoto: true }] }];
     else {
-      const p = await projetCourant(), pr = await apiTC(`/projects/${encodeURIComponent(p.id)}`), racine = pr.rootId || pr.rootFolderId;
-      const d = listeTC(await apiTC(`/folders/${encodeURIComponent(racine)}/items`)).map(itemTC).find(x => x.type === "FOLDER" && x.nom === "BCMN Chantier");
-      if (!d) { z.innerHTML = '<div class="info">Aucune saisie de chantier pour l\'instant (dossier « BCMN Chantier » absent du projet).</div>'; return; }
-      syncDossier = d.id;
-      const items = listeTC(await apiTC(`/folders/${encodeURIComponent(d.id)}/items`)).map(itemTC).filter(x => /^saisies_.*\.json$/i.test(x.nom) && !/_ext\.json$/i.test(x.nom));
+      const D = await dossiersSuiviBE(false);
+      if (!D || !D.saisies) { z.innerHTML = '<div class="info">Aucune saisie de chantier pour l\'instant (dossier « Chantier suivi › Saisies » absent du projet : générez le QR projet).</div>'; return; }
+      syncDossier = D.saisies;
+      const items = listeTC(await apiTC(`/folders/${encodeURIComponent(D.saisies)}/items`)).map(itemTC).filter(x => /^saisies_.*\.json$/i.test(x.nom) && !/_ext\.json$/i.test(x.nom));
       for (const it of items) { try { const u = await apiTC(`/files/fs/${encodeURIComponent(it.id)}/downloadurl`), r = await fetch(u.url || u.downloadUrl); const j = await r.json(); if (j.format === "bcmn-sync") sources.push(j); } catch(e){ console.warn(it.nom, e); } }
     }
-    // statuts : le plus récent gagne (la date du BE vaut minuit)
+    // statuts : la saisie la plus récente gagne (heure réelle de la saisie, des deux côtés)
+    const OK = new Set(["NC", "DES", "FAB", "PEI", "EXP", "MON"]), interdit = k => k === "__proto__" || k === "constructor" || k === "prototype", plaf = t => Math.min(+t || 0, Date.now() + 600000);
     let n = 0;
-    for (const s of sources) for (const [k, v] of Object.entries(s.av || {})) {
-      const ts = (s.stamps || {})["av:" + k] || Date.parse(v.date) || 0, loc = donneesAv[k], tl = loc ? (Date.parse(loc.date) || 0) : 0;
-      if (!loc || ts > tl + 86399000 || (ts > tl && loc.s !== v.s)) { donneesAv[k] = { s: v.s, date: v.date, rep: v.rep }; n++; }
-    }
+    for (const s of sources) { const av = s && typeof s.av === "object" && !Array.isArray(s.av) ? s.av : {}, st = s && typeof s.stamps === "object" ? s.stamps : {};
+      for (const [k, v] of Object.entries(av)) { if (interdit(k) || !v || typeof v !== "object" || !OK.has(v.s)) continue;
+        const ts = plaf(st["av:" + k]) || (Date.parse(v.date) || 0) + 43200000, loc = donneesAv[k], tl = loc ? (loc.ts || (Date.parse(loc.date) || 0) + 43200000) : 0;
+        if (!loc || ts > tl) { donneesAv[k] = { s: v.s, date: String(v.date || "").slice(0, 10), rep: String(v.rep || "").slice(0, 80), ts }; n++; } } }
     sauverAvancement();
-    const parUid = new Map(); for (const s of sources) for (const nt of s.notes || []) { if (!nt.uid || (s.notesSuppr || {})[nt.uid]) continue; const a = parUid.get(nt.uid); if (!a || (nt.maj || 0) > (a.maj || 0)) parUid.set(nt.uid, nt); }
+    const parUid = new Map(); for (const s of sources) for (const nt of (s && Array.isArray(s.notes) ? s.notes : [])) { if (!nt || typeof nt !== "object" || typeof nt.uid !== "string" || nt.delta) continue; const a = parUid.get(nt.uid); if (!a || (nt.maj || 0) > (a.maj || 0)) parUid.set(nt.uid, { ...nt, reps: Array.isArray(nt.reps) ? nt.reps.map(String) : [String(nt.rep ?? "")], texte: String(nt.texte ?? "") }); }
     syncNotes = [...parUid.values()].filter(x => x.probleme || x.demande).sort((a, b) => (b.ouvert - a.ouvert) || String(b.date).localeCompare(String(a.date)));
     afficherSyncNotes(sources.length, n);
     if (typeof afficherAvancement === "function") await afficherAvancement();
@@ -2354,27 +2380,31 @@ function afficherSyncNotes(nbSources, nbStatuts){
   const z = $("syncRes");
   z.innerHTML = `<div class="info">${nbSources} téléphone(s) · ${nbStatuts} statut(s) mis à jour · ${syncNotes.filter(x => x.ouvert).length} point(s) ouvert(s)</div>` +
     (syncNotes.length ? syncNotes.map((x, i) => `<div style="border:1px solid #e5e7eb;border-left:4px solid ${x.ouvert ? (x.demande ? "#0778C8" : "#D9473A") : "#2E9E44"};border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px">
-      <b>${x.demande ? "✉ " + esc(x.num || "Demande") + (x.urgent ? " · URGENT" : "") : "⚠ Problème"} · ${esc((x.reps || [x.rep]).slice(0, 8).join(", "))}</b> ${x.ouvert ? "" : "<span style='color:#2E9E44'>(clos)</span>"}${x.aPhoto ? " 📷" : ""}<br>
+      <b>${x.demande ? "✉ " + esc(x.num || "Demande") + (x.urgent ? " · URGENT" : "") : "⚠ Problème"} · ${esc((Array.isArray(x.reps) ? x.reps : [x.rep]).slice(0, 8).join(", "))}</b> ${x.ouvert ? "" : "<span style='color:#2E9E44'>(clos)</span>"}${x.aPhoto ? " 📷" : ""}<br>
       ${esc(x.texte)}<br><span style="color:#6B7280">${esc(x.auteur || "")} · ${esc(String(x.date || "").slice(0, 16).replace("T", " "))}</span>
       ${x.reponse ? `<br><b style="color:#1F4E8C">Réponse :</b> ${esc(x.reponse)}` : ""}
       ${x.ouvert ? `<div class="ligne" style="margin-top:4px"><input data-rep="${i}" placeholder="Réponse du BE…" style="flex:1;font-size:12px"><button class="btn petit" data-env="${i}">Répondre</button><button class="btn sec petit" data-clore="${i}">Répondre et clore</button></div>` : ""}</div>`).join("") : "") +
     (syncModifs.size ? `<button class="btn" id="btnEnvoyerRep">📤 Envoyer ${syncModifs.size} réponse(s) au chantier</button>` : "");
   z.querySelectorAll("[data-env],[data-clore]").forEach(b => b.onclick = () => { const i = +(b.dataset.env || b.dataset.clore), x = syncNotes[i], t = (z.querySelector(`[data-rep="${i}"]`).value || "").trim(); if (!t && b.dataset.env) return;
-    x.reponse = t || x.reponse || "Clos par le BE"; x.reponduLe = new Date().toISOString().slice(0, 10); if (b.dataset.clore !== undefined) { x.ouvert = false; x.leveLe = x.reponduLe; } x.maj = Date.now(); syncModifs.set(x.uid, x); afficherSyncNotes(nbSources, nbStatuts); });
+    const d = syncModifs.get(x.uid) || { uid: x.uid, delta: true };
+    if (t) { d.reponse = t; d.reponduLe = jourLocalBE(); d.majRep = Date.now(); x.reponse = t; }
+    if (b.dataset.clore !== undefined) { d.ouvert = false; d.leveLe = jourLocalBE(); d.majEtat = Date.now(); if (!d.reponse) { d.reponse = "Clos par le BE"; d.reponduLe = d.leveLe; d.majRep = Date.now(); } x.ouvert = false; }
+    d.maj = Date.now(); syncModifs.set(x.uid, d); afficherSyncNotes(nbSources, nbStatuts); });
   if ($("btnEnvoyerRep")) $("btnEnvoyerRep").onclick = envoyerReponses;
 }
 async function envoyerReponses(){
   try {
     let qui = "BE"; try { const u = await api.user.getUser(); qui = [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email || qui; } catch(e){}
-    const notesBE = [...syncModifs.values()].map(x => ({ ...x, reponduPar: qui }));
-    const av = {}, stamps = {}; for (const [k, v] of Object.entries(donneesAv)) if (k.startsWith("G:")) { av[k] = v; stamps["av:" + k] = Date.parse(v.date) || 0; }
+    const notesBE = [...syncModifs.values()].map(x => ({ ...x, reponduPar: qui, reponses: x.reponse ? [{ par: qui, le: x.reponduLe, texte: x.reponse, t: x.majRep || Date.now() }] : undefined }));
+    const av = {}, stamps = {}; for (const [k, v] of Object.entries(donneesAv)) if (k.startsWith("G:")) { av[k] = { s: v.s, date: v.date, rep: v.rep }; stamps["av:" + k] = v.ts || (Date.parse(v.date) || 0) + 43200000; }
     const corps = JSON.stringify({ format: "bcmn-sync", version: 1, appareil: "extension", utilisateur: { nom: qui }, maj: new Date().toISOString(), av, liv: {}, stamps, notes: notesBE, notesSuppr: {}, planning: null, planningTs: 0, journal: [] });
     if (modeDemo) { syncModifs.clear(); etat("Démo : " + notesBE.length + " réponse(s) prête(s) (" + corps.length + " octets)"); afficherSyncNotes(1, 0); return; }
     const nom = "saisies_be-" + qui.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").toLowerCase().slice(0, 30) + "_ext.json";
     // notes déjà envoyées auparavant par le BE : on les garde dans le fichier (sinon elles seraient écrasées)
     try { const ex = listeTC(await apiTC(`/folders/${encodeURIComponent(syncDossier)}/items`)).map(itemTC).find(x => x.nom === nom);
       if (ex) { const u = await apiTC(`/files/fs/${encodeURIComponent(ex.id)}/downloadurl`), ancien = await (await fetch(u.url || u.downloadUrl)).json();
-        (ancien.notes || []).forEach(o => { if (!notesBE.some(x => x.uid === o.uid)) notesBE.push(o); }); } } catch(e){ console.warn("ancien fichier BE", e); }
+        (Array.isArray(ancien.notes) ? ancien.notes : []).forEach(o => { const x = notesBE.find(y => y.uid === o.uid);
+          if (!x) notesBE.push(o); else if (Array.isArray(o.reponses)) x.reponses = [...o.reponses, ...(x.reponses || [])]; }); } } catch(e){ console.warn("ancien fichier BE", e); }
     const corps2 = JSON.stringify({ ...JSON.parse(corps), notes: notesBE });
     const d = await apiTC(`/files/fs/upload?parentId=${encodeURIComponent(syncDossier)}&parentType=FOLDER`, { method: "POST", body: { name: nom } });
     const url = (d.contents && d.contents[0] && d.contents[0].url) || d.uploadUrl; if (!url) throw new Error("adresse de dépôt absente");
@@ -2387,6 +2417,7 @@ async function envoyerReponses(){
 //  MONTAGE · INTERVENANTS (pour les notifications de BCMN Chantier)
 // =====================================================================
 let jetonTC = null, intervenants = [];
+function jourLocalBE(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 const ROLES_INT = ["BE", "Conducteur de travaux", "Chef de chantier", "Atelier", "Montage", "Client / MOE", "Autre"];
 async function obtenirJeton(){
   if (jetonTC) return jetonTC;
@@ -2432,7 +2463,7 @@ async function exporterIntervenants(){
   const l = intervenants.filter(c => c.garder !== false);
   if (!l.length) { alert("Aucun intervenant : lisez l'équipe du projet ou collez des adresses."); return; }
   let projet = "projet"; try { if (!modeDemo && api) projet = (await api.project.getProject()).name || projet; } catch(e){}
-  const ab = r => ({ probleme: !/client/i.test(r), bilan: /^BE$|conduct|client|chef/i.test(r) });
+  const ab = r => ({ probleme: !/client/i.test(r), demande: /^BE$|conduct/i.test(r), bilan: /^BE$|conduct|client|chef/i.test(r) });
   telecharger(new Blob([JSON.stringify({ format: "bcmn-contacts", version: 1, projet, date: new Date().toISOString(), contacts: l.map(c => ({ nom: c.nom, email: c.email, tel: c.tel || "", role: c.role, ab: ab(c.role) })) }, null, 1)], { type: "application/json" }),
     "Intervenants_" + projet.replace(/[^\w\-]+/g, "_") + ".json");
 }
@@ -2470,15 +2501,15 @@ async function marquerSelection(){
   const sel = (await lireSelection()).map(s => ({ modelId: s.modelId, ids: s.objectRuntimeIds || [] }));
   if (!sel.some(s => s.ids.length)) { alert("Sélectionnez d'abord des pièces dans la 3D."); return; }
   const items = await avecGuids(await lireItems(null, { groupes: sel }));
-  const s = $("avStatut").value, date = new Date().toISOString().slice(0, 10);
+  const s = $("avStatut").value, date = jourLocalBE();
   if ($("avRepere").checked) {
     // Repère entier : toutes les pièces du même repère d'assemblage (les statuts pièce par pièce sont retirés)
     const reps = new Set(items.map(cleRep));
-    reps.forEach(r => { if (s === "NC") delete donneesAv[r]; else donneesAv[r] = { s, date }; });
+    reps.forEach(r => { if (s === "NC") delete donneesAv[r]; else donneesAv[r] = { s, date, ts: Date.now() }; });
     Object.keys(donneesAv).forEach(k => { if (k.startsWith("G:") && reps.has(donneesAv[k].rep)) delete donneesAv[k]; });
     etat(`${reps.size} repère(s) entier(s) → ${STATUTS.find(x => x.c === s).lib}`);
   } else {
-    items.forEach(it => { donneesAv[cleG(it)] = { s, date, rep: cleRep(it) }; });
+    items.forEach(it => { donneesAv[cleG(it)] = { s, date, rep: cleRep(it), ts: Date.now() }; });
     etat(`${items.length} pièce(s) → ${STATUTS.find(x => x.c === s).lib}`);
   }
   sauverAvancement();
@@ -2508,7 +2539,8 @@ async function exportAvancement(csv){
   await chargerAvancement();
   const l = lignesAvancement();
   if (!l.length) { alert("Aucun statut saisi pour ce projet."); return; }
-  if (csv) { telecharger(new Blob(["﻿repère;guid;statut;date\r\n" + l.map(x => x.join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), "Avancement_BCMN.csv"); return; }
+  const cel = v => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[;"\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  if (csv) { telecharger(new Blob(["﻿repère;guid;statut;date\r\n" + l.map(x => x.map(cel).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), "Avancement_BCMN.csv"); return; }
   await exportClasseur("Avancement", "Avancement de l'affaire", [{ nom: "Avancement", lignes: l, colonnes: [{ lib: "Repère", larg: 16 }, { lib: "GUID pièce", larg: 26 }, { lib: "Statut", larg: 18 }, { lib: "Date", larg: 12 }] }]);
 }
 async function importerAvancement(f){
@@ -2524,8 +2556,8 @@ async function importerAvancement(f){
     if (trouveStatut(c[1]) && c[1]) { st = trouveStatut(c[1]); date = c[2]; }
     else { guid = c[1] && !/repère entier/i.test(c[1]) ? c[1] : ""; st = trouveStatut(c[2]); date = c[3]; }
     if (!st || (!rep && !guid)) { rejet++; return; }
-    date = date || new Date().toISOString().slice(0, 10);
-    if (guid) donneesAv["G:" + guid] = { s: st.c, date, rep }; else donneesAv[rep] = { s: st.c, date };
+    date = date || jourLocalBE();
+    if (guid) donneesAv["G:" + guid] = { s: st.c, date, rep, ts: (Date.parse(date) || Date.now()) + 43200000 }; else donneesAv[rep] = { s: st.c, date, ts: (Date.parse(date) || Date.now()) + 43200000 };
     n++;
   });
   sauverAvancement();
@@ -2598,6 +2630,7 @@ function brancherModules(){
   $("btnIntervExport").onclick = exporterIntervenants;
   $("btnQrProjet").onclick = genererQrProjet;
   $("btnSyncChantier").onclick = synchroChantier;
+  $("btnSauvegardeWin").onclick = sauvegardeWindows;
   $("fichierAv").onchange = e => { const f = e.target.files[0]; if (f) importerAvancement(f); e.target.value = ""; };
 }
 

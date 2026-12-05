@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sauvegarde Windows — BCMN</title>
+<link rel="icon" href="chantier/favicon.png">
+<style>
+  :root{--bleu:#1F4E8C;--nuit:#14243B;--gris:#5F6B7A;--trait:#DDE3EA;--vert:#2E9E44;--rouge:#D9473A;--orange:#E07B1A}
+  *{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--nuit);background:#F4F6F9}
+  header{background:var(--bleu);color:#fff;padding:16px 22px;display:flex;gap:14px;align-items:center}
+  header img{height:38px;background:#fff;border-radius:6px;padding:4px 8px}header h1{margin:0;font-size:21px}header small{opacity:.85}
+  main{max-width:860px;margin:20px auto;padding:0 16px}
+  .carte{background:#fff;border:1px solid var(--trait);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+  h2{font-size:16px;margin:0 0 10px}p{line-height:1.5;margin:6px 0}.aide{color:var(--gris);font-size:13px}
+  .btn{border:0;border-radius:9px;padding:11px 18px;font-size:15px;font-weight:600;cursor:pointer;background:var(--bleu);color:#fff;margin:4px 6px 4px 0}
+  .btn.sec{background:#fff;color:var(--bleu);border:1.5px solid var(--bleu)}.btn:disabled{opacity:.45;cursor:default}
+  label.choix{display:block;margin:6px 0;font-size:14px}code{background:#EEF2F7;padding:1px 5px;border-radius:4px}
+  .barre{height:12px;background:#E6EBF1;border-radius:6px;overflow:hidden;margin:10px 0}.barre i{display:block;height:100%;width:0;background:var(--vert);transition:width .2s}
+  #journal{font:12px/1.5 Consolas,monospace;background:#0F1B2D;color:#D6E2F0;border-radius:10px;padding:10px 12px;max-height:340px;overflow:auto;white-space:pre-wrap}
+  .ok{color:#7EE29A}.ko{color:#FF9B8F}.saut{color:#8FA3BA}
+  .chiffres{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.chiffres div{background:#F4F6F9;border-radius:8px;padding:8px;text-align:center}.chiffres b{display:block;font-size:20px}
+  footer{text-align:center;color:var(--gris);font-size:12px;margin:24px 0}
+</style>
+</head>
+<body>
+<header><img src="logo-bcmn.png" alt="BCMN"><div><h1>💾 Sauvegarde Windows de l'affaire</h1><small id="sousTitre">Trimble Connect → dossier de votre PC</small></div></header>
+<main>
+  <div class="carte" id="cAttente"><h2>Connexion à l'extension…</h2>
+    <p class="aide">Cette page s'ouvre depuis l'extension BCMN dans Trimble Connect (MONTAGE › Projet lié › <b>💾 Sauvegarde Windows</b>). Si rien ne se passe, fermez cet onglet et recommencez depuis l'extension.</p></div>
+
+  <div class="carte" id="cReglages" hidden>
+    <h2 id="nomProjet">Affaire</h2>
+    <label class="choix"><input type="radio" name="portee" value="suivi" checked> <b>Chantier suivi</b> seulement — IFC du montage, saisies, photos, messages, WhatsApp</label>
+    <label class="choix"><input type="radio" name="portee" value="tout"> <b>Projet complet</b> — tous les dossiers du projet Trimble Connect (plans, IFC, documents…)</label>
+    <p style="margin-top:12px"><button class="btn sec" id="btnDossier">📁 Choisir le dossier du PC</button> <span id="nomDossier" class="aide">aucun dossier choisi</span></p>
+    <p><button class="btn" id="btnLancer" disabled>▶ Lancer la sauvegarde</button></p>
+    <p class="aide" id="aideNav"></p>
+    <p class="aide">La première fois tout est copié ; ensuite seuls les fichiers <b>nouveaux ou modifiés</b> dans Trimble Connect sont recopiés (le suivi est gardé dans <code>.bcmn-sauvegarde.json</code> dans le dossier choisi). Un fichier supprimé dans Trimble Connect est conservé sur le PC. L'historique des versions reste dans Trimble Connect.</p>
+  </div>
+
+  <div class="carte" id="cProgres" hidden>
+    <h2 id="titreProgres">Sauvegarde en cours…</h2>
+    <div class="barre"><i id="barre"></i></div>
+    <div class="chiffres"><div><b id="nNouveaux">0</b>nouveaux</div><div><b id="nModifies">0</b>modifiés</div><div><b id="nIdentiques">0</b>déjà à jour</div><div><b id="nErreurs">0</b>erreurs</div></div>
+    <p class="aide" id="volume"></p>
+    <div id="journal"></div>
+  </div>
+</main>
+<footer>BC MétalNord — Bureau d'études · Créé par : FMAN · Fait par : BCMN</footer>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const HOTES = { northAmerica: "https://app.connect.trimble.com", europe: "https://app21.connect.trimble.com", unitedKingdom: "https://app22.connect.trimble.com", asiaPacific: "https://app31.connect.trimble.com", australia: "https://app32.connect.trimble.com" };
+const MANIFESTE = ".bcmn-sauvegarde.json";
+let ctx = null, dossierPC = null, enCours = false;
+const peutEcrire = "showDirectoryPicker" in window;
+
+// ------------------------------------------------ réception du jeton envoyé par l'extension (même site uniquement)
+window.addEventListener("message", ev => {
+  if (ev.origin !== location.origin || !ev.data) return;
+  if (ev.data.type === "bcmn-sauvegarde" && !ctx) { ctx = ev.data; demarrer(); }
+  if (ev.data.type === "bcmn-sauvegarde-jeton" && ctx) { ctx.jeton = ev.data.jeton; if (attenteJeton) { attenteJeton(); attenteJeton = null; } }
+});
+try { if (window.opener) window.opener.postMessage({ type: "bcmn-sauvegarde-prete" }, location.origin); } catch (e) {}
+setTimeout(() => { if (!ctx) $("cAttente").innerHTML = '<h2>Page à ouvrir depuis l\'extension</h2><p class="aide">Ouvrez Trimble Connect, l\'extension BCMN, onglet MONTAGE › Projet lié, puis <b>💾 Sauvegarde Windows</b>. Les droits d\'accès au projet sont transmis par l\'extension (aucun mot de passe ici).</p>'; }, 6000);
+
+// ------------------------------------------------ dossier du PC mémorisé par affaire (IndexedDB)
+const idb = (() => { let p; const o = () => p || (p = new Promise((ok, ko) => { const r = indexedDB.open("bcmn-sauvegarde", 1); r.onupgradeneeded = () => r.result.createObjectStore("dossiers"); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }));
+  const tx = (m, f) => o().then(db => new Promise((ok, ko) => { const t = db.transaction("dossiers", m), q = f(t.objectStore("dossiers")); t.oncomplete = () => ok(q && q.result); t.onerror = () => ko(t.error); }));
+  return { get: k => tx("readonly", s => s.get(k)), put: (k, v) => tx("readwrite", s => s.put(v, k)) }; })();
+
+async function demarrer() {
+  $("cAttente").hidden = true; $("cReglages").hidden = false;
+  $("nomProjet").textContent = "📂 " + ctx.projet.nom + (ctx.demo ? " (démonstration)" : "");
+  $("sousTitre").textContent = "Trimble Connect › " + ctx.projet.nom + " → dossier de votre PC";
+  document.title = "Sauvegarde — " + ctx.projet.nom;
+  if (!peutEcrire) { $("btnDossier").textContent = "⬇ Télécharger un ZIP"; $("nomDossier").textContent = ""; $("btnLancer").hidden = true;
+    $("aideNav").innerHTML = "Ce navigateur ne permet pas d'écrire dans un dossier du PC : utilisez <b>Chrome</b> ou <b>Edge</b> pour la sauvegarde incrémentale. Ici, l'affaire est téléchargée en un seul ZIP (tout est recopié à chaque fois)."; return; }
+  try { const h = await idb.get(ctx.projet.id); if (h) { dossierPC = h; $("nomDossier").textContent = "Dernier dossier : " + h.name + " (accès redemandé au lancement)"; $("btnLancer").disabled = false; } } catch (e) {}
+}
+$("btnDossier").onclick = async () => {
+  if (!peutEcrire) return sauvegarder(null);
+  try { dossierPC = await window.showDirectoryPicker({ id: "bcmn-" + String(ctx.projet.id).slice(0, 20), mode: "readwrite", startIn: "documents" }); }
+  catch (e) { return; }
+  $("nomDossier").textContent = "Dossier : " + dossierPC.name; $("btnLancer").disabled = false;
+  try { await idb.put(ctx.projet.id, dossierPC); } catch (e) {}
+};
+$("btnLancer").onclick = async () => {
+  if (!dossierPC || enCours) return;
+  try { if ((await dossierPC.queryPermission({ mode: "readwrite" })) !== "granted" && (await dossierPC.requestPermission({ mode: "readwrite" })) !== "granted") { alert("Accès au dossier refusé : choisissez de nouveau le dossier."); return; } }
+  catch (e) { alert("Dossier inaccessible (déplacé ou supprimé ?) : choisissez de nouveau le dossier."); return; }
+  sauvegarder(dossierPC);
+};
+
+// ------------------------------------------------ API Trimble Connect
+let attenteJeton = null;
+async function tc(chemin, essai = 0) {
+  const r = await fetch(HOTES[ctx.projet.region] + "/tc/api/2.0" + chemin, { headers: { Authorization: "Bearer " + ctx.jeton, Accept: "application/json" } });
+  if (r.status === 401 && essai < 1 && window.opener) { await new Promise(ok => { attenteJeton = ok; window.opener.postMessage({ type: "bcmn-sauvegarde-jeton" }, location.origin); setTimeout(ok, 8000); }); return tc(chemin, essai + 1); }
+  if (!r.ok) throw new Error("Trimble Connect " + r.status + " sur " + chemin.split("?")[0]);
+  const t = await r.text(); return t ? JSON.parse(t) : {};
+}
+const liste = d => Array.isArray(d) ? d : (d && (d.items || d.data || d.contents)) || [];
+const item = x => ({ id: x.id, nom: x.name || x.nm || "", type: String(x.type || x.tp || "").toUpperCase(), vid: x.versionId || x.vid || x.modifiedOn || "", taille: +(x.size || x.sz || 0) });
+async function arbre(dossierId, chemin, sortie) {
+  for (const it of liste(await tc(`/folders/${encodeURIComponent(dossierId)}/items`)).map(item)) {
+    const p = [...chemin, propre(it.nom)];
+    if (it.type === "FOLDER") await arbre(it.id, p, sortie); else sortie.push({ ...it, chemin: p });
+  }
+  return sortie;
+}
+// noms valides sous Windows
+const propre = n => (String(n || "sans nom").replace(/[<>:"\/\\|?*\u0000-\u001f]+/g, "_").replace(/[. ]+$/g, "").slice(0, 150) || "_").replace(/^(CON|PRN|AUX|NUL|COM\d|LPT\d)(\.|$)/i, "_$1$2");
+async function telecharger(id) {
+  const d = await tc(`/files/fs/${encodeURIComponent(id)}/downloadurl`), url = d.url || d.downloadUrl || d.signedUrl; if (!url) throw new Error("adresse de téléchargement absente");
+  const r = await fetch(url); if (!r.ok) throw new Error("téléchargement refusé (" + r.status + ")"); return r.blob();
+}
+
+// ------------------------------------------------ sauvegarde
+const log = (t, c) => { const j = $("journal"), l = document.createElement("div"); if (c) l.className = c; l.textContent = t; j.appendChild(l); j.scrollTop = j.scrollHeight; };
+const mo = o => o > 1048576 ? (o / 1048576).toFixed(1).replace(".", ",") + " Mo" : Math.max(1, Math.round(o / 1024)) + " Ko";
+async function sauvegarder(dossier) {
+  enCours = true; $("btnLancer").disabled = $("btnDossier").disabled = true; $("cProgres").hidden = false; $("journal").textContent = "";
+  const portee = document.querySelector("input[name=portee]:checked").value, n = { nouveaux: 0, modifies: 0, identiques: 0, erreurs: 0 }, maj = () => { for (const k in n) $("n" + k[0].toUpperCase() + k.slice(1)).textContent = n[k]; };
+  let octets = 0;
+  try {
+    let fichiers;
+    if (ctx.demo) fichiers = [["Chantier suivi", "demo_chantier.ifc"], ["Chantier suivi", "Saisies", "saisies_conducteur_demo.json"], ["Chantier suivi", "Photos", "photo_demo.jpg"], ["Chantier suivi", "Messages", "2026-12-05_conducteur.txt"], ["Chantier suivi", "WhatsApp", "Chantier Halle", "Résumé.txt"]].map((c, i) => ({ id: "D" + i, nom: c[c.length - 1], vid: "v1", chemin: c, demo: true }));
+    else {
+      log("Lecture du projet « " + ctx.projet.nom + " »…");
+      const pr = await tc(`/projects/${encodeURIComponent(ctx.projet.id)}`), racine = pr.rootId || pr.rootFolderId;
+      let depart = racine, prefixe = [];
+      if (portee === "suivi") { const s = liste(await tc(`/folders/${encodeURIComponent(racine)}/items`)).map(item).find(x => x.type === "FOLDER" && x.nom === "Chantier suivi");
+        if (!s) throw new Error("dossier « Chantier suivi » absent du projet : générez d'abord le QR projet dans l'extension, ou choisissez « Projet complet »"); depart = s.id; prefixe = ["Chantier suivi"]; }
+      fichiers = await arbre(depart, prefixe, []);
+    }
+    log(fichiers.length + " fichier(s) dans Trimble Connect.");
+    // ZIP (navigateur sans accès aux dossiers)
+    if (!dossier) {
+      const zip = new JSZip(); let i = 0;
+      for (const f of fichiers) { try { const b = f.demo ? new Blob(["démonstration BCMN"]) : await telecharger(f.id); zip.file(f.chemin.join("/"), b); octets += b.size; n.nouveaux++; log("＋ " + f.chemin.join("\\"), "ok"); } catch (e) { n.erreurs++; log("✕ " + f.chemin.join("\\") + " : " + e.message, "ko"); }
+        $("barre").style.width = (++i / fichiers.length * 90) + "%"; maj(); $("volume").textContent = mo(octets) + " téléchargés"; }
+      const b = await zip.generateAsync({ type: "blob" }), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `Sauvegarde_${propre(ctx.projet.nom)}_${new Date().toISOString().slice(0, 10)}.zip`; a.click();
+      $("barre").style.width = "100%"; $("titreProgres").textContent = "✓ ZIP téléchargé"; return;
+    }
+    let manifeste = { fichiers: {} };
+    try { manifeste = JSON.parse(await (await (await dossier.getFileHandle(MANIFESTE)).getFile()).text()); if (!manifeste.fichiers) manifeste.fichiers = {}; } catch (e) {}
+    const sousDossier = async chemin => { let d = dossier; for (const c of chemin) d = await d.getDirectoryHandle(c, { create: true }); return d; };
+    const existe = async f => { try { const d = await sousDossier(f.chemin.slice(0, -1)); await d.getFileHandle(f.chemin[f.chemin.length - 1]); return true; } catch (e) { return false; } };
+    let i = 0;
+    for (const f of fichiers) {
+      const cleF = f.chemin.join("/"), connu = manifeste.fichiers[cleF];
+      try {
+        if (connu && connu.vid && connu.vid === f.vid && await existe(f)) { n.identiques++; }
+        else {
+          const b = f.demo ? new Blob(["démonstration BCMN — " + f.nom]) : await telecharger(f.id);
+          const d = await sousDossier(f.chemin.slice(0, -1)), h = await d.getFileHandle(f.chemin[f.chemin.length - 1], { create: true }), w = await h.createWritable();
+          await w.write(b); await w.close(); octets += b.size;
+          manifeste.fichiers[cleF] = { vid: f.vid, id: f.id, taille: b.size, le: new Date().toISOString() };
+          if (connu) { n.modifies++; log("↻ " + f.chemin.join("\\") + " (" + mo(b.size) + ")", "ok"); } else { n.nouveaux++; log("＋ " + f.chemin.join("\\") + " (" + mo(b.size) + ")", "ok"); }
+        }
+      } catch (e) { n.erreurs++; log("✕ " + f.chemin.join("\\") + " : " + (e.message || e), "ko"); }
+      $("barre").style.width = (++i / fichiers.length * 100) + "%"; maj(); $("volume").textContent = mo(octets) + " copiés";
+      if (i % 25 === 0) await ecrireManifeste(dossier, manifeste);     // reprise possible si la page est fermée en cours de route
+    }
+    manifeste.derniere = new Date().toISOString(); manifeste.projet = ctx.projet.nom; manifeste.portee = portee;
+    await ecrireManifeste(dossier, manifeste);
+    // journal lisible des sauvegardes
+    let hist = ""; try { hist = await (await (await dossier.getFileHandle("Sauvegardes_BCMN.txt")).getFile()).text(); } catch (e) { hist = "Journal des sauvegardes BCMN — " + ctx.projet.nom + "\r\n\r\n"; }
+    hist += `${new Date().toLocaleString("fr-FR")} · ${portee === "suivi" ? "Chantier suivi" : "projet complet"} · ${n.nouveaux} nouveau(x), ${n.modifies} modifié(s), ${n.identiques} déjà à jour, ${n.erreurs} erreur(s) · ${mo(octets)}\r\n`;
+    const hw = await (await dossier.getFileHandle("Sauvegardes_BCMN.txt", { create: true })).createWritable(); await hw.write(hist); await hw.close();
+    $("barre").style.width = "100%";
+    $("titreProgres").textContent = n.erreurs ? `⚠ Sauvegarde terminée avec ${n.erreurs} erreur(s) — relancez pour reprendre` : "✓ Sauvegarde terminée";
+    log("Terminé : " + (n.nouveaux + n.modifies) + " fichier(s) copié(s), " + n.identiques + " déjà à jour.", n.erreurs ? "ko" : "ok");
+  } catch (e) { $("titreProgres").textContent = "✕ Sauvegarde interrompue"; log("Erreur : " + (e.message || e), "ko"); }
+  finally { enCours = false; $("btnLancer").disabled = !dossierPC; $("btnDossier").disabled = false; }
+}
+async function ecrireManifeste(dossier, m) { const w = await (await dossier.getFileHandle(MANIFESTE, { create: true })).createWritable(); await w.write(JSON.stringify(m, null, 1)); await w.close(); }
+window.__sauvegarde = { get ctx() { return ctx; }, sauvegarder, set dossier(d) { dossierPC = d; } };
+</script>
+</body>
+</html>

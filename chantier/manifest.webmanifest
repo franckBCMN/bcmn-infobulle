@@ -1,7 +1,7 @@
 {
   "name": "BCMN Chantier",
   "short_name": "BCMN Chantier",
-  "description": "BC MétalNord — maquette IFC sur smartphone : fiche pièce, recherche de repère, avancement, contrôle livraison, photos et remarques.",
+  "description": "BC MétalNord — suivi de montage sur smartphone : maquette IFC, avancement, livraison, photos, problèmes, demandes au BE, planning, synchronisation Trimble Connect.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
@@ -10,8 +10,47 @@
   "background_color": "#1F4E8C",
   "theme_color": "#1F4E8C",
   "icons": [
-    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icone-masquable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icone-masquable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./?partage=1",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "fichiers",
+          "accept": [
+            "application/zip",
+            ".zip",
+            "text/plain",
+            ".txt",
+            "image/*",
+            "video/*",
+            "audio/*",
+            "application/pdf"
+          ]
+        }
+      ]
+    }
+  }
 }

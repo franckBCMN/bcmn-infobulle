@@ -76,7 +76,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER, MONTAGE et RENDU 3D</p>
-  <div class="meta">Version de l'extension : v1.15 · Notice du 04/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v2.0 · BCMN Chantier v2.0 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -391,7 +391,7 @@
 <div class="bloc">
   <div>
     <p><b>BCMN Chantier</b> est la version téléphone des outils, pensée pour le chef de chantier, le monteur ou le réceptionnaire. Ce n'est pas une copie de Trimble Connect (l'application officielle Trimble Connect pour mobile reste disponible) : c'est une application web aux couleurs BC MétalNord qui lit l'IFC de l'affaire et y ajoute nos fonctions de suivi.</p>
-    <p>Adresse : <code>https://franckbcmn.github.io/bcmn-infobulle/chantier/</code> — ou scanner le QR code ci-contre (il figure aussi dans l'onglet MONTAGE › Avancement de l'extension).</p>
+    <p>Adresse : <code>https://franckbcmn.github.io/bcmn-infobulle/chantier/</code> — ou scanner le QR code ci-contre (application seule) ou, mieux, le <b>QR projet</b> de l'affaire (§8.1) (il figure aussi dans l'onglet MONTAGE › Avancement de l'extension).</p>
     <ol>
       <li><b>Installer</b> : iPhone (Safari) → <b>Partager</b> → <b>Sur l'écran d'accueil</b> ; Android (Chrome) → menu ⋮ de l'application → <b>Installer sur l'écran d'accueil</b>. L'icône bc s'affiche comme une application, sans passer par un store.</li>
       <li><b>Récupérer l'IFC</b> : dans l'application Trimble Connect, ouvrir le fichier IFC de l'affaire → <b>Partager</b> / <b>Télécharger</b> vers Fichiers (ou le recevoir par mail).</li>
@@ -416,7 +416,66 @@
 </table>
 <figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/21_chantier_zone_prevenir.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Zone tracée au doigt → 19 repères « Monté » d'un coup · problème avec photo · « Prévenir » par mail ou WhatsApp</figcaption></figure>
 <figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/20_chantier_suivi.png" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Saisie rapide « Fabriqué » · synthèse d'avancement · contrôle livraison · échanges avec le BE</figcaption></figure>
-<div class="attention">Les saisies (statuts, livraison, photos) sont gardées <b>sur le téléphone</b>, par maquette (même nom de fichier IFC). Elles ne remontent pas seules au BE : exporter le CSV ou le rapport ZIP et l'envoyer, ou le déposer dans le dossier de l'affaire sur Trimble Connect. Le point vert / orange à côté du nom de la maquette indique si le téléphone est en ligne ou hors ligne ; hors ligne, tout fonctionne et rien n'est perdu.</div>
+<div class="attention">Les saisies sont gardées <b>sur le téléphone</b> et fonctionnent <b>sans réseau</b>. Quand l'affaire est <b>liée au projet Trimble Connect</b> (QR projet, §8.1), elles sont en plus partagées automatiquement avec toute l'équipe et le BE dès que le réseau revient. Le badge en haut à droite indique l'état : <b>✓ Envoyé</b>, <b>☁ Envoi…</b>, <b>⏸ Hors ligne</b>, <b>! Non envoyé</b>, <b>✕ Reconnexion</b>.</div>
+
+<h3 id="qr-projet" style="color:var(--montage)">8.1 Affaire liée au projet : QR projet et connexion Trimble</h3>
+<ol>
+  <li><b>Au BE</b>, dans l'extension : MONTAGE › Avancement › <span class="btn plein">📱 QR projet de l'affaire</span>. Le dossier <b>Chantier suivi</b> est créé dans le projet (§8.2). <span class="btn">🖨 Affiche A4</span> imprime le QR (base vie, bungalow, dossier de plans). Le QR ne change jamais, même quand la maquette change d'indice.</li>
+  <li><b>Sur le chantier</b>, n'importe qui flashe le QR avec l'appareil photo : l'application s'ouvre et propose de s'installer sur l'écran d'accueil.</li>
+  <li><span class="btn plein">🔐 Se connecter avec Trimble ID</span> : le compte Trimble Connect habituel (le même que sur PC). La maquette la plus récente de <b>Chantier suivi</b> est téléchargée puis gardée sur le téléphone.</li>
+  <li>Ensuite tout est automatique : statuts, livraisons, problèmes, demandes au BE, photos et planning sont envoyés et reçus à chaque saisie (ou au retour du réseau). Les réponses du BE arrivent avec un message.</li>
+</ol>
+<p>Si la session Trimble expire, un message et un bandeau orange « N saisie(s) non envoyée(s) » s'affichent : rien n'est perdu, il suffit de se reconnecter. Deux personnes qui saisissent la même pièce : la saisie la plus récente l'emporte (heure du serveur Trimble, même si l'heure d'un téléphone est fausse).</p>
+
+<h3 id="suivi" style="color:var(--montage)">8.2 Dossier « Chantier suivi » dans Trimble Connect</h3>
+<table>
+  <tr><th style="width:28%">Dossier</th><th>Contenu</th></tr>
+  <tr><td><b>Chantier suivi</b></td><td>Le BE y dépose les <b>IFC du montage</b>. Le téléphone propose la plus récente (ou le choix, triée par date, s'il y en a plusieurs : un IFC par bâtiment par exemple). Un nouvel indice déposé est signalé sur les téléphones : <span class="btn">Mettre à jour</span>. <b>Les saisies ne sont pas perdues</b> : elles sont rangées par projet et par GUID Tekla, qui ne change pas d'un indice à l'autre (seule une pièce supprimée puis recréée dans Tekla repart à zéro).</td></tr>
+  <tr><td>Chantier suivi › <b>Saisies</b></td><td>Un fichier par téléphone (<code>saisies_nom_appareil.json</code>) et un par BE (<code>…_ext.json</code>, réponses). Ne pas modifier à la main.</td></tr>
+  <tr><td>Chantier suivi › <b>Photos</b></td><td>Les photos des problèmes, demandes et remarques (<code>photo_….jpg</code>).</td></tr>
+  <tr><td>Chantier suivi › <b>Messages</b></td><td>Chaque mail, WhatsApp ou partage envoyé depuis l'application : un fichier texte par jour et par téléphone (heure, destinataires, objet, texte). La trace de ce qui a été envoyé, sans rien faire.</td></tr>
+  <tr><td>Chantier suivi › <b>WhatsApp</b></td><td>Les discussions du groupe WhatsApp de l'affaire importées (§8.5) : un dossier par discussion avec <code>Discussion.txt</code>, <code>Résumé.txt</code>, photos et pièces jointes.</td></tr>
+</table>
+<p class="petit">Seuls les mails et messages <b>envoyés depuis BCMN Chantier</b> sont archivés automatiquement : un mail reçu ou écrit depuis la messagerie ne peut pas être lu par l'application. Pour WhatsApp, l'export de la discussion du groupe (§8.5) récupère tout le reste.</p>
+
+<h3 id="planning" style="color:var(--montage)">8.3 Planning, tonnage jour par jour, avance / retard</h3>
+<p>Onglet Avancement › <span class="btn">📅 Planning de montage</span>. Trois façons de remplir le planning :</p>
+<table>
+  <tr><th style="width:28%">Façon</th><th>Utilisation</th></tr>
+  <tr><td><b>Excel (.xlsx)</b></td><td><span class="btn">⬆ Importer Excel / CSV</span> : le Gantt Excel du conducteur ou l'export MS Project. Les colonnes sont trouvées par leur titre (Tâche / Désignation / Nom, Phase / Zone, Début, Fin, Tonnage), même si le tableau commence plus bas que la ligne 1. Dates Excel ou texte (« lun 07/12/26 »). Les lignes sans dates sont ignorées. Ancien format .xls : enregistrer en .xlsx.</td></tr>
+  <tr><td><b>CSV</b></td><td><code>tâche ; phase ; début ; fin ; tonnage</code>, dates JJ/MM/AAAA ou AAAA-MM-JJ.</td></tr>
+  <tr><td><b>À la main</b></td><td><span class="btn">＋ Tâche</span>, ou <span class="btn">⚙ Depuis les phases</span> (une tâche par phase de l'IFC, dates à ajuster).</td></tr>
+  <tr><td><b>Capture, PDF, photo d'un planning papier</b></td><td>Le téléphone ne lit pas les dates sur une image de façon fiable : la faire convertir par le BE (Claude relève les tâches et les dates et rend le fichier à importer).</td></tr>
+</table>
+<p>Une tâche liée à une <b>phase de l'IFC</b> prend le tonnage de cette phase dans la maquette (sinon le tonnage saisi), réparti sur ses jours ouvrés (sans samedi, dimanche ni jours fériés français). Le graphique compare chaque jour le tonnage prévu au tonnage <b>Monté</b> saisi et affiche l'<b>avance ou le retard</b> en jours. Le planning est partagé avec toute l'équipe de l'affaire liée.</p>
+
+<h3 id="demandes" style="color:var(--montage)">8.4 Demandes au BE et réponses</h3>
+<p>Fiche pièce › <span class="btn">✉ Demande au BE</span> (ou saisie rapide sur un assemblage, une phase, une zone) : type (Modification, Question, Manquant…), objet, texte, photo, « Émise par », « Réponse souhaitée avant le », case URGENT. Numéro automatique <b>DBE-initiales-001</b>, qui continue même après « Effacer les saisies ». Au BE : extension › MONTAGE › Avancement › <span class="btn">🔄 Synchroniser avec le chantier</span> : liste des problèmes et demandes, <span class="btn">Répondre</span> / <span class="btn">Répondre et clore</span>, puis <span class="btn">📤 Envoyer les réponses au chantier</span>. Les statuts saisis sur le chantier sont repris dans l'onglet Avancement de l'extension.</p>
+
+<h3 id="whatsapp" style="color:var(--montage)">8.5 Discussion WhatsApp du groupe de l'affaire</h3>
+<ol>
+  <li>Dans WhatsApp : ouvrir le groupe de l'affaire › ⋮ › Plus › <b>Exporter la discussion</b> › <b>Inclure les médias</b>.</li>
+  <li>Android : choisir <b>BCMN Chantier</b> dans la liste de partage. iPhone (ou si l'appli n'apparaît pas) : enregistrer le fichier, puis Échanges › <span class="btn plein">💬 Importer la discussion</span>.</li>
+  <li>Un <b>résumé</b> s'affiche : période, nombre de messages et de photos, participants, <b>points à surveiller</b> (problème, retard, livraison, grue, réserve, casse…), <b>repères de la maquette cités</b>, activité jour par jour. <span class="btn">Copier le résumé</span> pour le coller dans un mail.</li>
+  <li>Discussion, résumé, photos et pièces jointes sont rangés dans <b>Chantier suivi › WhatsApp › nom du groupe</b>. Réimporter plus tard la même discussion met à jour le dossier (les photos déjà déposées ne sont pas recopiées).</li>
+</ol>
+
+<figure style="margin:10px auto;max-width:300px;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/22_chantier_whatsapp.jpg" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Résumé d'une discussion WhatsApp importée</figcaption></figure>
+<h3 id="sauvegarde" style="color:var(--montage)">8.6 Sauvegarde Windows de l'affaire</h3>
+<p>Au BE, dans l'extension : MONTAGE › Avancement › <span class="btn">💾 Sauvegarde Windows</span>. Une page BCMN s'ouvre dans un nouvel onglet (Chrome ou Edge) : choisir <b>Chantier suivi</b> seulement ou le <b>projet complet</b>, puis <span class="btn">📁 Choisir le dossier du PC</span> (ex. <code>D:\Affaires\2425312\Trimble</code>) et <span class="btn plein">▶ Lancer la sauvegarde</span>. L'arborescence de Trimble Connect est recopiée telle quelle. Les fois suivantes, seuls les fichiers <b>nouveaux ou modifiés</b> sont recopiés ; le dossier choisi est retenu pour l'affaire. Le journal <code>Sauvegardes_BCMN.txt</code> garde la date et le bilan de chaque sauvegarde. Autre navigateur : un ZIP est téléchargé à la place.</p>
+<p class="petit">Pour un dossier du PC synchronisé en permanence sans clic, Trimble fournit aussi le logiciel gratuit <b>Trimble Connect Sync</b> pour Windows. La sauvegarde BCMN fait une copie quand on le décide, sans rien installer.</p>
+
+<figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/23_sauvegarde_windows.jpg" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Sauvegarde Windows : relance, seul le fichier modifié est recopié</figcaption></figure>
+<h3 id="mise-en-service" style="color:var(--montage)">8.7 Mise en service (une seule fois) : enregistrer l'application chez Trimble</h3>
+<p>La connexion Trimble ID et l'accès aux fichiers du projet demandent que BCMN Chantier soit enregistrée chez Trimble. Une fois pour toute l'entreprise :</p>
+<ol>
+  <li>Demander l'accès à l'API Trimble Connect (page « Trimble Connect Integrations » du site développeur Trimble) avec une adresse mail de l'entreprise : nom de l'application (ex. <code>BCMN-Chantier</code>) et adresse de retour <code>https://franckbcmn.github.io/bcmn-infobulle/chantier/</code>.</li>
+  <li>Dans la <b>Trimble Developer Console</b> › Applications › New application : type <b>Authorization Code with PKCE</b>, adresse de retour (Callback URL) ci-dessus, à l'identique.</li>
+  <li>Noter le <b>Client ID</b> et le <b>nom de l'application</b> (il sert de « scope »).</li>
+  <li>Sur un téléphone : menu ⋮ › Trimble Connect › <span class="btn">Réglages</span>, coller Client ID et nom. Pour que ce soit automatique sur tous les téléphones, le BE peut les inscrire une fois dans le fichier de l'application (<code>TRIMBLE_ID</code> dans chantier/index.html).</li>
+</ol>
+<p class="petit">Références : Trimble Developer, « Authorization Code with PKCE » (paramètres scope = openid + nom de l'application, redirect_uri enregistrée, rafraîchissement « Serial PKCE ») et « Trimble Connect — Get Started » (enregistrement de l'application, adresse de retour) — developer.trimble.com/docs/authentication/authorization-code-pkce et developer.trimble.com/docs/connect/getting_started.</p>
+<div class="attention"><b>Mises à jour de l'application :</b> rien à réinstaller. À chaque ouverture avec du réseau, BCMN Chantier vérifie la version en ligne ; la nouvelle version s'installe d'elle-même (fermer complètement l'application puis la rouvrir, parfois deux fois). Le numéro de version est en bas de l'écran d'accueil. Les saisies, photos et maquettes du téléphone sont conservées.</div>
 
 <h2 id="depannage">9. Dépannage et questions fréquentes</h2>
 <table>
@@ -436,6 +495,11 @@
   <tr><td>BCMN Chantier : le mail part sans la photo</td><td>Normal : un lien mail ne peut pas joindre de fichier. Utiliser « ⤴ Partager + photo » et choisir Mail (ou WhatsApp).</td></tr>
   <tr><td>BCMN Chantier : « Maquettes sur ce téléphone » est vide</td><td>La démo n'est pas gardée. Une maquette ouverte avec « Ouvrir une maquette IFC » est gardée ; si le téléphone manque de place, elle ne l'est pas (message à l'ouverture) : libérer de la place ou exporter un IFC filtré depuis Tekla.</td></tr>
   <tr><td>BCMN Chantier : les statuts ne s'affichent pas après import du CSV</td><td>Les pièces sont retrouvées par GUID : le CSV doit venir du même IFC (ou d'un indice suivant exporté par Tekla, qui garde les GUID).</td></tr>
+  <tr><td>BCMN Chantier : badge « ✕ Reconnexion »</td><td>Session Trimble expirée : toucher le badge puis « Se connecter ». Les saisies faites entre-temps sont sur le téléphone et partent à la reconnexion.</td></tr>
+  <tr><td>BCMN Chantier : « Nouvelle maquette dans le projet »</td><td>Un IFC plus récent a été déposé dans Chantier suivi : « Mettre à jour » et choisir la maquette. Les saisies sont conservées (GUID Tekla).</td></tr>
+  <tr><td>BCMN Chantier : l'appli ne propose pas de se connecter à Trimble</td><td>L'application n'est pas encore enregistrée chez Trimble (§8.7) : saisir Client ID et nom dans menu ⋮ › Trimble Connect › Réglages.</td></tr>
+  <tr><td>BCMN Chantier n'apparaît pas dans le partage WhatsApp</td><td>Android seulement, et l'application doit être installée sur l'écran d'accueil. Sinon enregistrer l'export puis Échanges › Importer la discussion.</td></tr>
+  <tr><td>Sauvegarde Windows : « Page à ouvrir depuis l'extension »</td><td>La page doit être ouverte par le bouton 💾 de l'extension (elle reçoit l'accès au projet de l'extension). Autoriser les fenêtres surgissantes pour Trimble Connect.</td></tr>
   <tr><td>L'extension ne s'affiche pas dans Trimble Connect pour Windows</td><td>Normal : les extensions ne fonctionnent que dans la version navigateur.</td></tr>
 </table>
 
@@ -456,9 +520,10 @@
   <tr><td>v1.10</td><td>Rendu matière sur les fers : acier peint, thermolaqué, galvanisé à chaud, calamine, rouillé / Corten, inox brossé.</td></tr>
   <tr><td>v1.11</td><td>Textures importées (photo ou jeu PBR en ZIP) et bibliothèque de textures partageable.</td></tr>
   <tr><td>v1.12</td><td>Studio de rendu redessiné (volets, tuiles matière, pastilles RAL, barre de vues), matière pièce par pièce par sélection dans la 3D, peinture et thermolaqué lisses, correction de la montée / descente en visite et affichage de la hauteur des yeux.</td></tr>
-  <tr><td>v1.15</td><td>BCMN Chantier v1.1 : portée de saisie Pièce / Assemblage / Phase / Zone (rectangle au doigt), signalement de problèmes (photo, levée), bilan du jour, envoi par mail et WhatsApp, annuaire des intervenants. Extension : lecture de l'équipe du projet et export des intervenants pour le téléphone.</td></tr>
-  <tr><td>v1.14</td><td>BCMN Chantier : application smartphone installable et hors réseau (maquette IFC, fiche pièce, recherche de repère, avancement pièce par pièce avec saisie rapide, contrôle livraison, photos et remarques, échanges CSV / rapport ZIP compatibles avec l'extension). QR code dans MONTAGE › Avancement.</td></tr>
   <tr><td>v1.13</td><td>Projet d'habillage du rendu : enregistrement / réouverture (.json), reprise automatique du dernier habillage, pièces retrouvées par GUID IFC. Bouton « Pack Connect » : page de visite + image HD + habillage dans un seul ZIP à déposer dans Trimble Connect.</td></tr>
+  <tr><td>v1.14</td><td>BCMN Chantier : application smartphone installable et hors réseau (maquette IFC, fiche pièce, recherche de repère, avancement pièce par pièce avec saisie rapide, contrôle livraison, photos et remarques, échanges CSV / rapport ZIP compatibles avec l'extension). QR code dans MONTAGE › Avancement.</td></tr>
+  <tr><td>v1.15</td><td>BCMN Chantier v1.1 : portée de saisie Pièce / Assemblage / Phase / Zone (rectangle au doigt), signalement de problèmes (photo, levée), bilan du jour, envoi par mail et WhatsApp, annuaire des intervenants. Extension : lecture de l'équipe du projet et export des intervenants pour le téléphone.</td></tr>
+  <tr><td>v2.0</td><td><b>BCMN Chantier v2.0</b> — affaire liée au projet Trimble Connect : QR projet (affiche A4), connexion Trimble ID, partage automatique des saisies entre téléphones et avec le BE, réponses du BE. Dossier <b>Chantier suivi</b> (IFC du montage + Saisies, Photos, Messages, WhatsApp), archivage des mails et WhatsApp envoyés, import de la discussion WhatsApp avec résumé, planning importé d'Excel, tonnage jour par jour et avance / retard, demandes au BE numérotées, saisie annulable sur plusieurs niveaux, brouillons gardés, corrections issues des campagnes de tests. Extension : QR projet, synchronisation avec le chantier, <b>💾 Sauvegarde Windows</b>.</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>

@@ -1,5 +1,5 @@
 // BCMN Chantier — service worker : l'application fonctionne sans réseau une fois ouverte une première fois.
-const VERSION = "bcmn-chantier-v4";
+const VERSION = "bcmn-chantier-v6";
 const COEUR = ["./", "./index.html", "./manifest.webmanifest", "./icone-192.png", "./icone-512.png", "./icone-masquable-512.png",
   "./apple-touch-icon.png", "./favicon.png", "./demo_chantier.ifc", "../logo-bcmn.png"];
 const CDN = [
@@ -16,11 +16,22 @@ self.addEventListener("install", e => {
   }).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith("bcmn-chantier") && n !== VERSION).map(n => caches.delete(n)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith("bcmn-chantier") && n !== VERSION && n !== "bcmn-partage").map(n => caches.delete(n)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
-  const r = e.request; if (r.method !== "GET") return;
-  const u = new URL(r.url);
+  const r = e.request, u = new URL(r.url);
+  // « Partager » depuis WhatsApp (Android) : les fichiers sont gardés le temps que l'appli les lise
+  if (r.method === "POST" && u.origin === location.origin && u.searchParams.has("partage")) {
+    e.respondWith((async () => {
+      try { const fd = await r.formData(), c = await caches.open("bcmn-partage");
+        for (const k of await c.keys()) await c.delete(k);
+        let i = 0; for (const f of fd.getAll("fichiers")) if (f && typeof f === "object" && f.size) await c.put(new Request("./partage/" + (i++)), new Response(f, { headers: { "content-type": f.type || "application/octet-stream", "x-nom": encodeURIComponent(f.name || "fichier") } }));
+      } catch (err) {}
+      return Response.redirect("./?partage=1", 303);
+    })());
+    return;
+  }
+  if (r.method !== "GET") return;
   // Bibliothèques (versions figées) : cache d'abord
   if (u.hostname === "cdn.jsdelivr.net") {
     e.respondWith(caches.match(r).then(m => m || fetch(r).then(rep => { if (rep.ok) caches.open(VERSION).then(c => c.put(r, rep.clone())); return rep; })));
@@ -28,6 +39,8 @@ self.addEventListener("fetch", e => {
   }
   if (u.origin !== location.origin) return;
   // Pages de l'application : réseau d'abord (mises à jour), cache si hors ligne
+  // retour de connexion (?code=) ou lien de projet (?projet=) : jamais mis en cache
+  if (u.search && (r.mode === "navigate" || u.pathname.endsWith("/"))) { e.respondWith(fetch(r).catch(() => caches.match("./index.html"))); return; }
   if (r.mode === "navigate" || u.pathname.endsWith(".html") || u.pathname.endsWith("/")) {
     e.respondWith(fetch(r).then(rep => { if (rep.ok) caches.open(VERSION).then(c => c.put(r, rep.clone())); return rep; })
       .catch(() => caches.match(r).then(m => m || caches.match("./index.html"))));
