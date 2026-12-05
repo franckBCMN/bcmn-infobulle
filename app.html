@@ -496,7 +496,7 @@
   <div class="resume">Le fichier IFC est lu dans votre navigateur : il n'est envoyé sur aucun serveur.</div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.1</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.2</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -2361,8 +2361,8 @@ async function synchroChantier(){
       syncDossier = D.saisies;
       try { syncFichiersPlanning = D.planning ? listeTC(await apiTC(`/folders/${encodeURIComponent(D.planning)}/items`)).map(itemTC).filter(x => x.type !== "FOLDER" && /\.(xlsx|csv|txt)$/i.test(x.nom) && !/^~\$/.test(x.nom)).sort((a, b) => String(b.mod).localeCompare(String(a.mod))) : []; } catch(e){ syncFichiersPlanning = []; }
       const tousItems = listeTC(await apiTC(`/folders/${encodeURIComponent(D.saisies)}/items`)).map(itemTC), di = tousItems.find(x => x.nom === "droits.json");
-      syncDroits = { actif: false, roles: {} };
-      if (di) try { const u = await apiTC(`/files/fs/${encodeURIComponent(di.id)}/downloadurl`), d = await (await fetch(u.url || u.downloadUrl)).json(); if (d && d.format === "bcmn-droits" && d.roles && typeof d.roles === "object") { const ro = {}; for (const [e, r] of Object.entries(d.roles)) if (/@/.test(e) && (r === "valideur" || r === "principal") && e !== "__proto__") ro[e.toLowerCase()] = r; syncDroits = { actif: true, roles: ro }; } } catch(e){ console.warn("droits", e); }
+      syncDroits = { actif: true, fichier: false, roles: {} };   // bridé par défaut : personne ne valide sans droit donné par le BE
+      if (di) try { const u = await apiTC(`/files/fs/${encodeURIComponent(di.id)}/downloadurl`), d = await (await fetch(u.url || u.downloadUrl)).json(); if (d && d.format === "bcmn-droits" && d.roles && typeof d.roles === "object") { const ro = {}; for (const [e, r] of Object.entries(d.roles)) if (/@/.test(e) && (r === "valideur" || r === "principal") && e !== "__proto__") ro[e.toLowerCase()] = r; syncDroits = { actif: true, fichier: true, roles: ro }; } } catch(e){ console.warn("droits", e); }
       const items = listeTC(await apiTC(`/folders/${encodeURIComponent(D.saisies)}/items`)).map(itemTC).filter(x => /^saisies_.*\.json$/i.test(x.nom) && !/_ext\.json$/i.test(x.nom));
       for (const it of items) { try { const u = await apiTC(`/files/fs/${encodeURIComponent(it.id)}/downloadurl`), r = await fetch(u.url || u.downloadUrl); const j = await r.json(); if (j.format === "bcmn-sync") { j.__par = it.par || ""; sources.push(j); } } catch(e){ console.warn(it.nom, e); } }
     }
@@ -2372,7 +2372,7 @@ async function synchroChantier(){
     syncPersonnes = {};
     for (const s of sources) { const u = (s && s.utilisateur) || {}, em = String(s.__par || u.email || "").toLowerCase(); if (em && (!syncPersonnes[em] || String(s.maj) > syncPersonnes[em].maj)) syncPersonnes[em] = { nom: u.nom || "", maj: String(s.maj || "") }; }
     // verrou : les saisies d'avancement d'un visiteur sont ignorées
-    const visiteur = s => syncDroits.actif && !syncDroits.roles[String(s.__par || (s.utilisateur && s.utilisateur.email) || "").toLowerCase()];
+    const visiteur = s => !modeDemo && !syncDroits.roles[String(s.__par || (s.utilisateur && s.utilisateur.email) || "").toLowerCase()];
     for (const s of sources) { if (visiteur(s)) continue; const av = s && typeof s.av === "object" && !Array.isArray(s.av) ? s.av : {}, st = s && typeof s.stamps === "object" ? s.stamps : {};
       for (const [k, v] of Object.entries(av)) { if (interdit(k) || !v || typeof v !== "object" || !OK.has(v.s)) continue;
         const ts = plaf(st["av:" + k]) || (Date.parse(v.date) || 0) + 43200000, loc = donneesAv[k], tl = loc ? (loc.ts || (Date.parse(loc.date) || 0) + 43200000) : 0;
@@ -2390,25 +2390,25 @@ async function synchroChantier(){
     if (typeof afficherAvancement === "function") await afficherAvancement();
   } catch(e){ console.warn(e); z.innerHTML = `<div class="info">Synchronisation impossible : ${esc(e.message || e)}<br>Vérifiez que l'extension a l'autorisation d'utiliser votre accès Trimble Connect.</div>`; }
 }
-let syncPlanning = null, syncFichiersPlanning = [], syncLivraison = null, syncDroits = { actif: false, roles: {} }, syncPersonnes = {};
+let syncPlanning = null, syncFichiersPlanning = [], syncLivraison = null, syncDroits = { actif: true, fichier: false, roles: {} }, syncPersonnes = {};
 // 👥 équipe du chantier : 👁 visiteur (voir + signaler) · ✅ valideur (saisit l'avancement) · ⭐ principal (donne aussi les droits)
 const ICONES_DROIT = { visiteur: "👁", valideur: "✅", principal: "⭐" }, LIB_DROIT = { visiteur: "Visiteur", valideur: "Valideur", principal: "Principal" };
 function blocEquipeBE(){
   const pers = { ...syncPersonnes }; for (const e of Object.keys(syncDroits.roles)) if (!pers[e]) pers[e] = { nom: "", maj: "" };
-  const l = Object.entries(pers).sort((a, b) => String(a[1].nom || a[0]).localeCompare(String(b[1].nom || b[0]))), role = e => syncDroits.actif ? (syncDroits.roles[e] || "visiteur") : "valideur";
+  const l = Object.entries(pers).sort((a, b) => String(a[1].nom || a[0]).localeCompare(String(b[1].nom || b[0]))), role = e => syncDroits.roles[e] || "visiteur";
   return `<div style="border:1px solid #e5e7eb;border-left:4px solid #7C3AED;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px"><b>👥 Équipe du chantier et droits</b><br>
-    <span style="color:#6B7280">${syncDroits.actif ? "Toute personne qui flashe le QR est 👁 visiteur (voir + signaler un problème). Un clic pour donner ✅ valideur ou ⭐ principal (le conducteur principal peut ensuite gérer les droits depuis son téléphone)." : "Droits pas encore activés : tout le monde peut saisir. Désignez un ⭐ principal (le conducteur de travaux) pour activer le verrou."}</span>
+    <span style="color:#6B7280">${!syncDroits.fichier ? "<b style='color:#B45309'>Accès bridé par défaut : tout le monde est 👁 visiteur (voir + signaler un problème), leurs saisies d'avancement sont ignorées.</b> Donnez ✅ valideur ou ⭐ principal (le conducteur de travaux) en un clic." : "Toute personne qui flashe le QR est 👁 visiteur (voir + signaler un problème). Un clic pour donner ✅ valideur ou ⭐ principal (le conducteur principal peut ensuite gérer les droits depuis son téléphone)."}</span>
     ${l.length ? l.map(([e, x], i) => `<div style="display:flex;align-items:center;gap:6px;margin-top:4px"><span style="flex:1"><b>${esc(x.nom || e.split("@")[0])}</b> <span style="color:#6B7280">${esc(e)}</span></span>${Object.keys(ICONES_DROIT).map(r => `<button class="btn ${role(e) === r ? "" : "sec"} petit" data-droit="${r}" data-qui="${i}" title="${LIB_DROIT[r]}">${ICONES_DROIT[r]}</button>`).join("")}</div>`).join("") : `<div style="color:#6B7280;margin-top:4px">Personne connectée pour l'instant : faites flasher le QR projet.</div>`}</div>`;
 }
 async function ecrireDroitsBE(roles){
   let moi = { email: "", nom: "BE" }; try { const u = await api.user.getUser(); moi = { email: String(u.email || "").toLowerCase(), nom: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email || "BE" }; } catch(e){}
   if (moi.email) roles[moi.email] = "principal";    // le BE reste toujours principal
   const corps = JSON.stringify({ format: "bcmn-droits", version: 1, maj: new Date().toISOString(), par: moi, source: "extension", roles }, null, 1);
-  if (modeDemo) { syncDroits = { actif: true, roles }; return; }
+  if (modeDemo) { syncDroits = { actif: true, fichier: true, roles }; return; }
   const d = await apiTC(`/files/fs/upload?parentId=${encodeURIComponent(syncDossier)}&parentType=FOLDER`, { method: "POST", body: { name: "droits.json" } });
   const url = (d.contents && d.contents[0] && d.contents[0].url) || d.uploadUrl; if (!url) throw new Error("adresse de dépôt absente");
   const r = await fetch(url, { method: "PUT", body: new Blob([corps], { type: "application/json" }) }); if (!r.ok) throw new Error("dépôt refusé (" + r.status + ")");
-  syncDroits = { actif: true, roles };
+  syncDroits = { actif: true, fichier: true, roles };
 }
 function blocLivraisonBE(){
   if (!syncLivraison || !syncLivraison.phases.length) return "";

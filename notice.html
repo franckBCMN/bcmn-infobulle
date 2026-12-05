@@ -76,7 +76,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER, MONTAGE et RENDU 3D</p>
-  <div class="meta">Version de l'extension : v2.1 · BCMN Chantier v2.1 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v2.2 · BCMN Chantier v2.2 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -473,15 +473,16 @@
 <h3 id="droits" style="color:var(--montage)">8.8 Équipe, droits et partage du QR</h3>
 <table>
   <tr><th style="width:24%">Droit</th><th>Ce que la personne peut faire</th></tr>
-  <tr><td><b>👁 Visiteur</b></td><td>Par défaut, pour toute personne qui flashe le QR (ouvrier, sous-traitant, visiteur) : voir la maquette, chercher, fiches pièces, avancement ; <b>signaler un problème avec photo</b>.</td></tr>
+  <tr><td><b>👁 Visiteur</b></td><td><b>Par défaut, pour tout le monde</b> (conducteur compris tant que le BE ne lui a pas donné de droit) : toute personne qui flashe le QR : voir la maquette, chercher, fiches pièces, avancement ; <b>signaler un problème avec photo</b>.</td></tr>
   <tr><td><b>✅ Valideur</b></td><td>Conducteur, chef d'équipe : saisit l'avancement (statuts), la livraison, le planning et les demandes au BE.</td></tr>
-  <tr><td><b>⭐ Principal</b></td><td>Conducteur de travaux principal (et le BE) : comme un valideur, et donne ou retire les droits.</td></tr>
+  <tr><td><b>⭐ Principal</b></td><td>Le BE d'office (administrateurs du projet Trimble Connect) et le conducteur de travaux principal désigné par le BE : comme un valideur, et donne ou retire les droits.</td></tr>
 </table>
 <ol>
   <li><b>Partager l'affaire</b> : menu ⋮ › <span class="btn">📲 Partager l'affaire (QR)</span>. Le QR s'affiche en grand : le collègue le flashe directement sur l'écran (ou <span class="btn">Envoyer le lien</span> par WhatsApp / SMS).</li>
-  <li><b>Activer les droits</b> (BE, une fois) : extension › MONTAGE › Avancement › <span class="btn">🔄 Synchroniser avec le chantier</span> › bloc <b>👥 Équipe du chantier</b> : cliquer ⭐ à côté du conducteur principal. Tant qu'aucun droit n'est donné, tout le monde peut saisir.</li>
+  <li><b>Accès bridé par défaut</b> : sur une affaire liée, personne ne peut valider l'avancement, la livraison ni le planning tant que le BE n'a pas donné de droit. Au démarrage du chantier (BE, une fois) : extension › MONTAGE › Avancement › <span class="btn">🔄 Synchroniser avec le chantier</span> › bloc <b>👥 Équipe du chantier</b> : cliquer ⭐ à côté du conducteur principal (et ✅ pour les valideurs). Le conducteur et ses équipes doivent avoir flashé le QR et s'être connectés une fois pour apparaître dans la liste.</li>
   <li><b>Donner un droit</b> : chaque personne connectée apparaît d'elle-même dans <span class="btn">👥 Équipe et droits</span> (téléphone du principal) ou dans l'extension. Un appui sur 👁, ✅ ou ⭐ ; la personne est prévenue à sa synchronisation suivante.</li>
 </ol>
+<p class="petit">Une maquette ouverte seule sur un téléphone (sans QR projet) n'est pas partagée : elle reste entièrement modifiable sur ce téléphone.</p>
 <p>Le verrou est appliqué par tous les téléphones et par l'extension : une saisie d'avancement ou de livraison venant d'un visiteur est ignorée, même si l'application a été modifiée. Un fichier de droits n'est accepté que s'il vient d'un principal, d'un administrateur du projet ou de l'extension BE. <b>Verrou renforcé</b> : dans Trimble Connect, les droits du dossier <b>Chantier suivi</b> (Lecture / Écriture) peuvent en plus être réglés par utilisateur ou groupe ; un visiteur en lecture seule ne peut alors rien déposer.</p>
 <figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/25_equipe_qr.jpg" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">👥 Équipe : un appui par personne · 📲 QR de l'affaire en grand à faire flasher</figcaption></figure>
 <h3 id="mise-en-service" style="color:var(--montage)">8.7 Mise en service (une seule fois) : enregistrer l'application chez Trimble</h3>
@@ -543,6 +544,7 @@
   <tr><td>v1.15</td><td>BCMN Chantier v1.1 : portée de saisie Pièce / Assemblage / Phase / Zone (rectangle au doigt), signalement de problèmes (photo, levée), bilan du jour, envoi par mail et WhatsApp, annuaire des intervenants. Extension : lecture de l'équipe du projet et export des intervenants pour le téléphone.</td></tr>
   <tr><td>v2.0</td><td><b>BCMN Chantier v2.0</b> — affaire liée au projet Trimble Connect : QR projet (affiche A4), connexion Trimble ID, partage automatique des saisies entre téléphones et avec le BE, réponses du BE. Dossier <b>Chantier suivi</b> (IFC du montage + Saisies, Photos, Messages, WhatsApp), archivage des mails et WhatsApp envoyés, import de la discussion WhatsApp avec résumé, planning importé d'Excel, tonnage jour par jour et avance / retard, demandes au BE numérotées, saisie annulable sur plusieurs niveaux, brouillons gardés, corrections issues des campagnes de tests. Extension : QR projet, synchronisation avec le chantier, <b>💾 Sauvegarde Windows</b>.</td></tr>
   <tr><td>v2.1</td><td><b>BCMN Chantier v2.1</b> — planning de référence déposé du PC dans Chantier suivi › Planning (repris par tous les téléphones), livraison <b>par phase</b> (phase entière en un appui, livraison partielle), <b>droits</b> 👁 visiteur / ✅ valideur / ⭐ principal distribués en un appui par le BE ou le conducteur principal, <b>partage du QR</b> de l'affaire en grand à l'écran. Extension : planning, avance / retard, livraisons par phase et équipe dans la synchronisation avec le chantier.</td></tr>
+  <tr><td>v2.2</td><td>Droits <b>bridés par défaut</b> : sur une affaire liée, tout le monde est 👁 visiteur (voir + signaler un problème) sauf le BE (administrateurs du projet, principaux d'office) ; le BE donne ✅ / ⭐ en un clic. Une maquette ouverte seule (non liée) reste libre sur le téléphone.</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>

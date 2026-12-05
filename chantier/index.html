@@ -381,7 +381,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     <div><b>Échanges</b>CSV et rapport pour le BE</div>
   </div>
   <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
-  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.1</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.2</div>
 </section>
 
 <div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
@@ -396,7 +396,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <button id="mEquipe" class="cache">👥 Équipe et droits</button>
   <button id="mTrimble">🔗 Trimble Connect</button>
   <button id="mAide">❓ Mode d'emploi</button>
-  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.1</div>
+  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.2</div>
 </div></div>
 
 <div id="dlg"><div class="boite" id="dlgBoite"></div></div>
@@ -1722,24 +1722,25 @@ async function fusionner(sources) {
 }
 // =====================================================================  DROITS (3 niveaux, distribués par le BE ou le conducteur principal)
 //  👁 visiteur (par défaut : voir + signaler un problème) · ✅ valideur (avancement, livraison, planning, demandes BE) · ⭐ principal (+ donne les droits)
-//  Fichier Chantier suivi › Saisies › droits.json. Tant qu'il n'existe pas, tout le monde peut saisir.
+//  Fichier Chantier suivi › Saisies › droits.json. BRIDÉ PAR DÉFAUT : sans droit donné par le BE, tout le monde est visiteur
+//  (les administrateurs du projet Trimble Connect — le BE — sont principaux d'office).
 //  Le verrou est appliqué à la fusion : les saisies d'un visiteur sont ignorées par tous les téléphones et par le BE.
-let droits = { actif: false, roles: {}, vid: "", maj: "" };
+let droits = { actif: true, fichier: false, roles: {}, vid: "", maj: "" };
 const DROIT_ICONES = { visiteur: "👁", valideur: "✅", principal: "⭐" }, LIB_ROLE = { visiteur: "Visiteur", valideur: "Valideur", principal: "Principal" };
 const moiEmail = () => String((tid && tid.user && tid.user.email) || "").toLowerCase();
-const roleDe = email => !droits.actif ? "valideur" : (droits.roles[String(email || "").toLowerCase()] || "visiteur");
-const monRole = () => !affaireCourante ? "principal" : !droits.actif ? "valideur" : moiEmail() ? roleDe(moiEmail()) : "visiteur";
-function peut(action) { if (action === "probleme") return true; const r = monRole(); return action === "droits" ? r === "principal" && droits.actif : r !== "visiteur"; }
-function refus() { toast(`👁 Accès visiteur : vous pouvez consulter et signaler un problème. Pour valider l'avancement, demandez l'accès au conducteur principal (menu › 👥 Équipe).`, null, 6000); return false; }
+const roleDe = email => { email = String(email || "").toLowerCase(); return droits.roles[email] || (email && adminsProjet && adminsProjet.includes(email) ? "principal" : "visiteur"); };
+const monRole = () => !affaireCourante ? "principal" : moiEmail() ? roleDe(moiEmail()) : "visiteur";   // maquette seule (non liée) : usage personnel, rien n'est partagé
+function peut(action) { if (action === "probleme") return true; const r = monRole(); return action === "droits" ? r === "principal" : r !== "visiteur"; }
+function refus() { toast(`👁 Accès visiteur : vous pouvez consulter et signaler un problème. Pour valider l'avancement, demandez l'accès au BE ou au conducteur principal (menu › 👥 Équipe).`, null, 6000); return false; }
 function filtrerDroits(s) {
-  if (!droits.actif || s.__be) return s;
+  if (s.__be) return s;
   if (roleDe(s.__par || (s.utilisateur && s.utilisateur.email)) !== "visiteur") return s;
   return { ...s, av: {}, liv: {}, stamps: Object.fromEntries(Object.entries(s.stamps || {}).filter(([k]) => !/^(av|liv):/.test(k))), planning: null, planningTs: 0,
     notes: (s.notes || []).filter(n => !n.demande), journal: (s.journal || []).filter(j => j.t === "probleme") };
 }
 function majRoleUI() { const r = monRole(); document.body.classList.toggle("visiteur", r === "visiteur");
   $("mPartager").classList.toggle("cache", !affaireCourante); $("mEquipe").classList.toggle("cache", !affaireCourante); }
-async function chargerDroits() { droits = (await DB.get("donnees", "__droits:" + cle()).catch(() => null)) || { actif: false, roles: {}, vid: "", maj: "" }; majRoleUI(); }
+async function chargerDroits() { const d = await DB.get("donnees", "__droits:" + cle()).catch(() => null); droits = d && d.fichier ? { ...d, actif: true } : { actif: true, fichier: false, roles: {}, vid: "", maj: "" }; majRoleUI(); }
 let adminsProjet = null;
 async function estAdminProjet(email) {
   if (!email) return false;
@@ -1748,22 +1749,23 @@ async function estAdminProjet(email) {
 }
 // un nouveau droits.json n'est retenu que s'il vient d'un principal déjà connu, d'un administrateur du projet, ou de l'extension BE (premier dépôt)
 async function lireDroits(items) {
+  if (adminsProjet === null) { await estAdminProjet("x@x"); majRoleUI(); }   // administrateurs du projet (BE) : principaux d'office
   const it = items.find(x => x.nom === "droits.json"); if (!it || (droits.vid && droits.vid === it.vid)) return;
   let d; try { d = JSON.parse(await (await telechargerTC(it.id)).text()); } catch (e) { return; }
   if (!d || d.format !== "bcmn-droits" || typeof d.roles !== "object") return;
   const signataire = String(it.par || (d.par && d.par.email) || "").toLowerCase();
-  const ok = !droits.actif ? (d.source === "extension" || await estAdminProjet(signataire) || (droits.roles[signataire] === "principal"))
+  const ok = !droits.fichier ? (d.source === "extension" || await estAdminProjet(signataire))
     : (droits.roles[signataire] === "principal" || await estAdminProjet(signataire) || (d.source === "extension" && !it.par));
   if (!ok) { console.warn("droits.json refusé (signataire " + signataire + ")"); droits.vid = it.vid; return; }
   const roles = {}; for (const [e, r] of Object.entries(d.roles)) if (!CLE_INTERDITE(e) && /@/.test(e) && (r === "valideur" || r === "principal")) roles[e.toLowerCase().slice(0, 120)] = r;
-  const avant = monRole(); droits = { actif: true, roles, vid: it.vid, maj: String(d.maj || "") };
+  const avant = monRole(); droits = { actif: true, fichier: true, roles, vid: it.vid, maj: String(d.maj || "") };
   await DB.put("donnees", droits, "__droits:" + cle()); majRoleUI();
   if (monRole() !== avant) toast(`${DROIT_ICONES[monRole()]} Vos droits sur l'affaire : ${LIB_ROLE[monRole()]}`, null, 5000);
 }
 async function ecrireDroits(roles) {
   const D = await dossiersSuivi(), d = { format: "bcmn-droits", version: 1, maj: new Date().toISOString(), par: { email: moiEmail(), nom: nomAuteur() }, source: "telephone", roles };
   await deposerTC(D.saisies, "droits.json", new Blob([JSON.stringify(d, null, 1)], { type: "application/json" }));
-  droits = { actif: true, roles, vid: "", maj: d.maj }; await DB.put("donnees", droits, "__droits:" + cle()); majRoleUI();
+  droits = { actif: true, fichier: true, roles, vid: "", maj: d.maj }; await DB.put("donnees", droits, "__droits:" + cle()); majRoleUI();
 }
 // 👥 Équipe : toutes les personnes connectées à l'affaire, un appui pour changer le droit
 function ouvrirEquipe() {
@@ -1772,7 +1774,7 @@ function ouvrirEquipe() {
   if (moiEmail() && !pers.has(moiEmail())) pers.set(moiEmail(), { nom: nomAuteur(), maj: "" });
   const gere = peut("droits"), l = [...pers].sort((a, b) => ({ principal: 0, valideur: 1, visiteur: 2 }[roleDe(a[0])] - { principal: 0, valideur: 1, visiteur: 2 }[roleDe(b[0])]) || String(a[1].nom || a[0]).localeCompare(String(b[1].nom || b[0])));
   $("dlgBoite").innerHTML = `<h2>👥 Équipe de l'affaire</h2>
-    <p class="aide">${!droits.actif ? "Droits pas encore distribués : tout le monde peut saisir. Le BE active les droits depuis l'extension Trimble Connect (il désigne le conducteur principal)." : gere ? "Touchez 👁 Visiteur (voir + signaler), ✅ Valideur (saisir l'avancement) ou ⭐ Principal (donne aussi les droits)." : `Votre accès : <b>${DROIT_ICONES[monRole()]} ${LIB_ROLE[monRole()]}</b>. Seul le conducteur principal ou le BE change les droits.`}</p>
+    <p class="aide">${!droits.fichier && !gere ? `Accès bridé par défaut : tout le monde est 👁 visiteur tant que le BE n'a pas donné de droits (extension Trimble Connect). Votre accès : <b>${DROIT_ICONES[monRole()]} ${LIB_ROLE[monRole()]}</b>.` : gere ? "Touchez 👁 Visiteur (voir + signaler), ✅ Valideur (saisir l'avancement) ou ⭐ Principal (donne aussi les droits)." : `Votre accès : <b>${DROIT_ICONES[monRole()]} ${LIB_ROLE[monRole()]}</b>. Seul le conducteur principal ou le BE change les droits.`}</p>
     <div class="liste">${l.map(([e, x], i) => `<div class="ligne"><span class="t"><b>${esc(x.nom || e.split("@")[0])}${e === moiEmail() ? " (moi)" : ""}</b><small>${esc(e)}</small></span>
       ${gere ? `<div class="roles">${Object.keys(DROIT_ICONES).map(r => `<button data-i="${i}" data-r="${r}" class="${roleDe(e) === r ? "on" : ""}" aria-label="${LIB_ROLE[r]}">${DROIT_ICONES[r]}</button>`).join("")}</div>` : `<span style="font-size:20px" title="${LIB_ROLE[roleDe(e)]}">${DROIT_ICONES[roleDe(e)]}</span>`}</div>`).join("") || '<div class="vide">Personne pour l\'instant : partagez le QR de l\'affaire.</div>'}</div>
     <div class="actions"><button class="btn" id="dAnnuler">Fermer</button><button class="btn prim" id="eqQr">📲 Partager l'affaire</button></div>`;
