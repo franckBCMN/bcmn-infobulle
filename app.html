@@ -465,7 +465,7 @@
   </div>
   <div id="qrProjet"></div>
   <div id="syncRes"></div>
-  <div class="resume">Le QR projet s'imprime en affiche A4 (base vie, bungalow, dossier de plans). En le flashant, n'importe quel téléphone installe BCMN Chantier, ouvre l'affaire et, après connexion Trimble, télécharge la maquette. Tout le suivi est rangé dans le dossier <b>Chantier suivi</b> du projet : déposez-y les <b>IFC du montage</b> (la plus récente est proposée au chantier, le QR ne change jamais) ; les sous-dossiers <b>Saisies</b>, <b>Photos</b>, <b>Messages</b> (mails et WhatsApp envoyés depuis l'appli) et <b>WhatsApp</b> (discussions du groupe importées, avec résumé) se remplissent tout seuls. <b>Sauvegarde Windows</b> recopie l'affaire dans un dossier du PC (seuls les fichiers nouveaux ou modifiés à chaque fois).</div>
+  <div class="resume">Le QR projet s'imprime en affiche A4 (base vie, bungalow, dossier de plans). En le flashant, n'importe quel téléphone installe BCMN Chantier, ouvre l'affaire et, après connexion Trimble, télécharge la maquette. Tout le suivi est rangé dans le dossier <b>Chantier suivi</b> du projet : déposez-y les <b>IFC du montage</b> (la plus récente est proposée au chantier, le QR ne change jamais) ; les sous-dossiers <b>Planning</b> (déposez-y le Gantt Excel : repris par tous les téléphones), <b>Saisies</b>, <b>Photos</b>, <b>Messages</b> (mails et WhatsApp envoyés depuis l'appli) et <b>WhatsApp</b> (discussions du groupe importées, avec résumé) se remplissent tout seuls. <b>Sauvegarde Windows</b> recopie l'affaire dans un dossier du PC (seuls les fichiers nouveaux ou modifiés à chaque fois).</div>
   <h3>📇 Intervenants à prévenir (mail / WhatsApp)</h3>
   <div class="ligne">
     <button class="btn sec petit" id="btnInterv">Lire l'équipe du projet</button>
@@ -496,7 +496,7 @@
   <div class="resume">Le fichier IFC est lu dans votre navigateur : il n'est envoyé sur aucun serveur.</div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.0</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.1</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -2278,9 +2278,9 @@ async function apiTC(chemin, opts = {}){
   const t = await r.text(); return t ? JSON.parse(t) : {};
 }
 const listeTC = d => Array.isArray(d) ? d : (d && (d.items || d.data || d.contents)) || [];
-const itemTC = x => ({ id: x.id, nom: x.name || x.nm || "", type: String(x.type || x.tp || "").toUpperCase(), vid: x.versionId || x.vid || "", mod: x.modifiedOn || x.modifiedAt || "", taille: +(x.size || x.sz || 0) });
+const itemTC = x => ({ id: x.id, nom: x.name || x.nm || "", type: String(x.type || x.tp || "").toUpperCase(), vid: x.versionId || x.vid || "", mod: x.modifiedOn || x.modifiedAt || "", taille: +(x.size || x.sz || 0), par: String((x.modifiedBy && (x.modifiedBy.email || x.modifiedBy.mail)) || "").toLowerCase() });
 // dossier « Chantier suivi » et ses sous-dossiers (créés au besoin) — même rangement que BCMN Chantier
-const SUIVI_BE = "Chantier suivi", SOUS_BE = { saisies: "Saisies", photos: "Photos", messages: "Messages", whatsapp: "WhatsApp" };
+const SUIVI_BE = "Chantier suivi", SOUS_BE = { saisies: "Saisies", photos: "Photos", messages: "Messages", whatsapp: "WhatsApp", planning: "Planning" };
 async function dossiersSuiviBE(creer){
   const p = await projetCourant(), pr = await apiTC(`/projects/${encodeURIComponent(p.id)}`), racine = pr.rootId || pr.rootFolderId;
   const sous = async (parent, nom, items) => { let d = (items || listeTC(await apiTC(`/folders/${encodeURIComponent(parent)}/items`)).map(itemTC)).find(x => x.type === "FOLDER" && x.nom === nom);
@@ -2359,26 +2359,83 @@ async function synchroChantier(){
       const D = await dossiersSuiviBE(false);
       if (!D || !D.saisies) { z.innerHTML = '<div class="info">Aucune saisie de chantier pour l\'instant (dossier « Chantier suivi › Saisies » absent du projet : générez le QR projet).</div>'; return; }
       syncDossier = D.saisies;
+      try { syncFichiersPlanning = D.planning ? listeTC(await apiTC(`/folders/${encodeURIComponent(D.planning)}/items`)).map(itemTC).filter(x => x.type !== "FOLDER" && /\.(xlsx|csv|txt)$/i.test(x.nom) && !/^~\$/.test(x.nom)).sort((a, b) => String(b.mod).localeCompare(String(a.mod))) : []; } catch(e){ syncFichiersPlanning = []; }
+      const tousItems = listeTC(await apiTC(`/folders/${encodeURIComponent(D.saisies)}/items`)).map(itemTC), di = tousItems.find(x => x.nom === "droits.json");
+      syncDroits = { actif: false, roles: {} };
+      if (di) try { const u = await apiTC(`/files/fs/${encodeURIComponent(di.id)}/downloadurl`), d = await (await fetch(u.url || u.downloadUrl)).json(); if (d && d.format === "bcmn-droits" && d.roles && typeof d.roles === "object") { const ro = {}; for (const [e, r] of Object.entries(d.roles)) if (/@/.test(e) && (r === "valideur" || r === "principal") && e !== "__proto__") ro[e.toLowerCase()] = r; syncDroits = { actif: true, roles: ro }; } } catch(e){ console.warn("droits", e); }
       const items = listeTC(await apiTC(`/folders/${encodeURIComponent(D.saisies)}/items`)).map(itemTC).filter(x => /^saisies_.*\.json$/i.test(x.nom) && !/_ext\.json$/i.test(x.nom));
-      for (const it of items) { try { const u = await apiTC(`/files/fs/${encodeURIComponent(it.id)}/downloadurl`), r = await fetch(u.url || u.downloadUrl); const j = await r.json(); if (j.format === "bcmn-sync") sources.push(j); } catch(e){ console.warn(it.nom, e); } }
+      for (const it of items) { try { const u = await apiTC(`/files/fs/${encodeURIComponent(it.id)}/downloadurl`), r = await fetch(u.url || u.downloadUrl); const j = await r.json(); if (j.format === "bcmn-sync") { j.__par = it.par || ""; sources.push(j); } } catch(e){ console.warn(it.nom, e); } }
     }
     // statuts : la saisie la plus récente gagne (heure réelle de la saisie, des deux côtés)
     const OK = new Set(["NC", "DES", "FAB", "PEI", "EXP", "MON"]), interdit = k => k === "__proto__" || k === "constructor" || k === "prototype", plaf = t => Math.min(+t || 0, Date.now() + 600000);
     let n = 0;
-    for (const s of sources) { const av = s && typeof s.av === "object" && !Array.isArray(s.av) ? s.av : {}, st = s && typeof s.stamps === "object" ? s.stamps : {};
+    syncPersonnes = {};
+    for (const s of sources) { const u = (s && s.utilisateur) || {}, em = String(s.__par || u.email || "").toLowerCase(); if (em && (!syncPersonnes[em] || String(s.maj) > syncPersonnes[em].maj)) syncPersonnes[em] = { nom: u.nom || "", maj: String(s.maj || "") }; }
+    // verrou : les saisies d'avancement d'un visiteur sont ignorées
+    const visiteur = s => syncDroits.actif && !syncDroits.roles[String(s.__par || (s.utilisateur && s.utilisateur.email) || "").toLowerCase()];
+    for (const s of sources) { if (visiteur(s)) continue; const av = s && typeof s.av === "object" && !Array.isArray(s.av) ? s.av : {}, st = s && typeof s.stamps === "object" ? s.stamps : {};
       for (const [k, v] of Object.entries(av)) { if (interdit(k) || !v || typeof v !== "object" || !OK.has(v.s)) continue;
         const ts = plaf(st["av:" + k]) || (Date.parse(v.date) || 0) + 43200000, loc = donneesAv[k], tl = loc ? (loc.ts || (Date.parse(loc.date) || 0) + 43200000) : 0;
         if (!loc || ts > tl) { donneesAv[k] = { s: v.s, date: String(v.date || "").slice(0, 10), rep: String(v.rep || "").slice(0, 80), ts }; n++; } } }
     sauverAvancement();
-    const parUid = new Map(); for (const s of sources) for (const nt of (s && Array.isArray(s.notes) ? s.notes : [])) { if (!nt || typeof nt !== "object" || typeof nt.uid !== "string" || nt.delta) continue; const a = parUid.get(nt.uid); if (!a || (nt.maj || 0) > (a.maj || 0)) parUid.set(nt.uid, { ...nt, reps: Array.isArray(nt.reps) ? nt.reps.map(String) : [String(nt.rep ?? "")], texte: String(nt.texte ?? "") }); }
+    const parUid = new Map(); for (const s of sources) for (const nt of (s && Array.isArray(s.notes) ? s.notes : [])) { if (!nt || typeof nt !== "object" || typeof nt.uid !== "string" || nt.delta || (nt.demande && visiteur(s))) continue; const a = parUid.get(nt.uid); if (!a || (nt.maj || 0) > (a.maj || 0)) parUid.set(nt.uid, { ...nt, reps: Array.isArray(nt.reps) ? nt.reps.map(String) : [String(nt.rep ?? "")], texte: String(nt.texte ?? "") }); }
     syncNotes = [...parUid.values()].filter(x => x.probleme || x.demande).sort((a, b) => (b.ouvert - a.ouvert) || String(b.date).localeCompare(String(a.date)));
+    // planning partagé par les téléphones (le plus récent) et dernier point avance / retard
+    syncPlanning = null; let tsP = -1, majR = "";
+    for (const s of sources) { if (visiteur(s)) continue; if (s && s.planning && Array.isArray(s.planning.taches) && s.planning.taches.length && (+s.planningTs || 0) > tsP) { tsP = +s.planningTs || 0; syncPlanning = { taches: s.planning.taches.slice(0, 300), source: s.planning.source || null }; } }
+    if (syncPlanning) for (const s of sources) if (s && s.resumePlanning && typeof s.resumePlanning === "object" && String(s.maj || "") > majR) { majR = String(s.maj || ""); syncPlanning.resume = s.resumePlanning; syncPlanning.par = (s.utilisateur && (s.utilisateur.nom || s.utilisateur.email)) || ""; }
+    syncLivraison = null; let majL = "";
+    for (const s of sources) if (s && !visiteur(s) && s.resumeLivraison && Array.isArray(s.resumeLivraison.phases) && String(s.maj || "") > majL) { majL = String(s.maj || ""); syncLivraison = s.resumeLivraison; }
     afficherSyncNotes(sources.length, n);
     if (typeof afficherAvancement === "function") await afficherAvancement();
   } catch(e){ console.warn(e); z.innerHTML = `<div class="info">Synchronisation impossible : ${esc(e.message || e)}<br>Vérifiez que l'extension a l'autorisation d'utiliser votre accès Trimble Connect.</div>`; }
 }
+let syncPlanning = null, syncFichiersPlanning = [], syncLivraison = null, syncDroits = { actif: false, roles: {} }, syncPersonnes = {};
+// 👥 équipe du chantier : 👁 visiteur (voir + signaler) · ✅ valideur (saisit l'avancement) · ⭐ principal (donne aussi les droits)
+const ICONES_DROIT = { visiteur: "👁", valideur: "✅", principal: "⭐" }, LIB_DROIT = { visiteur: "Visiteur", valideur: "Valideur", principal: "Principal" };
+function blocEquipeBE(){
+  const pers = { ...syncPersonnes }; for (const e of Object.keys(syncDroits.roles)) if (!pers[e]) pers[e] = { nom: "", maj: "" };
+  const l = Object.entries(pers).sort((a, b) => String(a[1].nom || a[0]).localeCompare(String(b[1].nom || b[0]))), role = e => syncDroits.actif ? (syncDroits.roles[e] || "visiteur") : "valideur";
+  return `<div style="border:1px solid #e5e7eb;border-left:4px solid #7C3AED;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px"><b>👥 Équipe du chantier et droits</b><br>
+    <span style="color:#6B7280">${syncDroits.actif ? "Toute personne qui flashe le QR est 👁 visiteur (voir + signaler un problème). Un clic pour donner ✅ valideur ou ⭐ principal (le conducteur principal peut ensuite gérer les droits depuis son téléphone)." : "Droits pas encore activés : tout le monde peut saisir. Désignez un ⭐ principal (le conducteur de travaux) pour activer le verrou."}</span>
+    ${l.length ? l.map(([e, x], i) => `<div style="display:flex;align-items:center;gap:6px;margin-top:4px"><span style="flex:1"><b>${esc(x.nom || e.split("@")[0])}</b> <span style="color:#6B7280">${esc(e)}</span></span>${Object.keys(ICONES_DROIT).map(r => `<button class="btn ${role(e) === r ? "" : "sec"} petit" data-droit="${r}" data-qui="${i}" title="${LIB_DROIT[r]}">${ICONES_DROIT[r]}</button>`).join("")}</div>`).join("") : `<div style="color:#6B7280;margin-top:4px">Personne connectée pour l'instant : faites flasher le QR projet.</div>`}</div>`;
+}
+async function ecrireDroitsBE(roles){
+  let moi = { email: "", nom: "BE" }; try { const u = await api.user.getUser(); moi = { email: String(u.email || "").toLowerCase(), nom: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email || "BE" }; } catch(e){}
+  if (moi.email) roles[moi.email] = "principal";    // le BE reste toujours principal
+  const corps = JSON.stringify({ format: "bcmn-droits", version: 1, maj: new Date().toISOString(), par: moi, source: "extension", roles }, null, 1);
+  if (modeDemo) { syncDroits = { actif: true, roles }; return; }
+  const d = await apiTC(`/files/fs/upload?parentId=${encodeURIComponent(syncDossier)}&parentType=FOLDER`, { method: "POST", body: { name: "droits.json" } });
+  const url = (d.contents && d.contents[0] && d.contents[0].url) || d.uploadUrl; if (!url) throw new Error("adresse de dépôt absente");
+  const r = await fetch(url, { method: "PUT", body: new Blob([corps], { type: "application/json" }) }); if (!r.ok) throw new Error("dépôt refusé (" + r.status + ")");
+  syncDroits = { actif: true, roles };
+}
+function blocLivraisonBE(){
+  if (!syncLivraison || !syncLivraison.phases.length) return "";
+  const t = x => (Math.max(0, +x || 0) / 1000).toFixed(1).replace(".", ","), d = x => String(x || "").split("-").reverse().join("/");
+  return `<div style="border:1px solid #e5e7eb;border-left:4px solid #2E9E44;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px"><b>📦 Livraisons par phase</b> <span style="color:#6B7280">(au ${esc(d(syncLivraison.le))})</span>
+    <table style="width:100%;border-collapse:collapse;margin-top:4px;font-size:11.5px"><tr style="background:#EEF2F7"><th style="text-align:left;padding:2px 4px">Phase</th><th>Colis reçus</th><th>Tonnage reçu</th><th>Dernière réception</th></tr>` +
+    syncLivraison.phases.slice(0, 80).map(p => { const ok = +p.recus >= +p.total && +p.total > 0; return `<tr style="border-top:1px solid #eef0f3"><td style="padding:2px 4px">${p.phase ? "Phase " + esc(p.phase) : "Sans phase"}</td><td style="text-align:center;color:${ok ? "#2E9E44" : +p.recus ? "#B45309" : "#6B7280"};font-weight:700">${+p.recus || 0}/${+p.total || 0}</td><td style="text-align:center">${t(p.kgRecu)} / ${t(p.kg)} t</td><td style="text-align:center">${esc(d(p.derniere)) || "—"}</td></tr>`; }).join("") + `</table></div>`;
+}
+function blocPlanningBE(){
+  const f = syncFichiersPlanning[0], d = x => { const t = Date.parse(x); return isNaN(t) ? "" : new Date(t).toLocaleDateString("fr-FR"); }, dj = x => { const m = String(x || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : esc(x); };
+  let h = `<div style="border:1px solid #e5e7eb;border-left:4px solid #1F4E8C;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px"><b>📅 Planning de montage</b><br>`;
+  h += f ? `Fichier de référence : <b>${esc(f.nom)}</b>${f.mod ? " (déposé le " + d(f.mod) + ")" : ""} dans Chantier suivi › Planning.` : `Aucun fichier dans <b>Chantier suivi › Planning</b> : déposez-y le Gantt Excel (.xlsx) ou le CSV depuis le PC, les téléphones le reprennent tout seuls.`;
+  if (f && syncPlanning && syncPlanning.source && syncPlanning.source.nom !== f.nom) h += `<br><span style="color:#B45309">Les téléphones n'ont pas encore repris ce fichier (planning actuel : ${esc(syncPlanning.source.nom)}) : il sera repris à leur prochaine synchronisation.</span>`;
+  if (f && syncPlanning && !syncPlanning.source) h += `<br><span style="color:#B45309">Planning actuel saisi sur un téléphone : le fichier sera repris à la prochaine synchronisation.</span>`;
+  if (syncPlanning) {
+    const r = syncPlanning.resume;
+    if (r) { const e = r.ecartJ == null ? "" : r.ecartJ > 0 ? `<b style="color:#2E9E44">avance de ${String(r.ecartJ).replace(".", ",")} j</b>` : r.ecartJ < 0 ? `<b style="color:#D9473A">retard de ${String(-r.ecartJ).replace(".", ",")} j</b>` : `<b>dans les temps</b>`;
+      h += `<br>Au ${dj(r.le)} : ${(r.monteKg / 1000).toFixed(1).replace(".", ",")} t montées pour ${(r.prevuKg / 1000).toFixed(1).replace(".", ",")} t prévues (total ${(r.totalPrevuKg / 1000).toFixed(1).replace(".", ",")} t) — ${e}${syncPlanning.par ? ` <span style="color:#6B7280">(${esc(syncPlanning.par)})</span>` : ""}`; }
+    const auj = jourLocalBE();
+    h += `<table style="width:100%;border-collapse:collapse;margin-top:4px;font-size:11.5px"><tr style="background:#EEF2F7"><th style="text-align:left;padding:2px 4px">Tâche</th><th>Phase</th><th>Début</th><th>Fin</th><th></th></tr>` +
+      syncPlanning.taches.slice(0, 60).map(t => { const etat = t.fin && t.fin < auj ? "✓" : t.debut && t.debut <= auj ? "▶" : ""; return `<tr style="border-top:1px solid #eef0f3"><td style="padding:2px 4px">${esc(t.nom)}</td><td style="text-align:center">${esc(t.phase || "—")}</td><td style="text-align:center">${dj(t.debut)}</td><td style="text-align:center">${dj(t.fin)}</td><td style="text-align:center">${etat}</td></tr>`; }).join("") + `</table>` + (syncPlanning.taches.length > 60 ? `<span style="color:#6B7280">… ${syncPlanning.taches.length - 60} autre(s) tâche(s)</span>` : "");
+  }
+  return h + `</div>`;
+}
 function afficherSyncNotes(nbSources, nbStatuts){
   const z = $("syncRes");
-  z.innerHTML = `<div class="info">${nbSources} téléphone(s) · ${nbStatuts} statut(s) mis à jour · ${syncNotes.filter(x => x.ouvert).length} point(s) ouvert(s)</div>` +
+  z.innerHTML = blocEquipeBE() + blocPlanningBE() + blocLivraisonBE() + `<div class="info">${nbSources} téléphone(s) · ${nbStatuts} statut(s) mis à jour · ${syncNotes.filter(x => x.ouvert).length} point(s) ouvert(s)</div>` +
     (syncNotes.length ? syncNotes.map((x, i) => `<div style="border:1px solid #e5e7eb;border-left:4px solid ${x.ouvert ? (x.demande ? "#0778C8" : "#D9473A") : "#2E9E44"};border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px">
       <b>${x.demande ? "✉ " + esc(x.num || "Demande") + (x.urgent ? " · URGENT" : "") : "⚠ Problème"} · ${esc((Array.isArray(x.reps) ? x.reps : [x.rep]).slice(0, 8).join(", "))}</b> ${x.ouvert ? "" : "<span style='color:#2E9E44'>(clos)</span>"}${x.aPhoto ? " 📷" : ""}<br>
       ${esc(x.texte)}<br><span style="color:#6B7280">${esc(x.auteur || "")} · ${esc(String(x.date || "").slice(0, 16).replace("T", " "))}</span>
@@ -2391,6 +2448,11 @@ function afficherSyncNotes(nbSources, nbStatuts){
     if (b.dataset.clore !== undefined) { d.ouvert = false; d.leveLe = jourLocalBE(); d.majEtat = Date.now(); if (!d.reponse) { d.reponse = "Clos par le BE"; d.reponduLe = d.leveLe; d.majRep = Date.now(); } x.ouvert = false; }
     d.maj = Date.now(); syncModifs.set(x.uid, d); afficherSyncNotes(nbSources, nbStatuts); });
   if ($("btnEnvoyerRep")) $("btnEnvoyerRep").onclick = envoyerReponses;
+  z.querySelectorAll("[data-droit]").forEach(b => b.onclick = async () => {
+    const pers = { ...syncPersonnes }; for (const e of Object.keys(syncDroits.roles)) if (!pers[e]) pers[e] = {};
+    const e = Object.entries(pers).sort((a, b) => String(a[1].nom || a[0]).localeCompare(String(b[1].nom || b[0])))[+b.dataset.qui][0], r = b.dataset.droit, roles = { ...syncDroits.roles };
+    if (r === "visiteur") delete roles[e]; else roles[e] = r;
+    try { await ecrireDroitsBE(roles); etat(`${ICONES_DROIT[r]} ${e} : ${LIB_DROIT[r]} (appliqué à la prochaine synchronisation des téléphones)`); afficherSyncNotes(nbSources, nbStatuts); } catch(err){ alert("Droits non enregistrés : " + (err.message || err)); } });
 }
 async function envoyerReponses(){
   try {

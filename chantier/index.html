@@ -144,6 +144,14 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris
 .ligne .pastille{width:12px;height:12px;border-radius:50%;flex:none}
 .ligne .coche{width:30px;height:30px;border-radius:9px;border:2px solid #C5CCD5;display:grid;place-items:center;flex:none;font-size:17px;color:#fff;font-weight:800}
 .ligne .coche.on{background:var(--vert);border-color:var(--vert)}
+body.visiteur .statuts button,body.visiteur #btnPointage,body.visiteur #fDem,body.visiteur #lLiv .coche,body.visiteur #btnPlanning{opacity:.4}
+.roles{display:flex;border:1.5px solid var(--trait);border-radius:10px;overflow:hidden;flex:none}.roles button{min-width:44px;min-height:44px;font-size:18px;background:#fff}.roles button.on{background:var(--bleu)}
+#qrGrand{display:grid;place-items:center;background:#fff;padding:12px;border-radius:12px}#qrGrand img,#qrGrand svg{width:min(76vw,320px);height:auto}
+.ligne .coche.partiel{background:#F2A33A;border-color:#F2A33A}
+.jmini{height:6px;background:#E6EBF1;border-radius:3px;margin-top:5px;overflow:hidden}.jmini i{display:block;height:100%;background:var(--vert)}
+.sousliv{margin:0 0 6px 20px;border-left:2px solid var(--trait);padding-left:8px}
+.ligne .depli{flex:none;width:44px;height:44px;font-size:18px;color:var(--gris)}
+#vLiv{display:flex;gap:0;margin:0 0 8px;border:1.5px solid var(--bleu);border-radius:10px;overflow:hidden}#vLiv button{flex:1;min-height:40px;font-weight:700;color:var(--bleu);background:#fff}#vLiv button.on{background:var(--bleu);color:#fff}
 .ligne .fl{color:#B6BEC8;font-size:20px}
 .filtres{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
 .filtres .puce{box-shadow:none}
@@ -317,6 +325,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     </div>
     <div class="recherche"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
       <input id="qLiv" type="search" placeholder="Filtrer un repère…" autocomplete="off" autocapitalize="characters"></div>
+    <div id="vLiv" role="group" aria-label="Affichage"><button data-v="phase">Par phase</button><button data-v="colis">Par colis</button></div>
     <div class="filtres" id="fLiv">
       <button class="puce on" data-f="tous">Tous</button><button class="puce" data-f="attente">À recevoir</button><button class="puce" data-f="recus">Reçus</button>
     </div>
@@ -372,7 +381,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     <div><b>Échanges</b>CSV et rapport pour le BE</div>
   </div>
   <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
-  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.0</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.1</div>
 </section>
 
 <div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
@@ -383,9 +392,11 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <button id="mAccueil">🏠 Maquettes du téléphone</button>
   <button id="mInstaller" class="cache">📲 Installer sur l'écran d'accueil</button>
   <button id="mIos" class="cache">📲 Ajouter à l'écran d'accueil (iPhone)</button>
+  <button id="mPartager" class="cache">📲 Partager l'affaire (QR)</button>
+  <button id="mEquipe" class="cache">👥 Équipe et droits</button>
   <button id="mTrimble">🔗 Trimble Connect</button>
   <button id="mAide">❓ Mode d'emploi</button>
-  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.0</div>
+  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.1</div>
 </div></div>
 
 <div id="dlg"><div class="boite" id="dlgBoite"></div></div>
@@ -395,6 +406,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
 <input type="file" id="imContacts" accept=".json,.csv,.txt,application/json,text/csv" hidden>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -745,6 +757,7 @@ async function chargerModele(nom, buffer, garder = true) {
     $("accueil").style.display = "none"; activerOnglets(true); ouvrirPanneau("vue");
     const sansPoids = elements.filter(e => e.kgEst).length, sansNuance = elements.filter(e => e.nuanceDef).length;
     toast(`${elements.length} pièces · ${assemblages.size} repères` + (sansPoids ? ` · ${sansPoids} poids estimés ≈` : "") + (sansNuance ? ` · ${sansNuance} sans nuance` : ""), null, 4200);
+    await chargerDroits();
     window.__chantier.n = elements.length; Object.assign(window.__chantier, window.__chantierWa || {});
     if (partageEnAttente) { const f = partageEnAttente; partageEnAttente = null; setTimeout(() => importerWhatsApp(f), 800); }
     return true;
@@ -869,6 +882,7 @@ function journaliser(t, s, parts, texte) {
 }
 function annulerJournal(j) { const i = journal.lastIndexOf(j); if (i >= 0) journal.splice(i, 1); if (j && j.id) journalSuppr[j.id] = maintenant(); }
 function poserStatut(parts, s, silencieux) {
+  if (!peut("avancement")) return refus();
   parts = parts.filter(e => e.guid); if (!parts.length) return;
   const avant = parts.map(e => ["G:" + e.guid, av["G:" + e.guid]]); const date = aujourdhui();
   parts.forEach(e => { if (s === "NC" && !av[e.rep]) delete av["G:" + e.guid]; else av["G:" + e.guid] = { s, date, rep: e.rep }; });
@@ -877,12 +891,14 @@ function poserStatut(parts, s, silencieux) {
   const nA = new Set(parts.map(e => e.A)).size, t = parts.reduce((x, e) => x + e.kg, 0);
   if (!silencieux) toast(`${nA > 1 ? nA + " repères · " + nf(t / 1000, 1) + " t" : esc(parts[0].rep)} → ${infoStatut(s).lib}`, () => { avant.forEach(([k, val]) => { if (val) av[k] = val; else delete av[k]; }); annulerJournal(j); sauver(); peindre(); if (selection) afficherFiche(); });
 }
-function poserLivraison(liste, on) {
+function poserLivraison(liste, on, lib) {
+  if (!peut("livraison")) return refus();
+  if (!liste.length) return;
   const avant = liste.map(A => ["G:" + A.guid, liv["G:" + A.guid]]); const date = aujourdhui();
   liste.forEach(A => { if (on) liv["G:" + A.guid] = { date, rep: A.rep, n: A.parts.length, kg: Math.round(A.kg * 10) / 10 }; else delete liv["G:" + A.guid]; });
   const j = journaliser(on ? "recu" : "nonrecu", null, liste.flatMap(A => A.parts));
   sauver(); peindre();
-  toast(`${liste.length > 1 ? liste.length + " colis" : esc(liste[0].rep)} ${on ? "reçu" + (liste.length > 1 ? "s" : "") : "à recevoir"}`, () => { avant.forEach(([k, val]) => { if (val) liv[k] = val; else delete liv[k]; }); annulerJournal(j); sauver(); peindre(); majLivraison(); if (selection) afficherFiche(); });
+  toast(`${lib ? esc(lib) + " : " : ""}${liste.length > 1 ? liste.length + " colis" : esc(liste[0].rep)} ${on ? "reçu" + (liste.length > 1 ? "s" : "") : "à recevoir"}`, () => { avant.forEach(([k, val]) => { if (val) liv[k] = val; else delete liv[k]; }); annulerJournal(j); sauver(); peindre(); majLivraison(); if (selection) afficherFiche(); });
   if ($("pLivraison").classList.contains("ouverte")) majLivraison();
 }
 // Portée d'une touche selon le mode choisi (pièce / assemblage / phase)
@@ -925,6 +941,7 @@ function majGranu() {
 document.querySelectorAll("#granu button").forEach(b => b.onclick = () => { granu = b.dataset.g; if (granu === "piece" && rapide && rapide.type === "livraison") granu = "assemblage"; majGranu(); });
 let debutRapide = 0;
 function lancerRapide(r) {
+  if (r && (r.type === "statut" || r.type === "livraison" || r.type === "demande") && !peut("avancement")) return refus();
   rapide = r; fermerPanneaux(); const b = $("rapide"); debutRapide = journal.length;
   b.style.color = "#fff"; b.classList.remove("clair");
   if (r.type === "statut") { const s = infoStatut(r.s); b.style.background = s.c === "NC" ? "#5B6573" : s.c === "FAB" ? "#C25E12" : s.coul; if (s.c === "PEI") { b.style.color = "#14243B"; b.classList.add("clair"); } colorMode = "statut"; }
@@ -1237,6 +1254,7 @@ function numMax(pre) { try { return +localStorage.getItem("bcmn-dbe:" + cle() + 
 function noterNumero(num) { const m = String(num || "").match(/^(DBE-.*-)(\d+)$/); if (!m) return; try { if (+m[2] > numMax(m[1])) localStorage.setItem("bcmn-dbe:" + cle() + ":" + m[1], String(+m[2])); } catch (e) {} }
 function prochainNumero() { const pre = "DBE-" + initialesAuteur() + "-"; const n = notes.filter(x => x.demande && String(x.num || "").startsWith(pre)).map(x => +String(x.num).slice(pre.length) || 0); return pre + String(Math.max(n.length ? Math.max(...n) : 0, numMax(pre)) + 1).padStart(3, "0"); }
 function editerDemande(parts) {
+  if (!peut("demande")) return refus();
   if (!parts.length) return;
   const A = [...new Set(parts.map(e => e.A))].sort((a, b) => trin(a.rep, b.rep)); photoPbBlob = null; const num = prochainNumero();
   $("dlgBoite").innerHTML = `<h2 style="color:var(--baudin)">✉ Demande au BE · ${num}</h2>
@@ -1396,6 +1414,7 @@ function majPlanning() {
 }
 function texteEcart() { const a = analysePlanning(); if (!a.L.length) return ""; return `\nPlanning : ${nf((a.prevu || 0) / 1000, 1)} t prévues à date, ${nf(a.reel / 1000, 1)} t montées → ${libEcart(a).txt.toLowerCase()}`; }
 function editerPlanning() {
+  if (!peut("planning")) return refus();
   const phases = [...new Set(elements.map(e => e.phase).filter(Boolean))].sort(trin);
   const lignes = () => planning.taches.map((t, i) => `<div class="carte" style="padding:10px">
       <div style="display:flex;gap:6px;align-items:center"><input data-k="nom" data-i="${i}" value="${esc(t.nom)}" placeholder="Tâche" style="flex:1;padding:9px;border:1.5px solid var(--trait);border-radius:10px;font-size:15px"><button class="fermer" data-del="${i}">✕</button></div>
@@ -1412,7 +1431,7 @@ function editerPlanning() {
       <label class="interrupteur"><input type="checkbox" id="plOuvres" ${planning.ouvres ? "checked" : ""}> Jours ouvrés seulement (sans samedi ni dimanche)</label>
       <div class="envoi"><button class="btn contour" id="plAjout">＋ Tâche</button><button class="btn contour" id="plPhases" ${phases.length ? "" : "disabled"}>⚙ Depuis les phases</button>
         <label class="btn contour">⬆ Importer Excel / CSV<input type="file" id="plImport" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label><button class="btn contour" id="plExport">⬇ Exporter CSV</button></div>
-      <p class="aide"><b>Excel (.xlsx)</b> : le Gantt du conducteur ou l'export MS Project, les colonnes Tâche / Phase / Début / Fin sont trouvées par leur titre. <b>CSV</b> : <code>tâche ; phase ; début ; fin ; tonnage</code>. Capture ou PDF du planning : faites-le convertir par le BE.</p>
+      <p class="aide"><b>Excel (.xlsx)</b> : le Gantt du conducteur ou l'export MS Project, les colonnes Tâche / Phase / Début / Fin sont trouvées par leur titre. <b>CSV</b> : <code>tâche ; phase ; début ; fin ; tonnage</code>. Capture ou PDF du planning : faites-le convertir par le BE. <b>Affaire liée</b> : le plus simple est de déposer l'Excel depuis le PC dans Trimble Connect › <b>Chantier suivi › Planning</b> ; tous les téléphones le reprennent à la synchronisation suivante.${planning.source && planning.source.nom ? `<br>Planning actuel : <b>${esc(planning.source.nom)}</b> (Trimble Connect)` : ""}</p>
       <div class="actions" style="grid-template-columns:1fr 1fr"><button class="btn" id="dAnnuler">Annuler</button><button class="btn prim" id="plOk">Enregistrer</button></div>`;
     $("dlgBoite").querySelectorAll("[data-k]").forEach(inp => inp.onchange = () => { const t = planning.taches[+inp.dataset.i], k = inp.dataset.k; t[k] = k === "t" ? (parseFloat(String(inp.value).replace(",", ".")) || 0) : inp.value; if (k === "phase" || k === "debut" || k === "fin") rendre(); });
     $("dlgBoite").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { planning.taches.splice(+b.dataset.del, 1); rendre(); });
@@ -1444,6 +1463,26 @@ function importerPlanning(txt) {
     const t = c[4] ? num(c[4]) : 0; if (c[4] && !(t > 0)) { rejet++; return; }
     nouv.push({ nom: String(c[0] || ("Tâche " + (nouv.length + 1))).slice(0, 120), phase: ph, debut, fin, t: t || 0 }); });
   if (nouv.length) planning.taches = nouv; return { n: nouv.length, rejet, inconnues };
+}
+// planning de référence : le fichier le plus récent de Chantier suivi › Planning (Excel ou CSV), déposé depuis le PC.
+// Repris une fois par version du fichier ; une retouche sur le téléphone reste valable jusqu'au dépôt suivant.
+async function planningDepuisTC(D) {
+  if (!D || !D.planning) return;
+  const l = liste(await tc(`/folders/${encodeURIComponent(D.planning)}/items`)).map(normItem).filter(x => x.type !== "FOLDER" && /\.(xlsx|csv|txt)$/i.test(x.nom) && !/^~\$/.test(x.nom)).sort((a, b) => String(b.mod).localeCompare(String(a.mod)));
+  const f = l[0]; if (!f) return;
+  const sig = [f.id, f.vid || "", f.mod || ""].join("|"), k = "bcmn-plsrc:" + cle(); let deja = ""; try { deja = localStorage.getItem(k) || ""; } catch (e) {}
+  if (deja === sig) return;
+  if (planning.source && planning.source.sig === sig) { try { localStorage.setItem(k, sig); } catch (e) {} return; }   // déjà repris par un autre téléphone
+  const blob = await telechargerTC(f.id); let txt = "";
+  if (/\.xlsx$/i.test(f.nom)) txt = planningDepuisLignes(await lireXlsx(await blob.arrayBuffer()));
+  else { const buf = await blob.arrayBuffer(); txt = new TextDecoder("utf-8").decode(buf); if (txt.includes("�")) txt = new TextDecoder("windows-1252").decode(buf);
+    if (!txt.split(/\r?\n/).some(x => x.split(/[;\t]/).length >= 4)) txt = ""; }
+  const r = txt ? importerPlanning(txt) : { n: 0 };
+  try { localStorage.setItem(k, sig); } catch (e) {}
+  if (!r.n) { toast(`⚠ Planning « ${esc(f.nom)} » (Trimble Connect) : aucune tâche datée trouvée. Le tableau doit avoir une colonne Début et une colonne Fin.`, null, 8000); return; }
+  planning.source = { nom: f.nom, mod: f.mod || "", sig };
+  await sauver(); try { majPlanning(); } catch (e) {}
+  toast(`📅 Planning mis à jour depuis Trimble Connect : ${esc(f.nom)} — ${r.n} tâche(s)${r.inconnues ? ` (${r.inconnues} phase(s) absente(s) de la maquette)` : ""}`, null, 6000);
 }
 // lecture d'une feuille Excel : première feuille, valeurs (texte partagé, nombres, dates en n° de série)
 async function lireXlsx(buf) {
@@ -1480,7 +1519,8 @@ function planningDepuisLignes(lignes) {
 }
 // planning reçu d'un autre téléphone ou d'une sauvegarde : valeurs contrôlées (aucun code ne peut s'y glisser)
 function planningPropre(p) { if (!p || !Array.isArray(p.taches)) return null;
-  return { ouvres: p.ouvres !== false, taches: p.taches.filter(x => x && typeof x === "object").slice(0, 300).map(x => ({ nom: String(x.nom || "").slice(0, 120), phase: String(x.phase || "").slice(0, 60), debut: dateValide(String(x.debut)) ? String(x.debut) : "", fin: dateValide(String(x.fin)) ? String(x.fin) : "", t: Math.max(0, num(x.t) || 0) })) }; }
+  return { ouvres: p.ouvres !== false, taches: p.taches.filter(x => x && typeof x === "object").slice(0, 300).map(x => ({ nom: String(x.nom || "").slice(0, 120), phase: String(x.phase || "").slice(0, 60), debut: dateValide(String(x.debut)) ? String(x.debut) : "", fin: dateValide(String(x.fin)) ? String(x.fin) : "", t: Math.max(0, num(x.t) || 0) })),
+    source: p.source && typeof p.source === "object" ? { nom: String(p.source.nom || "").slice(0, 150), mod: String(p.source.mod || "").slice(0, 40), sig: String(p.source.sig || "").slice(0, 200) } : undefined }; }
 
 $("btnPlanning").onclick = editerPlanning;
 
@@ -1498,8 +1538,8 @@ const ALIAS_REGION = { na: "northAmerica", us: "northAmerica", northamerica: "no
 const normRegion = r => ALIAS_REGION[String(r || "").toLowerCase().replace(/[\s_-]/g, "")] || "europe";
 // Tout le suivi de l'affaire est rangé dans le projet Trimble Connect :
 //   Chantier suivi/            ← le BE y dépose les IFC du montage (la plus récente est proposée)
-//     Saisies/  Photos/  Messages/  WhatsApp/
-const DOSSIER_SUIVI = "Chantier suivi", SOUS_DOSSIERS = { saisies: "Saisies", photos: "Photos", messages: "Messages", whatsapp: "WhatsApp" };
+//     Saisies/  Photos/  Messages/  WhatsApp/  Planning/ (le Gantt Excel déposé du PC est repris par tous les téléphones)
+const DOSSIER_SUIVI = "Chantier suivi", SOUS_DOSSIERS = { saisies: "Saisies", photos: "Photos", messages: "Messages", whatsapp: "WhatsApp", planning: "Planning" };
 let affaireCourante = null;            // { projectId, region, nom, ifcId, ifcNom }
 let idProjetIfc = "";                  // GlobalId de l'IfcProject : clé des saisies d'une maquette locale
 let tid = null;                        // { access, refresh, exp, user:{nom,email} }
@@ -1599,7 +1639,7 @@ async function tc(chemin, opts = {}) {
   const t = await r.text(); return t ? JSON.parse(t) : {};
 }
 const liste = d => Array.isArray(d) ? d : (d && (d.items || d.data || d.contents)) || [];
-const normItem = x => ({ id: x.id || x.fileId, nom: x.name || x.nm || "", type: String(x.type || x.tp || "").toUpperCase(), vid: x.versionId || x.vid || x.modifiedOn || "", parent: x.parentId || x.pid || "", mod: x.modifiedOn || x.modifiedAt || x.lastModified || x.updatedOn || "" });
+const normItem = x => ({ id: x.id || x.fileId, nom: x.name || x.nm || "", type: String(x.type || x.tp || "").toUpperCase(), vid: x.versionId || x.vid || x.modifiedOn || "", parent: x.parentId || x.pid || "", mod: x.modifiedOn || x.modifiedAt || x.lastModified || x.updatedOn || "", par: String((x.modifiedBy && (x.modifiedBy.email || x.modifiedBy.mail)) || (x.createdBy && !x.modifiedBy && (x.createdBy.email || x.createdBy.mail)) || "").toLowerCase() });
 // Horloge des téléphones : l'heure du serveur Trimble au dépôt du fichier sert de référence.
 // Un téléphone en avance ou en retard voit ses horodatages recalés (sinon il gagnerait ou perdrait tous les conflits).
 function recaler(d, it) {
@@ -1659,7 +1699,9 @@ function etatLocal() {
   horodater();
   return { format: "bcmn-sync", version: 1, appareil, utilisateur: tid && tid.user, maj: new Date().toISOString(), modele: nomModele, av, liv, stamps,
     notes: notes.map(n => ({ ...n, id: undefined, photo: undefined, aPhoto: !!(n.photo || n.photoNom), photoNom: n.photoNom || (n.photo ? `photo_${n.uid}.jpg` : "") })), notesSuppr,
-    planning, planningTs, journal: journal.slice(-3000), journalSuppr, hMax, decalageApplique: decalageLocal };
+    planning, planningTs, journal: journal.slice(-3000), journalSuppr, hMax, decalageApplique: decalageLocal,
+    resumeLivraison: (() => { try { return { le: aujourdhui(), phases: livParPhase([...assemblages.values()]).slice(0, 200).map(p => ({ phase: p.phase, recus: p.recus, total: p.colis.length, kgRecu: Math.round(p.kgRecu), kg: Math.round(p.kg), derniere: p.derniere })) }; } catch (e) { return null; } })(),
+    resumePlanning: (() => { try { const a = analysePlanning(); return a.L.length ? { le: aujourdhui(), prevuKg: Math.round(a.prevu || 0), monteKg: Math.round(a.reel || 0), totalPrevuKg: Math.round(a.totPrev || 0), ecartJ: a.ecartJ } : null; } catch (e) { return null; } })() };
 }
 // chaque fichier reçu est contrôlé : un fichier abîmé ou piégé est neutralisé sans bloquer la synchro de l'équipe
 const STATUTS_OK = new Set(["NC", "DES", "FAB", "PEI", "EXP", "MON"]);
@@ -1676,8 +1718,86 @@ function sourcePropre(d) {
   r.planning = planningPropre(d.planning); return r;
 }
 async function fusionner(sources) {
-  try { return await fusionnerSources(sources.map(sourcePropre)); } finally { fusionEnCours = false; }
+  try { return await fusionnerSources(sources.map(sourcePropre).map(filtrerDroits)); } finally { fusionEnCours = false; }
 }
+// =====================================================================  DROITS (3 niveaux, distribués par le BE ou le conducteur principal)
+//  👁 visiteur (par défaut : voir + signaler un problème) · ✅ valideur (avancement, livraison, planning, demandes BE) · ⭐ principal (+ donne les droits)
+//  Fichier Chantier suivi › Saisies › droits.json. Tant qu'il n'existe pas, tout le monde peut saisir.
+//  Le verrou est appliqué à la fusion : les saisies d'un visiteur sont ignorées par tous les téléphones et par le BE.
+let droits = { actif: false, roles: {}, vid: "", maj: "" };
+const DROIT_ICONES = { visiteur: "👁", valideur: "✅", principal: "⭐" }, LIB_ROLE = { visiteur: "Visiteur", valideur: "Valideur", principal: "Principal" };
+const moiEmail = () => String((tid && tid.user && tid.user.email) || "").toLowerCase();
+const roleDe = email => !droits.actif ? "valideur" : (droits.roles[String(email || "").toLowerCase()] || "visiteur");
+const monRole = () => !affaireCourante ? "principal" : !droits.actif ? "valideur" : moiEmail() ? roleDe(moiEmail()) : "visiteur";
+function peut(action) { if (action === "probleme") return true; const r = monRole(); return action === "droits" ? r === "principal" && droits.actif : r !== "visiteur"; }
+function refus() { toast(`👁 Accès visiteur : vous pouvez consulter et signaler un problème. Pour valider l'avancement, demandez l'accès au conducteur principal (menu › 👥 Équipe).`, null, 6000); return false; }
+function filtrerDroits(s) {
+  if (!droits.actif || s.__be) return s;
+  if (roleDe(s.__par || (s.utilisateur && s.utilisateur.email)) !== "visiteur") return s;
+  return { ...s, av: {}, liv: {}, stamps: Object.fromEntries(Object.entries(s.stamps || {}).filter(([k]) => !/^(av|liv):/.test(k))), planning: null, planningTs: 0,
+    notes: (s.notes || []).filter(n => !n.demande), journal: (s.journal || []).filter(j => j.t === "probleme") };
+}
+function majRoleUI() { const r = monRole(); document.body.classList.toggle("visiteur", r === "visiteur");
+  $("mPartager").classList.toggle("cache", !affaireCourante); $("mEquipe").classList.toggle("cache", !affaireCourante); }
+async function chargerDroits() { droits = (await DB.get("donnees", "__droits:" + cle()).catch(() => null)) || { actif: false, roles: {}, vid: "", maj: "" }; majRoleUI(); }
+let adminsProjet = null;
+async function estAdminProjet(email) {
+  if (!email) return false;
+  if (adminsProjet === null) { try { adminsProjet = liste(await tc(`/projects/${encodeURIComponent(affaireCourante.projectId)}/users`)).filter(u => /admin/i.test(String(u.role || u.type || ""))).map(u => String(u.email || "").toLowerCase()); } catch (e) { adminsProjet = []; } }
+  return adminsProjet.includes(String(email).toLowerCase());
+}
+// un nouveau droits.json n'est retenu que s'il vient d'un principal déjà connu, d'un administrateur du projet, ou de l'extension BE (premier dépôt)
+async function lireDroits(items) {
+  const it = items.find(x => x.nom === "droits.json"); if (!it || (droits.vid && droits.vid === it.vid)) return;
+  let d; try { d = JSON.parse(await (await telechargerTC(it.id)).text()); } catch (e) { return; }
+  if (!d || d.format !== "bcmn-droits" || typeof d.roles !== "object") return;
+  const signataire = String(it.par || (d.par && d.par.email) || "").toLowerCase();
+  const ok = !droits.actif ? (d.source === "extension" || await estAdminProjet(signataire) || (droits.roles[signataire] === "principal"))
+    : (droits.roles[signataire] === "principal" || await estAdminProjet(signataire) || (d.source === "extension" && !it.par));
+  if (!ok) { console.warn("droits.json refusé (signataire " + signataire + ")"); droits.vid = it.vid; return; }
+  const roles = {}; for (const [e, r] of Object.entries(d.roles)) if (!CLE_INTERDITE(e) && /@/.test(e) && (r === "valideur" || r === "principal")) roles[e.toLowerCase().slice(0, 120)] = r;
+  const avant = monRole(); droits = { actif: true, roles, vid: it.vid, maj: String(d.maj || "") };
+  await DB.put("donnees", droits, "__droits:" + cle()); majRoleUI();
+  if (monRole() !== avant) toast(`${DROIT_ICONES[monRole()]} Vos droits sur l'affaire : ${LIB_ROLE[monRole()]}`, null, 5000);
+}
+async function ecrireDroits(roles) {
+  const D = await dossiersSuivi(), d = { format: "bcmn-droits", version: 1, maj: new Date().toISOString(), par: { email: moiEmail(), nom: nomAuteur() }, source: "telephone", roles };
+  await deposerTC(D.saisies, "droits.json", new Blob([JSON.stringify(d, null, 1)], { type: "application/json" }));
+  droits = { actif: true, roles, vid: "", maj: d.maj }; await DB.put("donnees", droits, "__droits:" + cle()); majRoleUI();
+}
+// 👥 Équipe : toutes les personnes connectées à l'affaire, un appui pour changer le droit
+function ouvrirEquipe() {
+  const pers = new Map(Object.entries(etatSync.personnes || {}));
+  for (const e of Object.keys(droits.roles)) if (!pers.has(e)) pers.set(e, { nom: "", maj: "" });
+  if (moiEmail() && !pers.has(moiEmail())) pers.set(moiEmail(), { nom: nomAuteur(), maj: "" });
+  const gere = peut("droits"), l = [...pers].sort((a, b) => ({ principal: 0, valideur: 1, visiteur: 2 }[roleDe(a[0])] - { principal: 0, valideur: 1, visiteur: 2 }[roleDe(b[0])]) || String(a[1].nom || a[0]).localeCompare(String(b[1].nom || b[0])));
+  $("dlgBoite").innerHTML = `<h2>👥 Équipe de l'affaire</h2>
+    <p class="aide">${!droits.actif ? "Droits pas encore distribués : tout le monde peut saisir. Le BE active les droits depuis l'extension Trimble Connect (il désigne le conducteur principal)." : gere ? "Touchez 👁 Visiteur (voir + signaler), ✅ Valideur (saisir l'avancement) ou ⭐ Principal (donne aussi les droits)." : `Votre accès : <b>${DROIT_ICONES[monRole()]} ${LIB_ROLE[monRole()]}</b>. Seul le conducteur principal ou le BE change les droits.`}</p>
+    <div class="liste">${l.map(([e, x], i) => `<div class="ligne"><span class="t"><b>${esc(x.nom || e.split("@")[0])}${e === moiEmail() ? " (moi)" : ""}</b><small>${esc(e)}</small></span>
+      ${gere ? `<div class="roles">${Object.keys(DROIT_ICONES).map(r => `<button data-i="${i}" data-r="${r}" class="${roleDe(e) === r ? "on" : ""}" aria-label="${LIB_ROLE[r]}">${DROIT_ICONES[r]}</button>`).join("")}</div>` : `<span style="font-size:20px" title="${LIB_ROLE[roleDe(e)]}">${DROIT_ICONES[roleDe(e)]}</span>`}</div>`).join("") || '<div class="vide">Personne pour l\'instant : partagez le QR de l\'affaire.</div>'}</div>
+    <div class="actions"><button class="btn" id="dAnnuler">Fermer</button><button class="btn prim" id="eqQr">📲 Partager l'affaire</button></div>`;
+  $("dlg").style.display = "flex"; $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; }; $("eqQr").onclick = partagerAffaire;
+  $("dlgBoite").querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { const e = l[+b.dataset.i][0], r = b.dataset.r, roles = { ...droits.roles };
+    if (r === "visiteur") delete roles[e]; else roles[e] = r;
+    if (!Object.values(roles).includes("principal")) { toast("Il faut au moins un principal sur l'affaire"); return; }
+    if (e === moiEmail() && r !== "principal" && !confirm("Vous retirer le droit principal ? Vous ne pourrez plus changer les droits.")) return;
+    try { await ecrireDroits(roles); toast(`${DROIT_ICONES[r]} ${esc(l[+b.dataset.i][1].nom || e)} : ${LIB_ROLE[r]}`); ouvrirEquipe(); } catch (err) { toast("Droits non enregistrés (réseau ?) : réessayez"); } });
+}
+// 📲 QR de l'affaire en grand : le collègue flashe directement l'écran
+function lienAffaire() { const a = affaireCourante; const q = new URLSearchParams({ projet: a.projectId, region: a.region || "europe", nom: a.nom || affaire() }); return location.origin + location.pathname + "?" + q.toString(); }
+function partagerAffaire() {
+  if (!affaireCourante) { toast("Maquette non rattachée à un projet Trimble Connect"); return; }
+  const url = lienAffaire(); let qr = "";
+  try { const q = qrcode(0, "M"); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { qr = '<p class="aide">QR indisponible hors ligne : envoyez le lien.</p>'; }
+  $("dlgBoite").innerHTML = `<h2>📲 ${esc(affaireCourante.nom || affaire())}</h2><p class="aide">Faites flasher cet écran avec l'appareil photo du collègue : l'application s'installe et ouvre l'affaire. Accès 👁 visiteur jusqu'à ce que le principal lui donne un droit.</p>
+    <div id="qrGrand">${qr}</div>
+    <div class="actions"><button class="btn" id="dAnnuler">Fermer</button><button class="btn prim" id="qrEnvoyer">Envoyer le lien</button></div>`;
+  $("dlg").style.display = "flex"; $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
+  $("qrEnvoyer").onclick = async () => { const t = `BCMN Chantier — ${affaireCourante.nom || affaire()} : ouvrez ce lien pour suivre l'affaire sur votre téléphone`;
+    if (navigator.share) { try { await navigator.share({ title: "BCMN Chantier", text: t, url }); } catch (e) {} } else window.open(`https://wa.me/?text=${encodeURIComponent(t + "\n" + url)}`, "_blank"); };
+}
+$("mPartager").onclick = () => { $("menu").style.display = "none"; partagerAffaire(); };
+$("mEquipe").onclick = () => { $("menu").style.display = "none"; ouvrirEquipe(); };
 async function fusionnerSources(sources) {
   // sources : [{ av, liv, stamps, notes, notesSuppr, planning, planningTs, journal, utilisateur, __be }]
   let nouveautes = [];
@@ -1754,13 +1874,15 @@ async function synchroniser(silencieux) {
       for (const it of items.filter(x => /^saisies_.*\.json$/i.test(x.nom))) {
         let c = cache.fichiers[it.nom];
         if (!c || c.vid !== it.vid || !it.vid) { try { const d = JSON.parse(await (await telechargerTC(it.id)).text()); if (d && d.format === "bcmn-sync" && typeof d === "object") { c = { vid: it.vid, data: d }; cache.fichiers[it.nom] = c; } } catch (e) { console.warn("fichier illisible", it.nom, e); } }
-        if (c) { sources.push({ ...recaler(c.data, it), __be: /_ext\.json$/i.test(it.nom) });
+        if (c) { sources.push({ ...recaler(c.data, it), __be: /_ext\.json$/i.test(it.nom), __par: it.par || "" });
+          { const u = c.data.utilisateur || {}, em = String(it.par || u.email || "").toLowerCase(); if (em && !/_ext\.json$/i.test(it.nom)) { etatSync.personnes = etatSync.personnes || {}; const old = etatSync.personnes[em]; if (!old || String(c.data.maj) > String(old.maj)) etatSync.personnes[em] = { nom: u.nom || (old && old.nom) || "", maj: String(c.data.maj || "") }; } }
           if (it.nom === monFichier() && it.mod && c.data.maj && Math.abs(Date.parse(c.data.maj) - Date.parse(it.mod)) > 300000 && !etatSync.alerteHeure) { etatSync.alerteHeure = true; toast("⚠ L'heure de ce téléphone est décalée : réglez la date et l'heure automatiques pour que vos saisies soient bien classées", null, 8000); } }
       }
       // écart de l'horloge de ce téléphone : heure écrite dans son propre fichier comparée à l'heure du serveur au dépôt
       { const mien = items.find(x => x.nom === monFichier()), dm = mien && cache.fichiers[mien.nom];
         if (mien && mien.mod && dm && dm.vid === mien.vid && dm.data && dm.data.maj) { const dec = Date.parse(dm.data.maj) - Date.parse(mien.mod), v = Math.abs(dec) > 120000 ? dec : 0; if (Math.abs(v - decalageLocal) > 120000) nouveauDecalage(v); } }
       if (cle() !== cleAffaire) throw new Error("affaire changée pendant la synchronisation");
+      await lireDroits(items);
       const nouv = await fusionner(sources);
       // 1) mes saisies d'abord : une photo refusée ne doit pas bloquer les statuts
       const envoiTs = hMax, etat = etatLocal(); await deposerTC(dossier, monFichier(), new Blob([JSON.stringify(etat)], { type: "application/json" })); etatSync.envoyeTs = envoiTs;
@@ -1776,7 +1898,9 @@ async function synchroniser(silencieux) {
       // 3) photos des autres : 3 en parallèle, 30 par passage, puis on relance tant qu'il en reste
       const aRecevoir = notes.filter(n => n.aPhoto && !n.photo && n.photoNom && itemsPh.some(x => x.nom === n.photoNom));
       for (let i = 0; i < Math.min(30, aRecevoir.length); i += 3) await Promise.all(aRecevoir.slice(i, i + 3).map(async n => { try { n.photo = await telechargerTC(itemsPh.find(x => x.nom === n.photoNom).id); await DB.put("notes", n); } catch (e) {} }));
-      // 4) messages envoyés et discussions WhatsApp importées : rangés dans le projet
+      // 4) planning déposé du PC dans Chantier suivi › Planning (le plus récent)
+      try { await planningDepuisTC(D); } catch (e) { console.warn("planning", e); }
+      // 5) messages envoyés et discussions WhatsApp importées : rangés dans le projet
       try { echecs += await envoyerArchives(D); } catch (e) { console.warn("archives", e); echecs++; }
       if (aRecevoir.length > 30 || echecs) syncPlusTard(echecs ? 60000 : 3000);
       if (echecs) etatSync.attente = echecs + " photo(s) en attente d'envoi"; else etatSync.attente = "";
@@ -1962,20 +2086,44 @@ function majAvancement() {
 }
 
 // ===================================================================== livraison
-let filtreLiv = "tous";
+let filtreLiv = "tous", vueLiv = (() => { try { return localStorage.getItem("bcmn-vueliv") || "phase"; } catch (e) { return "phase"; } })(); const phasesOuvertes = new Set();
+const libPhase = p => p ? "Phase " + p : "Sans phase";
+// livraisons regroupées par phase (vue principale) : colis reçus / total, tonnage, dernière réception
+function livParPhase(A) {
+  const g = new Map(); for (const a of A) { const p = a.phase || ""; if (!g.has(p)) g.set(p, []); g.get(p).push(a); }
+  return [...g].sort((x, y) => (x[0] === "") - (y[0] === "") || trin(x[0], y[0])).map(([phase, colis]) => { const r = colis.filter(recu);
+    return { phase, colis, recus: r.length, kg: colis.reduce((t, a) => t + a.kg, 0), kgRecu: r.reduce((t, a) => t + a.kg, 0), derniere: r.map(a => liv["G:" + a.guid].date).sort().pop() || "" }; });
+}
+const ligneColis = (a, i) => `<div class="ligne"><button class="coche ${recu(a) ? "on" : ""}" data-c="${i}" aria-pressed="${recu(a)}" aria-label="${recu(a) ? "Reçu — toucher pour dépointer" : "À recevoir — toucher pour pointer reçu"}">${recu(a) ? "✓" : ""}</button>
+     <button class="t" data-v="${i}" style="text-align:left"><b>${esc(a.rep)}${a.nb > 1 ? ` <span class="badge">${a.n}/${a.nb}</span>` : ""}</b><small>${a.parts.length} pc · ${fmtKg(a.kg, a.kgEst)}${recu(a) ? " · reçu le " + esc(String(liv["G:" + a.guid].date).split("-").reverse().join("/")) : ""}${a.phase && vueLiv !== "phase" ? " · phase " + esc(a.phase) : ""}</small></button></div>`;
 function majLivraison() {
   const A = [...assemblages.values()].sort((a, b) => trin(a.rep, b.rep) || a.n - b.n), r = A.filter(recu);
   const tot = A.reduce((s, a) => s + a.kg, 0) || 1, tr = r.reduce((s, a) => s + a.kg, 0);
   $("kRecus").innerHTML = `${r.length}<em>/ ${A.length}</em>`; $("kTRecu").innerHTML = `${nf(tr / 1000, 1)}<em>/ ${nf(tot / 1000, 1)} t</em>`;
   $("jLiv").style.width = (tr / tot * 100) + "%";
-  const q = $("qLiv").value.trim().toUpperCase();
-  const l = A.filter(a => (filtreLiv === "tous" || (filtreLiv === "recus") === recu(a)) && (!q || a.rep.toUpperCase().includes(q)));
-  $("lLiv").innerHTML = l.length ? l.slice(0, 300).map((a, i) => `<div class="ligne"><button class="coche ${recu(a) ? "on" : ""}" data-c="${i}" aria-pressed="${recu(a)}" aria-label="${recu(a) ? "Reçu — toucher pour dépointer" : "À recevoir — toucher pour pointer reçu"}">${recu(a) ? "✓" : ""}</button>
-     <button class="t" data-v="${i}" style="text-align:left"><b>${esc(a.rep)}${a.nb > 1 ? ` <span class="badge">${a.n}/${a.nb}</span>` : ""}</b><small>${a.parts.length} pc · ${fmtKg(a.kg, a.kgEst)}${recu(a) ? " · reçu le " + esc(liv["G:" + a.guid].date) : ""}${a.phase ? " · phase " + esc(a.phase) : ""}</small></button><span class="fl">›</span></div>`).join("")
-    + (l.length > 300 ? `<div class="aide">${l.length - 300} autres — affinez le filtre.</div>` : "") : `<div class="vide">Rien à afficher.</div>`;
-  $("lLiv").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const a = l[+b.dataset.c]; poserLivraison([a], !recu(a)); });
-  $("lLiv").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { const a = l[+b.dataset.v]; selectionner(a.parts.slice().sort((x, y) => y.kg - x.kg)[0], true); });
+  document.querySelectorAll("#vLiv button").forEach(b => b.classList.toggle("on", b.dataset.v === vueLiv));
+  const q = $("qLiv").value.trim().toUpperCase(), garde = a => (filtreLiv === "tous" || (filtreLiv === "recus") === recu(a)) && (!q || a.rep.toUpperCase().includes(q));
+  const plat = [];   // colis affichés (index des boutons)
+  if (vueLiv === "phase") {
+    const P = livParPhase(A).map(p => ({ ...p, vus: p.colis.filter(garde) })).filter(p => p.vus.length);
+    $("lLiv").innerHTML = P.length ? P.map((p, k) => { const tout = p.recus === p.colis.length, ouvert = phasesOuvertes.has(p.phase) || !!q;
+      return `<div class="ligne"><button class="coche ${tout ? "on" : p.recus ? "partiel" : ""}" data-pc="${k}" aria-label="${tout ? "Phase reçue — toucher pour dépointer" : "Pointer toute la phase reçue"}">${tout ? "✓" : p.recus ? "½" : ""}</button>
+        <button class="t" data-pd="${k}" style="text-align:left"><b>${esc(libPhase(p.phase))}</b><small>${p.recus}/${p.colis.length} colis · ${nf(p.kgRecu / 1000, 1)}/${nf(p.kg / 1000, 1)} t${p.derniere ? " · dernière réception " + esc(p.derniere.split("-").reverse().join("/")) : ""}</small><div class="jmini"><i style="width:${p.kg ? p.kgRecu / p.kg * 100 : 0}%"></i></div></button>
+        <button class="depli" data-pd="${k}" aria-label="${ouvert ? "Replier" : "Voir les colis"}">${ouvert ? "▴" : "▾"}</button></div>` +
+        (ouvert ? `<div class="sousliv">${p.vus.slice(0, 300).map(a => ligneColis(a, plat.push(a) - 1)).join("")}${p.vus.length > 300 ? `<div class="aide">${p.vus.length - 300} autres — affinez le filtre.</div>` : ""}</div>` : ""); }).join("")
+      : `<div class="vide">Rien à afficher.</div>`;
+    $("lLiv").querySelectorAll("[data-pd]").forEach(b => b.onclick = () => { const p = P[+b.dataset.pd]; if (phasesOuvertes.has(p.phase)) phasesOuvertes.delete(p.phase); else phasesOuvertes.add(p.phase); majLivraison(); });
+    $("lLiv").querySelectorAll("[data-pc]").forEach(b => b.onclick = () => { const p = P[+b.dataset.pc];
+      if (p.recus === p.colis.length) { if (confirm(`Dépointer les ${p.colis.length} colis de la ${libPhase(p.phase).toLowerCase()} ?`)) poserLivraison(p.colis, false, libPhase(p.phase)); }
+      else poserLivraison(p.colis.filter(a => !recu(a)), true, libPhase(p.phase)); });
+  } else {
+    const l = A.filter(garde);
+    $("lLiv").innerHTML = l.length ? l.slice(0, 300).map(a => ligneColis(a, plat.push(a) - 1)).join("") + (l.length > 300 ? `<div class="aide">${l.length - 300} autres — affinez le filtre.</div>` : "") : `<div class="vide">Rien à afficher.</div>`;
+  }
+  $("lLiv").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const a = plat[+b.dataset.c]; poserLivraison([a], !recu(a)); });
+  $("lLiv").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { const a = plat[+b.dataset.v]; selectionner(a.parts.slice().sort((x, y) => y.kg - x.kg)[0], true); });
 }
+document.querySelectorAll("#vLiv button").forEach(b => b.onclick = () => { vueLiv = b.dataset.v; try { localStorage.setItem("bcmn-vueliv", vueLiv); } catch (e) {} majLivraison(); });
 $("qLiv").oninput = majLivraison;
 document.querySelectorAll("#fLiv .puce").forEach(b => b.onclick = () => { filtreLiv = b.dataset.f; document.querySelectorAll("#fLiv .puce").forEach(x => x.classList.toggle("on", x === b)); majLivraison(); });
 $("btnPointage").onclick = () => lancerRapide({ type: "livraison" });
@@ -2026,7 +2174,7 @@ $("exAv").onclick = () => {
   if (!l.length) return toast("Aucun statut saisi pour cette maquette.");
   telecharger(new Blob([csv([["repère", "guid", "statut", "date"], ...l])], { type: "text/csv;charset=utf-8" }), `Avancement_${base()}_${aujourdhui()}.csv`);
 };
-$("imAv").onchange = async ev => {
+$("imAv").onchange = async ev => { if (!peut("avancement")) { ev.target.value = ""; return refus(); }
   const f = ev.target.files[0]; if (!f) return; const buf = await f.arrayBuffer(); let txt;
   try { txt = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) { txt = new TextDecoder("windows-1252").decode(buf); }   // CSV réenregistré par Excel
   const lignes = txt.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/), sep = [";", "\t", ","].map(x => [x, (lignes[0] || "").split(x).length]).sort((a, b) => b[1] - a[1])[0][0];
@@ -2211,7 +2359,7 @@ addEventListener("popstate", () => {
   else { history.back(); return; }
   history.pushState({ bcmn: 1 }, "");
 });
-window.__chantierWa = { analyserWhatsApp, resumeWhatsApp, importerWhatsApp, planningDepuisLignes, lireXlsx, archiverMessage, envoyerArchives };
+window.__chantierWa = { get droits() { return droits; }, monRole, peut, ouvrirEquipe, partagerAffaire, lienAffaire, planningDepuisTC, get planning() { return planning; }, analyserWhatsApp, resumeWhatsApp, importerWhatsApp, planningDepuisLignes, lireXlsx, archiverMessage, envoyerArchives };
 window.__chantier = { seConnecter: () => seConnecter(), get decalage() { return decalageLocal; }, get hMax() { return hMax; }, majMaquette: () => { if (affaireCourante) { const a = { ...affaireCourante, forcer: true, ifcVid: "", ifcId: "" }; ouvrirAffaire(a); } }, synchroniser, get affaire() { return affaireCourante; }, get etatSync() { return etatSync; }, get notes() { return notes; }, get stamps() { return stamps; }, ouvrirAffaire, setAv: o => { av = o; sauver(); peindre(); }, setLiv: o => { liv = o; sauver(); peindre(); }, setPlanning: p => { planning = p; sauver(); }, analysePlanning: () => analysePlanning(), bilanTexte: () => bilanTexte(), bilan: () => prevenir("bilan", bilanTexte()), get journal() { return journal; }, get annuaire() { return annuaire; }, dansZone, n: 0, get elements() { return elements; }, get assemblages() { return assemblages; }, toucher, selectionner, camera, controles, get av() { return av; }, get liv() { return liv; }, rendre, cadrer, vueType };
 (async () => {
   try { tid = await DB.get("donnees", "__tid").catch(() => null); } catch (e) {}

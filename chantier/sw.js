@@ -1,5 +1,5 @@
 // BCMN Chantier — service worker : l'application fonctionne sans réseau une fois ouverte une première fois.
-const VERSION = "bcmn-chantier-v6";
+const VERSION = "bcmn-chantier-v7";
 const COEUR = ["./", "./index.html", "./manifest.webmanifest", "./icone-192.png", "./icone-512.png", "./icone-masquable-512.png",
   "./apple-touch-icon.png", "./favicon.png", "./demo_chantier.ifc", "../logo-bcmn.png"];
 const CDN = [
@@ -7,7 +7,8 @@ const CDN = [
   "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js",
   "https://cdn.jsdelivr.net/npm/web-ifc@0.0.81/web-ifc-api.js",
   "https://cdn.jsdelivr.net/npm/web-ifc@0.0.81/web-ifc.wasm",
-  "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"
+  "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+  "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"
 ];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(async c => {
