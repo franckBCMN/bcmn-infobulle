@@ -465,7 +465,7 @@
   </div>
   <div id="qrProjet"></div>
   <div id="syncRes"></div>
-  <div class="resume">Le QR projet s'imprime en affiche A4 (base vie, bungalow, dossier de plans). En le flashant, n'importe quel téléphone installe BCMN Chantier, ouvre l'affaire et, après connexion Trimble, télécharge la maquette. Tout le suivi est rangé dans le dossier <b>Chantier suivi</b> du projet : déposez-y les <b>IFC du montage</b> (la plus récente est proposée au chantier, le QR ne change jamais) ; les sous-dossiers <b>Planning</b> (déposez-y le Gantt Excel : repris par tous les téléphones), <b>Saisies</b>, <b>Photos</b>, <b>Messages</b> (mails et WhatsApp envoyés depuis l'appli) et <b>WhatsApp</b> (discussions du groupe importées, avec résumé) se remplissent tout seuls. <b>Sauvegarde Windows</b> recopie l'affaire dans un dossier du PC (seuls les fichiers nouveaux ou modifiés à chaque fois).</div>
+  <div class="resume">Le QR projet s'imprime en affiche A4 (base vie, bungalow, dossier de plans). En le flashant, n'importe quel téléphone installe BCMN Chantier, ouvre l'affaire et, après connexion Trimble, télécharge la maquette. Tout le suivi est rangé dans le dossier <b>Chantier suivi</b> du projet : déposez-y les <b>IFC du montage</b> (la plus récente est proposée au chantier, le QR ne change jamais) ; les sous-dossiers <b>En cours d'étude</b> (IFC d'étude publiée depuis Tekla : consultable au chantier dans un onglet à part, sans saisie), <b>Planning</b> (déposez-y le Gantt Excel : repris par tous les téléphones), <b>Saisies</b>, <b>Photos</b>, <b>Messages</b> (mails et WhatsApp envoyés depuis l'appli) et <b>WhatsApp</b> (discussions du groupe importées, avec résumé) se remplissent tout seuls. <b>Sauvegarde Windows</b> recopie l'affaire dans un dossier du PC (seuls les fichiers nouveaux ou modifiés à chaque fois).</div>
   <h3>📇 Intervenants à prévenir (mail / WhatsApp)</h3>
   <div class="ligne">
     <button class="btn sec petit" id="btnInterv">Lire l'équipe du projet</button>
@@ -496,7 +496,7 @@
   <div class="resume">Le fichier IFC est lu dans votre navigateur : il n'est envoyé sur aucun serveur.</div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.2</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.3</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -2280,7 +2280,7 @@ async function apiTC(chemin, opts = {}){
 const listeTC = d => Array.isArray(d) ? d : (d && (d.items || d.data || d.contents)) || [];
 const itemTC = x => ({ id: x.id, nom: x.name || x.nm || "", type: String(x.type || x.tp || "").toUpperCase(), vid: x.versionId || x.vid || "", mod: x.modifiedOn || x.modifiedAt || "", taille: +(x.size || x.sz || 0), par: String((x.modifiedBy && (x.modifiedBy.email || x.modifiedBy.mail)) || "").toLowerCase() });
 // dossier « Chantier suivi » et ses sous-dossiers (créés au besoin) — même rangement que BCMN Chantier
-const SUIVI_BE = "Chantier suivi", SOUS_BE = { saisies: "Saisies", photos: "Photos", messages: "Messages", whatsapp: "WhatsApp", planning: "Planning" };
+const SUIVI_BE = "Chantier suivi", SOUS_BE = { saisies: "Saisies", photos: "Photos", messages: "Messages", whatsapp: "WhatsApp", planning: "Planning", etude: "En cours d'étude" };
 async function dossiersSuiviBE(creer){
   const p = await projetCourant(), pr = await apiTC(`/projects/${encodeURIComponent(p.id)}`), racine = pr.rootId || pr.rootFolderId;
   const sous = async (parent, nom, items) => { let d = (items || listeTC(await apiTC(`/folders/${encodeURIComponent(parent)}/items`)).map(itemTC)).find(x => x.type === "FOLDER" && x.nom === nom);
@@ -2359,6 +2359,7 @@ async function synchroChantier(){
       const D = await dossiersSuiviBE(false);
       if (!D || !D.saisies) { z.innerHTML = '<div class="info">Aucune saisie de chantier pour l\'instant (dossier « Chantier suivi › Saisies » absent du projet : générez le QR projet).</div>'; return; }
       syncDossier = D.saisies;
+      try { syncEtudes = D.etude ? listeTC(await apiTC(`/folders/${encodeURIComponent(D.etude)}/items`)).map(itemTC).filter(x => x.type !== "FOLDER" && /\.ifc$/i.test(x.nom)).sort((a, b) => String(b.mod).localeCompare(String(a.mod))) : []; } catch(e){ syncEtudes = []; }
       try { syncFichiersPlanning = D.planning ? listeTC(await apiTC(`/folders/${encodeURIComponent(D.planning)}/items`)).map(itemTC).filter(x => x.type !== "FOLDER" && /\.(xlsx|csv|txt)$/i.test(x.nom) && !/^~\$/.test(x.nom)).sort((a, b) => String(b.mod).localeCompare(String(a.mod))) : []; } catch(e){ syncFichiersPlanning = []; }
       const tousItems = listeTC(await apiTC(`/folders/${encodeURIComponent(D.saisies)}/items`)).map(itemTC), di = tousItems.find(x => x.nom === "droits.json");
       syncDroits = { actif: true, fichier: false, roles: {} };   // bridé par défaut : personne ne valide sans droit donné par le BE
@@ -2389,6 +2390,12 @@ async function synchroChantier(){
     afficherSyncNotes(sources.length, n);
     if (typeof afficherAvancement === "function") await afficherAvancement();
   } catch(e){ console.warn(e); z.innerHTML = `<div class="info">Synchronisation impossible : ${esc(e.message || e)}<br>Vérifiez que l'extension a l'autorisation d'utiliser votre accès Trimble Connect.</div>`; }
+}
+let syncEtudes = [];
+function blocEtudeBE(){
+  const f = syncEtudes[0], d = x => { const t = Date.parse(x); return isNaN(t) ? "" : new Date(t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }); };
+  return `<div style="border:1px solid #e5e7eb;border-left:4px solid #E07B1A;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px"><b>🛠 Maquette en cours d'étude</b><br>` +
+    (f ? `Visible sur les téléphones (onglet « En étude », consultation seule) : <b>${esc(f.nom)}</b>${f.mod ? " publiée le " + d(f.mod) : ""}.` : `Aucune : pour montrer l'avancée de l'étude au chantier, publiez l'IFC depuis Tekla 2026 (Fichier › Exporter › IFC › publier dans Trimble Connect) vers <b>Chantier suivi › En cours d'étude</b>. Le chantier garde l'exécution par défaut.`) + `</div>`;
 }
 let syncPlanning = null, syncFichiersPlanning = [], syncLivraison = null, syncDroits = { actif: true, fichier: false, roles: {} }, syncPersonnes = {};
 // 👥 équipe du chantier : 👁 visiteur (voir + signaler) · ✅ valideur (saisit l'avancement) · ⭐ principal (donne aussi les droits)
@@ -2435,7 +2442,7 @@ function blocPlanningBE(){
 }
 function afficherSyncNotes(nbSources, nbStatuts){
   const z = $("syncRes");
-  z.innerHTML = blocEquipeBE() + blocPlanningBE() + blocLivraisonBE() + `<div class="info">${nbSources} téléphone(s) · ${nbStatuts} statut(s) mis à jour · ${syncNotes.filter(x => x.ouvert).length} point(s) ouvert(s)</div>` +
+  z.innerHTML = blocEquipeBE() + blocEtudeBE() + blocPlanningBE() + blocLivraisonBE() + `<div class="info">${nbSources} téléphone(s) · ${nbStatuts} statut(s) mis à jour · ${syncNotes.filter(x => x.ouvert).length} point(s) ouvert(s)</div>` +
     (syncNotes.length ? syncNotes.map((x, i) => `<div style="border:1px solid #e5e7eb;border-left:4px solid ${x.ouvert ? (x.demande ? "#0778C8" : "#D9473A") : "#2E9E44"};border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px">
       <b>${x.demande ? "✉ " + esc(x.num || "Demande") + (x.urgent ? " · URGENT" : "") : "⚠ Problème"} · ${esc((Array.isArray(x.reps) ? x.reps : [x.rep]).slice(0, 8).join(", "))}</b> ${x.ouvert ? "" : "<span style='color:#2E9E44'>(clos)</span>"}${x.aPhoto ? " 📷" : ""}<br>
       ${esc(x.texte)}<br><span style="color:#6B7280">${esc(x.auteur || "")} · ${esc(String(x.date || "").slice(0, 16).replace("T", " "))}</span>

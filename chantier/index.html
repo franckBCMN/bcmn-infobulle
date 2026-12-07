@@ -147,6 +147,16 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris
 body.visiteur .statuts button,body.visiteur #btnPointage,body.visiteur #fDem,body.visiteur #lLiv .coche,body.visiteur #btnPlanning{opacity:.4}
 .roles{display:flex;border:1.5px solid var(--trait);border-radius:10px;overflow:hidden;flex:none}.roles button{min-width:44px;min-height:44px;font-size:18px;background:#fff}.roles button.on{background:var(--bleu)}
 #qrGrand{display:grid;place-items:center;background:#fff;padding:12px;border-radius:12px}#qrGrand img,#qrGrand svg{width:min(76vw,320px);height:auto}
+#barreSource{display:flex;position:fixed;left:10px;right:10px;top:calc(var(--sat) + 60px);z-index:25;border-radius:12px;overflow:hidden;border:2px solid var(--bleu);background:#fff;box-shadow:0 2px 8px rgba(20,36,59,.15)}
+body.sourceOn #puces{top:calc(var(--sat) + 110px)}body.sourceOn #legende{top:calc(var(--sat) + 152px)}body.sourceOn #bandeauSync{top:calc(var(--sat) + 154px)}
+body.etude #legende{top:calc(var(--sat) + 196px)}
+#barreSource button{flex:1;min-height:42px;font-weight:800;font-size:15px;color:var(--bleu);background:#fff}
+#barreSource button.on[data-src=exe]{background:var(--vert);color:#fff}#barreSource button.on[data-src=etude]{background:#E07B1A;color:#fff}
+#barreSource button[data-src=etude] small{font-weight:600}
+body.etude #barreSource{border-color:#E07B1A}
+#bandeauEtude{position:fixed;left:10px;right:10px;top:calc(var(--sat) + 152px);z-index:24;display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:10px;background:repeating-linear-gradient(-45deg,#FFF1E0,#FFF1E0 12px,#FFE2BF 12px,#FFE2BF 24px);border:2px solid #E07B1A;color:#7A3A00;font-size:12.5px;line-height:1.25}#bandeauEtude span{flex:1}#bandeauEtude.cache{display:none}
+#bandeauEtude button{margin-left:6px;padding:4px 10px;min-height:32px;border-radius:8px;background:#E07B1A;color:#fff;font-weight:700}
+body.etude #barre{background:#B4580C}
 .ligne .coche.partiel{background:#F2A33A;border-color:#F2A33A}
 .jmini{height:6px;background:#E6EBF1;border-radius:3px;margin-top:5px;overflow:hidden}.jmini i{display:block;height:100%;background:var(--vert)}
 .sousliv{margin:0 0 6px 20px;border-left:2px solid var(--trait);padding-left:8px}
@@ -260,6 +270,8 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <button class="puce" data-col="neutre">Neutre</button>
   <button class="puce alerte cache" id="btnToutAfficher">✕ Tout afficher</button>
 </div>
+<div id="barreSource" class="cache" role="tablist" aria-label="Maquette affichée"><button data-src="exe" class="on" role="tab">✅ Exécution</button><button data-src="etude" role="tab">🛠 En étude</button></div>
+<div id="bandeauEtude" class="cache"><span><b>🛠 EN ÉTUDE — non validée, ne pas monter</b><br><small id="etudeInfo"></small></span><button id="etudeLegende">Écarts</button></div>
 <button id="bandeauSync" class="cache"></button>
 <div id="legende"></div>
 <div id="vues">
@@ -381,7 +393,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     <div><b>Échanges</b>CSV et rapport pour le BE</div>
   </div>
   <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
-  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.2</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.3</div>
 </section>
 
 <div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
@@ -396,7 +408,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <button id="mEquipe" class="cache">👥 Équipe et droits</button>
   <button id="mTrimble">🔗 Trimble Connect</button>
   <button id="mAide">❓ Mode d'emploi</button>
-  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.2</div>
+  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.3</div>
 </div></div>
 
 <div id="dlg"><div class="boite" id="dlgBoite"></div></div>
@@ -468,6 +480,7 @@ const DB = (() => { let p = null; const ouvrir = () => p || (p = new Promise((ok
     all: st => tx(st, "readonly", s => s.getAll()), cles: st => tx(st, "readonly", s => s.getAllKeys()), parModele: m => tx("notes", "readonly", s => s.index("modele").getAll(m)) };
 })();
 async function sauver() {
+  if (modeEtude) return;
   try {
     horodater();
     try { localStorage.setItem("bcmn-secours:" + cle(), JSON.stringify({ t: Date.now(), av, liv, stamps, dernier })); } catch (e) {}   // écrit tout de suite (rechargement brutal)
@@ -758,6 +771,9 @@ async function chargerModele(nom, buffer, garder = true) {
     const sansPoids = elements.filter(e => e.kgEst).length, sansNuance = elements.filter(e => e.nuanceDef).length;
     toast(`${elements.length} pièces · ${assemblages.size} repères` + (sansPoids ? ` · ${sansPoids} poids estimés ≈` : "") + (sansNuance ? ` · ${sansNuance} sans nuance` : ""), null, 4200);
     await chargerDroits();
+    if (affaireCourante && !etudesDispo.length) { try { etudesDispo = JSON.parse(localStorage.getItem("bcmn-etudes:" + affaireCourante.projectId) || "[]"); } catch (e) {} }
+    if (!affaireCourante) { etudesDispo = []; modeEtude = false; }
+    majSourceUI();
     window.__chantier.n = elements.length; Object.assign(window.__chantier, window.__chantierWa || {});
     if (partageEnAttente) { const f = partageEnAttente; partageEnAttente = null; setTimeout(() => importerWhatsApp(f), 800); }
     return true;
@@ -779,6 +795,7 @@ const notesDe = e => notes.filter(n => n.guid === e.guid || (n.guids && n.guids.
 function pbDe(e) { let leve = false, dem = false; for (const n of notes) if ((n.probleme || n.demande) && (n.guid === e.guid || (n.guids && n.guids.includes(e.guid)))) { if (n.ouvert) { if (n.probleme) return "ouvert"; dem = true; } else leve = true; } return dem ? "demande" : leve ? "leve" : ""; }
 let clesProfil = new Map(), clesPhase = new Map();
 function couleurDe(e) {
+  if (colorMode === "ecart" && modeEtude) return e.ecart === "nouveau" ? new THREE.Color("#0778C8") : e.ecart === "modifie" ? new THREE.Color("#E07B1A") : new THREE.Color("#C9CFD6");
   if (colorMode === "statut") { const s = statutDe(e); return s === "NC" ? COUL_NEUTRE : new THREE.Color(infoStatut(s).coul); }
   if (colorMode === "livraison") return recu(e.A) ? new THREE.Color("#2E9E44") : new THREE.Color("#D9473A");
   if (colorMode === "profil") return e.prof ? new THREE.Color(clesProfil.get(e.prof)) : COUL_AUTRE;
@@ -801,7 +818,8 @@ function peindre() {
 }
 function legende() {
   const z = $("legende"); let h = "";
-  if (colorMode === "statut") h = STATUTS.map(s => { const n = elements.filter(e => statutDe(e) === s.c).length; return n ? `<div><i style="background:${s.c === "NC" ? "#AEB7C1" : s.coul}"></i>${s.lib} · ${n}</div>` : ""; }).join("");
+  if (colorMode === "ecart" && modeEtude && ecartsEtude) h = `<div><i style="background:#0778C8"></i>Nouvelle · ${ecartsEtude.nouveau}</div><div><i style="background:#E07B1A"></i>Modifiée · ${ecartsEtude.modifie}</div><div><i style="background:#C9CFD6"></i>Inchangée · ${ecartsEtude.inchange}</div>${ecartsEtude.supprimes.length ? `<div><i style="background:#D9473A"></i>Supprimée · ${ecartsEtude.supprimes.length}</div>` : ""}`;
+  else if (colorMode === "statut") h = STATUTS.map(s => { const n = elements.filter(e => statutDe(e) === s.c).length; return n ? `<div><i style="background:${s.c === "NC" ? "#AEB7C1" : s.coul}"></i>${s.lib} · ${n}</div>` : ""; }).join("");
   else if (colorMode === "livraison") { const A = [...assemblages.values()], r = A.filter(recu).length; h = `<div><i style="background:#2E9E44"></i>Reçu · ${r}</div><div><i style="background:#D9473A"></i>À recevoir · ${A.length - r}</div>`; }
   else if (colorMode === "profil") h = [...clesProfil].map(([p, c]) => `<div><i style="background:${c}"></i>${esc(p)}</div>`).join("");
   else if (colorMode === "probleme") { const o = elements.filter(e => pbDe(e) === "ouvert").length, l = elements.filter(e => pbDe(e) === "leve").length;
@@ -962,6 +980,7 @@ $("rapideFin").onclick = () => {
 // ===================================================================== problèmes
 let photoPbBlob = null;
 function editerProbleme(parts) {
+  if (modeEtude) return refus();
   if (!parts.length) return;
   const A = [...new Set(parts.map(e => e.A))].sort((a, b) => trin(a.rep, b.rep)); photoPbBlob = null;
   const titre = A.length === 1 ? esc(A[0].rep) + (parts.length === 1 && A[0].parts.length > 1 ? ` <span class="badge">pièce ${esc(parts[0].pm)}</span>` : "") : `${A.length} repères <span class="badge">${nf(parts.reduce((x, e) => x + e.kg, 0) / 1000, 1)} t</span>`;
@@ -1539,7 +1558,7 @@ const normRegion = r => ALIAS_REGION[String(r || "").toLowerCase().replace(/[\s_
 // Tout le suivi de l'affaire est rangé dans le projet Trimble Connect :
 //   Chantier suivi/            ← le BE y dépose les IFC du montage (la plus récente est proposée)
 //     Saisies/  Photos/  Messages/  WhatsApp/  Planning/ (le Gantt Excel déposé du PC est repris par tous les téléphones)
-const DOSSIER_SUIVI = "Chantier suivi", SOUS_DOSSIERS = { saisies: "Saisies", photos: "Photos", messages: "Messages", whatsapp: "WhatsApp", planning: "Planning" };
+const DOSSIER_SUIVI = "Chantier suivi", SOUS_DOSSIERS = { saisies: "Saisies", photos: "Photos", messages: "Messages", whatsapp: "WhatsApp", planning: "Planning", etude: "En cours d'étude" };
 let affaireCourante = null;            // { projectId, region, nom, ifcId, ifcNom }
 let idProjetIfc = "";                  // GlobalId de l'IfcProject : clé des saisies d'une maquette locale
 let tid = null;                        // { access, refresh, exp, user:{nom,email} }
@@ -1562,7 +1581,7 @@ function nouveauDecalage(dec) {
 }
 const appareil = (() => { try { let d = localStorage.getItem("bcmn-appareil"); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem("bcmn-appareil", d); } return d; } catch (e) { return "app" + Math.random().toString(36).slice(2, 8); } })();
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const cle = () => affaireCourante ? "tc:" + affaireCourante.projectId : idProjetIfc ? "ifc:" + idProjetIfc : nomModele;
+const cle = () => modeEtude && affaireCourante ? "etude:" + affaireCourante.projectId : affaireCourante ? "tc:" + affaireCourante.projectId : idProjetIfc ? "ifc:" + idProjetIfc : nomModele;
 function configTID() { let c = {}; try { c = JSON.parse(localStorage.getItem("bcmn-tid-config") || "{}"); } catch (e) {} return { clientId: (c.clientId || TRIMBLE_ID.clientId || "").trim(), appName: (c.appName || TRIMBLE_ID.appName || "").trim() }; }
 const tidConfigure = () => { const c = configTID(); return !!(c.clientId && c.appName); };
 const urlRetour = () => location.origin + location.pathname;
@@ -1726,12 +1745,81 @@ async function fusionner(sources) {
 //  (les administrateurs du projet Trimble Connect — le BE — sont principaux d'office).
 //  Le verrou est appliqué à la fusion : les saisies d'un visiteur sont ignorées par tous les téléphones et par le BE.
 let droits = { actif: true, fichier: false, roles: {}, vid: "", maj: "" };
+// =====================================================================  MAQUETTE EN COURS D'ÉTUDE (consultation seule)
+// Dossier Chantier suivi › En cours d'étude : IFC publiés depuis Tekla par le dessinateur pour montrer l'avancée de l'étude.
+// Par défaut le chantier voit l'EXÉCUTION ; l'onglet « En étude » montre la maquette d'étude, sans aucune saisie possible,
+// avec les écarts par rapport à l'exécution (pièces nouvelles, modifiées, supprimées) repérés par le GUID Tekla.
+let modeEtude = false, refExe = null, ecartsEtude = null, etudesDispo = [];
+function instantaneExe() { const m = new Map(); for (const e of elements) m.set(e.guid, { rep: e.rep, prof: e.prof, kg: e.kg, nuance: e.nuance }); return m; }
+function calculerEcarts() {
+  if (!refExe) { ecartsEtude = null; return; }
+  const vus = new Set(), r = { nouveau: 0, modifie: 0, inchange: 0, supprimes: [] };
+  for (const e of elements) { vus.add(e.guid); const x = refExe.get(e.guid);
+    e.ecart = !x ? "nouveau" : (x.prof !== e.prof || x.rep !== e.rep || x.nuance !== e.nuance || Math.abs((x.kg || 0) - (e.kg || 0)) > Math.max(0.5, 0.005 * (x.kg || 0))) ? "modifie" : "inchange"; r[e.ecart]++; }
+  for (const [g, x] of refExe) if (!vus.has(g)) r.supprimes.push(x);
+  ecartsEtude = r;
+}
+function majSourceUI() {
+  document.body.classList.toggle("etude", modeEtude);
+  $("barreSource").classList.toggle("cache", !affaireCourante || (!etudesDispo.length && !modeEtude));
+  document.body.classList.toggle("sourceOn", !$("barreSource").classList.contains("cache"));
+  $("barreSource").querySelectorAll("button").forEach(b => b.classList.toggle("on", (b.dataset.src === "etude") === modeEtude));
+  $("bandeauEtude").classList.toggle("cache", !modeEtude);
+  const f = etudesDispo[0];
+  $("barreSource").querySelector("[data-src=etude]").innerHTML = "🛠 En étude" + (f && f.mod && !isNaN(Date.parse(f.mod)) ? ` <small>· ${new Date(f.mod).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}</small>` : "");
+  if (modeEtude) $("etudeInfo").textContent = (f && f.mod ? "Publiée le " + new Date(f.mod).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + " · " : "") +
+    (ecartsEtude ? `${ecartsEtude.nouveau} nouv. · ${ecartsEtude.modifie} modif. · ${ecartsEtude.supprimes.length} suppr.` : "");
+}
+async function listerEtudes() {
+  try { const D = etatSync.dossiers || await dossiersSuivi(); if (!D.etude) return;
+    const avant = etudesDispo[0] && etudesDispo[0].id + etudesDispo[0].mod;
+    etudesDispo = liste(await tc(`/folders/${encodeURIComponent(D.etude)}/items`)).map(normItem).filter(x => x.type !== "FOLDER" && /\.ifc$/i.test(x.nom)).sort((a, b) => String(b.mod).localeCompare(String(a.mod)));
+    try { localStorage.setItem("bcmn-etudes:" + affaireCourante.projectId, JSON.stringify(etudesDispo.slice(0, 5))); } catch (e) {}
+    if (etudesDispo[0] && avant && avant !== etudesDispo[0].id + etudesDispo[0].mod && !modeEtude) toast("🛠 Nouvelle maquette d'étude publiée par le BE : onglet « En étude »", null, 5000);
+    majSourceUI();
+  } catch (e) { console.warn("études", e); }
+}
+async function basculerSource(src) {
+  if ((src === "etude") === modeEtude || !affaireCourante) return;
+  const projet = affaireCourante.projectId;
+  if (src === "etude") {
+    let f = etudesDispo[0], buf = null, nom = f ? f.nom : "";
+    const cache = (await DB.all("modeles").catch(() => [])).filter(x => x.etude === projet).sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (f && cache && cache.fid === f.id + "|" + (f.vid || f.mod)) { buf = cache.buf; nom = cache.nom; }
+    else if (f && tid && navigator.onLine) { try { $("chargement").style.display = "grid"; prog("Téléchargement de la maquette d'étude…", 10, f.nom); buf = await (await telechargerTC(f.id)).arrayBuffer(); }
+      catch (e) { console.warn(e); } finally { $("chargement").style.display = "none"; } }
+    if (!buf && cache) { buf = cache.buf; nom = cache.nom; toast("Hors ligne : dernière maquette d'étude gardée sur le téléphone", null, 4000); }
+    if (!buf) { toast("Maquette d'étude indisponible (réseau ou aucune IFC dans Chantier suivi › En cours d'étude)", null, 5000); return; }
+    refExe = instantaneExe(); modeEtude = true; majSourceUI();
+    if (!await chargerModele(nom, buf, false)) { modeEtude = false; majSourceUI(); return; }
+    if (f && (!cache || cache.fid !== f.id + "|" + (f.vid || f.mod))) DB.put("modeles", { nom, taille: buf.byteLength, date: new Date().toISOString(), buf, etude: projet, fid: f.id + "|" + (f.vid || f.mod) }, "etude:" + projet).catch(() => {});
+    calculerEcarts(); colorMode = refExe ? "ecart" : colorMode; document.querySelectorAll("#puces [data-col]").forEach(x => x.classList.toggle("on", x.dataset.col === colorMode)); peindre(); majSourceUI();
+  } else {
+    const m = (await DB.all("modeles").catch(() => [])).filter(x => x.affaire && x.affaire.projectId === projet).sort((x, y) => y.date.localeCompare(x.date))[0];
+    modeEtude = false; ecartsEtude = null; for (const e of elements) delete e.ecart;
+    if (colorMode === "ecart") colorMode = "statut";
+    document.querySelectorAll("#puces [data-col]").forEach(x => x.classList.toggle("on", x.dataset.col === colorMode));
+    if (m) { if (await chargerModele(m.nom, m.buf, false)) { if (tid) synchroniser(true); } }
+    else { const a = { ...affaireCourante }; await ouvrirAffaire(a); }
+    majSourceUI();
+  }
+}
+$("barreSource").querySelectorAll("button").forEach(b => b.onclick = () => basculerSource(b.dataset.src));
+$("etudeLegende").onclick = () => {
+  const r = ecartsEtude;
+  $("dlgBoite").innerHTML = `<h2>🛠 Étude ↔ exécution</h2>${!r ? '<p class="aide">Ouvrez d\'abord la maquette d\'exécution sur ce téléphone pour voir les écarts.</p>' :
+    `<p class="aide">Comparaison par pièce (GUID Tekla) : repère, profil, nuance, poids.</p>
+    <div class="liste"><div class="ligne"><span class="t"><b style="color:#0778C8">■ Nouvelles</b></span><b>${r.nouveau}</b></div><div class="ligne"><span class="t"><b style="color:#E07B1A">■ Modifiées</b></span><b>${r.modifie}</b></div><div class="ligne"><span class="t"><b style="color:#8A94A3">■ Inchangées</b></span><b>${r.inchange}</b></div>
+    <div class="ligne"><span class="t"><b style="color:#D9473A">Supprimées dans l'étude</b><small>${r.supprimes.slice(0, 60).map(x => esc(x.rep + (x.prof ? " " + x.prof : ""))).join(" · ") || "aucune"}${r.supprimes.length > 60 ? " …" : ""}</small></span><b>${r.supprimes.length}</b></div></div>`}
+    <div class="actions"><button class="btn prim" id="dAnnuler">Fermer</button></div>`;
+  $("dlg").style.display = "flex"; $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; };
+};
 const DROIT_ICONES = { visiteur: "👁", valideur: "✅", principal: "⭐" }, LIB_ROLE = { visiteur: "Visiteur", valideur: "Valideur", principal: "Principal" };
 const moiEmail = () => String((tid && tid.user && tid.user.email) || "").toLowerCase();
 const roleDe = email => { email = String(email || "").toLowerCase(); return droits.roles[email] || (email && adminsProjet && adminsProjet.includes(email) ? "principal" : "visiteur"); };
 const monRole = () => !affaireCourante ? "principal" : moiEmail() ? roleDe(moiEmail()) : "visiteur";   // maquette seule (non liée) : usage personnel, rien n'est partagé
-function peut(action) { if (action === "probleme") return true; const r = monRole(); return action === "droits" ? r === "principal" : r !== "visiteur"; }
-function refus() { toast(`👁 Accès visiteur : vous pouvez consulter et signaler un problème. Pour valider l'avancement, demandez l'accès au BE ou au conducteur principal (menu › 👥 Équipe).`, null, 6000); return false; }
+function peut(action) { if (modeEtude) return false; if (action === "probleme") return true; const r = monRole(); return action === "droits" ? r === "principal" : r !== "visiteur"; }
+function refus() { if (modeEtude) { toast("🛠 Maquette en cours d'étude : consultation seulement. Revenez sur ✅ Exécution pour saisir.", null, 4500); return false; } toast(`👁 Accès visiteur : vous pouvez consulter et signaler un problème. Pour valider l'avancement, demandez l'accès au BE ou au conducteur principal (menu › 👥 Équipe).`, null, 6000); return false; }
 function filtrerDroits(s) {
   if (s.__be) return s;
   if (roleDe(s.__par || (s.utilisateur && s.utilisateur.email)) !== "visiteur") return s;
@@ -1859,6 +1947,7 @@ async function fusionnerSources(sources) {
 let syncEnCours = null, minuterieSync = null;
 function syncPlusTard(ms = 15000) { if (!affaireCourante || !tid) return; clearTimeout(minuterieSync); minuterieSync = setTimeout(() => synchroniser(true), ms); }
 async function synchroniser(silencieux) {
+  if (modeEtude) return;
   if (affaireCourante && !elements.length) return;          // jamais de dépôt sans maquette chargée
   if (!affaireCourante) { if (!silencieux) toast("Maquette non rattachée à un projet Trimble Connect (flashez le QR projet)."); return; }
   if (syncEnCours) return syncEnCours;
@@ -1900,6 +1989,7 @@ async function synchroniser(silencieux) {
       // 3) photos des autres : 3 en parallèle, 30 par passage, puis on relance tant qu'il en reste
       const aRecevoir = notes.filter(n => n.aPhoto && !n.photo && n.photoNom && itemsPh.some(x => x.nom === n.photoNom));
       for (let i = 0; i < Math.min(30, aRecevoir.length); i += 3) await Promise.all(aRecevoir.slice(i, i + 3).map(async n => { try { n.photo = await telechargerTC(itemsPh.find(x => x.nom === n.photoNom).id); await DB.put("notes", n); } catch (e) {} }));
+      try { await listerEtudes(); } catch (e) {}
       // 4) planning déposé du PC dans Chantier suivi › Planning (le plus récent)
       try { await planningDepuisTC(D); } catch (e) { console.warn("planning", e); }
       // 5) messages envoyés et discussions WhatsApp importées : rangés dans le projet
@@ -2140,6 +2230,7 @@ async function compresser(f, max = 1600) {
 }
 $("photoIn").onchange = async ev => { const f = ev.target.files[0]; if (!f || !cibleNote) return; try { editerNote(cibleNote, await compresser(f)); } catch (e) { alert("Ce fichier n'est pas une photo lisible (JPEG ou PNG). Reprenez la photo."); } };
 function editerNote(e, photo) {
+  if (modeEtude) return refus();
   const url = photo ? URL.createObjectURL(photo) : null;
   $("dlgBoite").innerHTML = `<h2>${photo ? "Photo" : "Remarque"} · ${esc(e.A.rep)} <span class="badge">pièce ${esc(e.pm)}</span></h2>
     <img class="apercu" id="dApercu" alt="">
@@ -2322,7 +2413,7 @@ async function listerAffaires() {
   $("affaires").querySelectorAll("[data-ax]").forEach(b => b.onclick = async () => { if (!confirm("Retirer cette affaire de la liste ?")) return; l.splice(+b.dataset.ax, 1); await DB.put("donnees", { liste: l }, "__affaires"); listerAffaires(); });
 }
 async function listerRecents() { listerAffaires();
-  let l = []; try { l = await DB.all("modeles"); } catch (e) {}
+  let l = []; try { l = (await DB.all("modeles")).filter(m => !m.etude); } catch (e) {}
   $("blocRecents").classList.toggle("cache", !l.length);
   l.sort((a, b) => b.date.localeCompare(a.date));
   $("recents").innerHTML = l.map((m, i) => `<div class="ligne"><button class="t" data-o="${i}" style="text-align:left;color:#fff"><b>${esc(m.nom.replace(/\.ifc$/i, ""))}</b><small>${nf(m.taille / 1048576, 1)} Mo · ouverte le ${new Date(m.date).toLocaleDateString("fr-FR")}</small></button><button class="fl" data-x="${i}" aria-label="Retirer" style="font-size:18px">✕</button></div>`).join("");
@@ -2361,7 +2452,7 @@ addEventListener("popstate", () => {
   else { history.back(); return; }
   history.pushState({ bcmn: 1 }, "");
 });
-window.__chantierWa = { get droits() { return droits; }, monRole, peut, ouvrirEquipe, partagerAffaire, lienAffaire, planningDepuisTC, get planning() { return planning; }, analyserWhatsApp, resumeWhatsApp, importerWhatsApp, planningDepuisLignes, lireXlsx, archiverMessage, envoyerArchives };
+window.__chantierWa = { basculerSource, get modeEtude() { return modeEtude; }, get ecartsEtude() { return ecartsEtude; }, listerEtudes, get droits() { return droits; }, monRole, peut, ouvrirEquipe, partagerAffaire, lienAffaire, planningDepuisTC, get planning() { return planning; }, analyserWhatsApp, resumeWhatsApp, importerWhatsApp, planningDepuisLignes, lireXlsx, archiverMessage, envoyerArchives };
 window.__chantier = { seConnecter: () => seConnecter(), get decalage() { return decalageLocal; }, get hMax() { return hMax; }, majMaquette: () => { if (affaireCourante) { const a = { ...affaireCourante, forcer: true, ifcVid: "", ifcId: "" }; ouvrirAffaire(a); } }, synchroniser, get affaire() { return affaireCourante; }, get etatSync() { return etatSync; }, get notes() { return notes; }, get stamps() { return stamps; }, ouvrirAffaire, setAv: o => { av = o; sauver(); peindre(); }, setLiv: o => { liv = o; sauver(); peindre(); }, setPlanning: p => { planning = p; sauver(); }, analysePlanning: () => analysePlanning(), bilanTexte: () => bilanTexte(), bilan: () => prevenir("bilan", bilanTexte()), get journal() { return journal; }, get annuaire() { return annuaire; }, dansZone, n: 0, get elements() { return elements; }, get assemblages() { return assemblages; }, toucher, selectionner, camera, controles, get av() { return av; }, get liv() { return liv; }, rendre, cadrer, vueType };
 (async () => {
   try { tid = await DB.get("donnees", "__tid").catch(() => null); } catch (e) {}

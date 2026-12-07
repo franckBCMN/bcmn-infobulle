@@ -76,7 +76,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER, MONTAGE et RENDU 3D</p>
-  <div class="meta">Version de l'extension : v2.2 · BCMN Chantier v2.2 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v2.3 · BCMN Chantier v2.3 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -432,6 +432,7 @@
   <tr><th style="width:28%">Dossier</th><th>Contenu</th></tr>
   <tr><td><b>Chantier suivi</b></td><td>Le BE y dépose les <b>IFC du montage</b>. Le téléphone propose la plus récente (ou le choix, triée par date, s'il y en a plusieurs : un IFC par bâtiment par exemple). Un nouvel indice déposé est signalé sur les téléphones : <span class="btn">Mettre à jour</span>. <b>Les saisies ne sont pas perdues</b> : elles sont rangées par projet et par GUID Tekla, qui ne change pas d'un indice à l'autre (seule une pièce supprimée puis recréée dans Tekla repart à zéro).</td></tr>
   <tr><td>Chantier suivi › <b>Saisies</b></td><td>Un fichier par téléphone (<code>saisies_nom_appareil.json</code>) et un par BE (<code>…_ext.json</code>, réponses). Ne pas modifier à la main.</td></tr>
+  <tr><td>Chantier suivi › <b>En cours d'étude</b></td><td>L'IFC <b>d'étude</b> (non validée) publiée par le dessinateur pour montrer l'avancée de l'étude : visible au chantier dans l'onglet <b>🛠 En étude</b>, en consultation seule (§8.9).</td></tr>
   <tr><td>Chantier suivi › <b>Planning</b></td><td>Le planning de référence : déposer depuis le PC le Gantt Excel (.xlsx), l'export MS Project ou un CSV. Le fichier le plus récent est repris par tous les téléphones à la synchronisation suivante (message « Planning mis à jour depuis Trimble Connect »). Pour décaler une tâche : modifier l'Excel et le redéposer (Trimble Connect garde les versions). Une retouche faite sur un téléphone reste valable jusqu'au dépôt suivant.</td></tr>
   <tr><td>Chantier suivi › <b>Saisies › droits.json</b></td><td>Les droits de l'équipe (§8.8). Ne pas modifier à la main.</td></tr>
   <tr><td>Chantier suivi › <b>Photos</b></td><td>Les photos des problèmes, demandes et remarques (<code>photo_….jpg</code>).</td></tr>
@@ -485,6 +486,16 @@
 <p class="petit">Une maquette ouverte seule sur un téléphone (sans QR projet) n'est pas partagée : elle reste entièrement modifiable sur ce téléphone.</p>
 <p>Le verrou est appliqué par tous les téléphones et par l'extension : une saisie d'avancement ou de livraison venant d'un visiteur est ignorée, même si l'application a été modifiée. Un fichier de droits n'est accepté que s'il vient d'un principal, d'un administrateur du projet ou de l'extension BE. <b>Verrou renforcé</b> : dans Trimble Connect, les droits du dossier <b>Chantier suivi</b> (Lecture / Écriture) peuvent en plus être réglés par utilisateur ou groupe ; un visiteur en lecture seule ne peut alors rien déposer.</p>
 <figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/25_equipe_qr.jpg" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">👥 Équipe : un appui par personne · 📲 QR de l'affaire en grand à faire flasher</figcaption></figure>
+<h3 id="etude" style="color:var(--montage)">8.9 Maquette en cours d'étude (Tekla 2026)</h3>
+<p>Le chantier voit par défaut la maquette <b>d'exécution</b> (bon pour exécution, dossier Chantier suivi). Pour lui montrer l'avancée de l'étude sans risque, le dessinateur publie aussi une IFC d'étude :</p>
+<ol>
+  <li><b>Dans Tekla 2026</b> : Fichier › Exporter › IFC. La fenêtre Export IFC permet de publier directement dans un projet et un dossier Trimble Connect (Tekla Structures 2026, « Enhanced IFC interoperability ») : projet de l'affaire, dossier <b>Chantier suivi › En cours d'étude</b>. Enregistrer ces réglages une fois ; ensuite un clic à chaque point d'étude.</li>
+  <li><b>Sur les téléphones</b> : deux onglets apparaissent en haut de l'affaire, <span class="btn">✅ Exécution</span> (par défaut) et <span class="btn">🛠 En étude · date</span>, avec un message quand une nouvelle étude est publiée.</li>
+  <li><b>En étude</b> : barre orange et bandeau hachuré « EN ÉTUDE — non validée, ne pas monter » ; <b>aucune saisie possible</b> (statuts, livraison, problèmes) ; les pièces sont colorées par écart avec l'exécution : <b>bleu</b> nouvelle, <b>orange</b> modifiée (repère, profil, nuance ou poids), gris inchangée ; <span class="btn">Écarts</span> liste les pièces supprimées dans l'étude. Comparaison par GUID Tekla.</li>
+  <li>Retour sur <span class="btn">✅ Exécution</span> : la maquette d'exécution et toutes les saisies reviennent telles quelles. Hors réseau, la dernière étude consultée reste sur le téléphone.</li>
+</ol>
+<p class="petit">Le fichier .tekla (dossier « Modèle Tekla ») ne peut pas être lu par l'application : c'est le format propre à Tekla, converti par Trimble pour sa visionneuse. L'IFC est le format ouvert lu par BCMN Chantier. Le BE voit aussi dans l'extension (Synchroniser avec le chantier) l'étude actuellement visible au chantier.</p>
+<figure style="margin:10px auto;max-width:300px;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/26_maquette_etude.jpg" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Onglet « En étude » : 1 pièce nouvelle (bleu), 1 modifiée (orange)</figcaption></figure>
 <h3 id="mise-en-service" style="color:var(--montage)">8.7 Mise en service (une seule fois) : enregistrer l'application chez Trimble</h3>
 <p>La connexion Trimble ID et l'accès aux fichiers du projet demandent que BCMN Chantier soit enregistrée chez Trimble. Une fois pour toute l'entreprise :</p>
 <ol>
@@ -545,6 +556,7 @@
   <tr><td>v2.0</td><td><b>BCMN Chantier v2.0</b> — affaire liée au projet Trimble Connect : QR projet (affiche A4), connexion Trimble ID, partage automatique des saisies entre téléphones et avec le BE, réponses du BE. Dossier <b>Chantier suivi</b> (IFC du montage + Saisies, Photos, Messages, WhatsApp), archivage des mails et WhatsApp envoyés, import de la discussion WhatsApp avec résumé, planning importé d'Excel, tonnage jour par jour et avance / retard, demandes au BE numérotées, saisie annulable sur plusieurs niveaux, brouillons gardés, corrections issues des campagnes de tests. Extension : QR projet, synchronisation avec le chantier, <b>💾 Sauvegarde Windows</b>.</td></tr>
   <tr><td>v2.1</td><td><b>BCMN Chantier v2.1</b> — planning de référence déposé du PC dans Chantier suivi › Planning (repris par tous les téléphones), livraison <b>par phase</b> (phase entière en un appui, livraison partielle), <b>droits</b> 👁 visiteur / ✅ valideur / ⭐ principal distribués en un appui par le BE ou le conducteur principal, <b>partage du QR</b> de l'affaire en grand à l'écran. Extension : planning, avance / retard, livraisons par phase et équipe dans la synchronisation avec le chantier.</td></tr>
   <tr><td>v2.2</td><td>Droits <b>bridés par défaut</b> : sur une affaire liée, tout le monde est 👁 visiteur (voir + signaler un problème) sauf le BE (administrateurs du projet, principaux d'office) ; le BE donne ✅ / ⭐ en un clic. Une maquette ouverte seule (non liée) reste libre sur le téléphone.</td></tr>
+  <tr><td>v2.3</td><td><b>Maquette en cours d'étude</b> : dossier Chantier suivi › En cours d'étude (IFC publiée depuis Tekla 2026), onglets ✅ Exécution (par défaut) / 🛠 En étude sur les téléphones, consultation seule, pièces nouvelles / modifiées / supprimées par rapport à l'exécution. Extension : étude visible au chantier dans la synchronisation.</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>
