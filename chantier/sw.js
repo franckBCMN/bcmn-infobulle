@@ -1,5 +1,5 @@
 // BCMN Chantier — service worker : l'application fonctionne sans réseau une fois ouverte une première fois.
-const VERSION = "bcmn-chantier-v9";
+const VERSION = "bcmn-chantier-v10";
 const COEUR = ["./", "./index.html", "./manifest.webmanifest", "./icone-192.png", "./icone-512.png", "./icone-masquable-512.png",
   "./apple-touch-icon.png", "./favicon.png", "./demo_chantier.ifc", "../logo-bcmn.png"];
 const CDN = [

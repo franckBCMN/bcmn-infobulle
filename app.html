@@ -459,7 +459,7 @@
   </div>
   <h3>🔗 Projet lié : QR et synchronisation</h3>
   <div class="ligne">
-    <button class="btn" id="btnQrProjet">📱 QR projet de l'affaire</button>
+    <button class="btn" id="btnQrProjet" title="Ouvre BCMN Chantier sur l'affaire (nouvel onglet) et affiche le QR à faire flasher">📱 QR projet · ouvrir l'appli</button>
     <button class="btn sec" id="btnSyncChantier">🔄 Synchroniser avec le chantier</button>
     <button class="btn sec" id="btnSauvegardeWin">💾 Sauvegarde Windows</button>
   </div>
@@ -496,7 +496,7 @@
   <div class="resume">Le fichier IFC est lu dans votre navigateur : il n'est envoyé sur aucun serveur.</div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.3</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.4</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -2334,6 +2334,25 @@ async function afficheA4(){
   <div class="url">${esc(lienProjet.url)}</div><footer>BC MétalNord — Fait par : BCMN · ${new Date().toLocaleDateString("fr-FR")}</footer></body></html>`);
   w.document.close();
 }
+// ---------- BCMN Chantier ouvert sur le PC, directement sur l'affaire (nouvel onglet, même site)
+// L'extension prête son accès au projet : pas de connexion Trimble ID à refaire, choix des maquettes (exécution, étude, autres IFC).
+let fenChantier = null;
+function ouvrirChantierPC(){
+  fenChantier = window.open("about:blank", "bcmn-chantier");          // ouvert tout de suite (sinon bloqué comme fenêtre surgissante)
+  if (!fenChantier) { etat("Autorisez les fenêtres surgissantes pour Trimble Connect pour ouvrir BCMN Chantier"); return; }
+  projetCourant().then(p => {
+    const q = new URLSearchParams({ projet: p.id, region: normRegionTC(p.location || p.region), nom: p.name || "Affaire", depuis: "extension" });
+    fenChantier.location.href = URL_CHANTIER + "?" + q.toString();
+  }).catch(e => { try { fenChantier.close(); } catch(_){} etat("Projet introuvable : " + (e.message || e)); });
+}
+window.addEventListener("message", async ev => {
+  if (ev.origin !== location.origin || !ev.data || ev.data.type !== "bcmn-chantier-jeton" || !fenChantier || ev.source !== fenChantier) return;
+  try {
+    const jeton = await obtenirJeton(); let user = null;
+    try { const u = await api.user.getUser(); user = { email: u.email || "", nom: [u.firstName, u.lastName].filter(Boolean).join(" ") }; } catch(e){}
+    ev.source.postMessage({ type: "bcmn-jeton", jeton, user }, location.origin);
+  } catch(e){ console.warn("jeton chantier", e); }
+});
 // ---------- sauvegarde de l'affaire sur le PC (page « sauvegarde.html », même site : le jeton lui est passé directement)
 async function sauvegardeWindows(){
   const w = window.open(new URL("sauvegarde.html", location.href).href, "bcmn-sauvegarde"); if (!w) { alert("Autorisez l'ouverture des fenêtres pour Trimble Connect, puis recommencez."); return; }
@@ -2697,7 +2716,7 @@ function brancherModules(){
   $("btnIntervColle").onclick = () => { const l = ($("intervColle").value.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || []).map(m => ({ nom: "", email: m.toLowerCase(), role: "Autre" }));
     const n = fusionnerIntervenants(l); $("intervColle").value = ""; etat(n + " adresse(s) ajoutée(s)"); };
   $("btnIntervExport").onclick = exporterIntervenants;
-  $("btnQrProjet").onclick = genererQrProjet;
+  $("btnQrProjet").onclick = () => { ouvrirChantierPC(); genererQrProjet(); };
   $("btnSyncChantier").onclick = synchroChantier;
   $("btnSauvegardeWin").onclick = sauvegardeWindows;
   $("fichierAv").onchange = e => { const f = e.target.files[0]; if (f) importerAvancement(f); e.target.value = ""; };

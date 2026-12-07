@@ -393,7 +393,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     <div><b>Échanges</b>CSV et rapport pour le BE</div>
   </div>
   <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
-  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.3</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.4</div>
 </section>
 
 <div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
@@ -408,7 +408,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <button id="mEquipe" class="cache">👥 Équipe et droits</button>
   <button id="mTrimble">🔗 Trimble Connect</button>
   <button id="mAide">❓ Mode d'emploi</button>
-  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.3</div>
+  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.4</div>
 </div></div>
 
 <div id="dlg"><div class="boite" id="dlgBoite"></div></div>
@@ -1633,6 +1633,11 @@ async function jetonTC() {
   return navigator.locks ? navigator.locks.request("bcmn-jeton", jetonTCverrou) : jetonTCverrou();
 }
 async function jetonTCverrou() {
+  if (tid && tid.ext) {   // accès prêté par l'extension : on lui redemande un jeton frais
+    if (Date.now() < tid.exp - 60000) return tid.access;
+    const j = await jetonDepuisExtension(); if (j) { tid.access = j.jeton; tid.exp = Date.now() + 50 * 60000; return tid.access; }
+    throw Object.assign(new Error("accès Trimble expiré : rouvrez depuis l'extension"), { code: "NOAUTH" });
+  }
   { const t = await DB.get("donnees", "__tid").catch(() => null); if (t && t.access && (!tid || t.exp >= tid.exp)) tid = t; }
   if (!tid || !tid.access) throw Object.assign(new Error("non connecté à Trimble"), { code: "NOAUTH" });
   if (Date.now() < tid.exp - 60000) return tid.access;
@@ -1749,7 +1754,7 @@ let droits = { actif: true, fichier: false, roles: {}, vid: "", maj: "" };
 // Dossier Chantier suivi › En cours d'étude : IFC publiés depuis Tekla par le dessinateur pour montrer l'avancée de l'étude.
 // Par défaut le chantier voit l'EXÉCUTION ; l'onglet « En étude » montre la maquette d'étude, sans aucune saisie possible,
 // avec les écarts par rapport à l'exécution (pièces nouvelles, modifiées, supprimées) repérés par le GUID Tekla.
-let modeEtude = false, refExe = null, ecartsEtude = null, etudesDispo = [];
+let modeEtude = false, refExe = null, ecartsEtude = null, etudesDispo = [], etudeVoulue = null;
 function instantaneExe() { const m = new Map(); for (const e of elements) m.set(e.guid, { rep: e.rep, prof: e.prof, kg: e.kg, nuance: e.nuance }); return m; }
 function calculerEcarts() {
   if (!refExe) { ecartsEtude = null; return; }
@@ -1783,14 +1788,14 @@ async function basculerSource(src) {
   if ((src === "etude") === modeEtude || !affaireCourante) return;
   const projet = affaireCourante.projectId;
   if (src === "etude") {
-    let f = etudesDispo[0], buf = null, nom = f ? f.nom : "";
+    let f = etudeVoulue || etudesDispo[0], buf = null, nom = f ? f.nom : ""; etudeVoulue = null;
     const cache = (await DB.all("modeles").catch(() => [])).filter(x => x.etude === projet).sort((a, b) => b.date.localeCompare(a.date))[0];
     if (f && cache && cache.fid === f.id + "|" + (f.vid || f.mod)) { buf = cache.buf; nom = cache.nom; }
     else if (f && tid && navigator.onLine) { try { $("chargement").style.display = "grid"; prog("Téléchargement de la maquette d'étude…", 10, f.nom); buf = await (await telechargerTC(f.id)).arrayBuffer(); }
       catch (e) { console.warn(e); } finally { $("chargement").style.display = "none"; } }
     if (!buf && cache) { buf = cache.buf; nom = cache.nom; toast("Hors ligne : dernière maquette d'étude gardée sur le téléphone", null, 4000); }
     if (!buf) { toast("Maquette d'étude indisponible (réseau ou aucune IFC dans Chantier suivi › En cours d'étude)", null, 5000); return; }
-    refExe = instantaneExe(); modeEtude = true; majSourceUI();
+    refExe = elements.length ? instantaneExe() : null; modeEtude = true; majSourceUI();
     if (!await chargerModele(nom, buf, false)) { modeEtude = false; majSourceUI(); return; }
     if (f && (!cache || cache.fid !== f.id + "|" + (f.vid || f.mod))) DB.put("modeles", { nom, taille: buf.byteLength, date: new Date().toISOString(), buf, etude: projet, fid: f.id + "|" + (f.vid || f.mod) }, "etude:" + projet).catch(() => {});
     calculerEcarts(); colorMode = refExe ? "ecart" : colorMode; document.querySelectorAll("#puces [data-col]").forEach(x => x.classList.toggle("on", x.dataset.col === colorMode)); peindre(); majSourceUI();
@@ -2029,11 +2034,23 @@ function majBadge() {
 
 // ---------------------------------------------------------------- affaires liées (QR projet)
 async function memoriserAffaire(a) { const l = ((await DB.get("donnees", "__affaires").catch(() => null)) || { liste: [] }).liste.filter(x => x.projectId !== a.projectId); l.unshift({ ...a, vu: new Date().toISOString() }); await DB.put("donnees", { liste: l.slice(0, 30) }, "__affaires"); }
+// ouverture depuis l'extension Trimble Connect (PC) : l'accès au projet est prêté par l'extension, sans connexion Trimble ID
+let viaExtension = false;
+function jetonDepuisExtension(delai = 6000) {
+  return new Promise(ok => {
+    if (!window.opener) return ok(null);
+    const fin = setTimeout(() => { window.removeEventListener("message", h); ok(null); }, delai);
+    const h = ev => { if (ev.origin !== location.origin || !ev.data || ev.data.type !== "bcmn-jeton" || !ev.data.jeton) return; clearTimeout(fin); window.removeEventListener("message", h); ok(ev.data); };
+    window.addEventListener("message", h);
+    try { window.opener.postMessage({ type: "bcmn-chantier-jeton" }, location.origin); } catch (e) { clearTimeout(fin); ok(null); }
+  });
+}
 async function lireLienQR() {
   const q = new URLSearchParams(location.search), id = q.get("projet");
   if (!id) return null;
   if (!/^[\w\-]{4,80}$/.test(id)) { history.replaceState(null, "", urlRetour()); setTimeout(() => toast("Lien de projet invalide : demandez un nouveau QR au BE"), 600); return null; }
   const a = { projectId: id, region: normRegion(q.get("region")), nom: (q.get("nom") || "").slice(0, 120), ifcId: /^[\w\-]{4,80}$/.test(q.get("ifc") || "") ? q.get("ifc") : "", ifcNom: (q.get("ifcnom") || "").slice(0, 160) };
+  viaExtension = q.get("depuis") === "extension" && !!window.opener;
   history.replaceState(null, "", urlRetour());
   await memoriserAffaire(a); return a;
 }
@@ -2048,7 +2065,15 @@ async function ouvrirAffaire(a) {
   if (tid && navigator.onLine) {
     try {
       $("chargement").style.display = "grid"; prog("Connexion au projet Trimble Connect…", 5, a.nom);
-      let ifcId = a.ifcId, ifcNom = a.ifcNom;
+      let ifcId = a.ifcId, ifcNom = a.ifcNom; const choix = a.choix; delete a.choix; delete a.forcer;
+      if (choix) {   // ouvert depuis l'extension : choix complet (exécution, étude, autres IFC)
+        const M = await listeMaquettes(); $("chargement").style.display = "none";
+        const ch = await choisirMaquette(M); if (!ch) { affaireCourante = null; return; }
+        if (ch.etude) { etudesDispo = [ch.item, ...M.etude.filter(x => x !== ch.item)]; etudeVoulue = ch.item;
+          if (M.exe[0]) { ifcId = M.exe[0].id; ifcNom = M.exe[0].nom; } else { await basculerSource("etude"); return; } }
+        else { ifcId = ch.item.id; ifcNom = ch.item.nom; }
+        $("chargement").style.display = "grid";
+      }
       if (!ifcId) { const { l } = await ifcChoix(); if (l.length === 1) { ifcId = l[0].id; ifcNom = l[0].nom; } else if (l.length > 1) { $("chargement").style.display = "none"; const ch = await choisirIfc(l); if (!ch) return; ifcId = ch.id; ifcNom = ch.nom; $("chargement").style.display = "grid"; } }
       if (ifcId) { prog("Téléchargement de la maquette…", 10, ifcNom); let blob; a.ifcNom = ifcNom;
         try { blob = await telechargerTC(ifcId); }
@@ -2057,7 +2082,9 @@ async function ouvrirAffaire(a) {
           $("chargement").style.display = "none"; const ch = l.length === 1 ? l[0] : await choisirIfc(l); if (!ch) return;
           toast("Nouvelle maquette du projet : " + esc(ch.nom), null, 5000); ifcId = ch.id; ifcNom = ch.nom; $("chargement").style.display = "grid"; blob = await telechargerTC(ifcId); } a.ifcId = ifcId; a.ifcNom = ifcNom; const precedente = affaireCourante; const ok = await chargerModele(ifcNom || (a.nom + ".ifc"), await blob.arrayBuffer(), true);
         if (!ok) { a.ifcId = ""; await memoriserAffaire(a); affaireCourante = null; etatSync.dossierId = null; majBadge(); return; }
-        await memoriserAffaire(a); synchroniser(true); return; }
+        await memoriserAffaire(a); synchroniser(true);
+        if (etudeVoulue) setTimeout(() => basculerSource("etude"), 300);
+        return; }
     } catch (e) { console.warn(e); $("chargement").style.display = "none"; toast("Trimble Connect injoignable : réessayez quand le réseau sera meilleur", null, 5000); }
   }
   if (m) { if (await chargerModele(m.nom, m.buf, true)) { if (tid) synchroniser(true); } else affaireCourante = null; return; }
@@ -2082,6 +2109,30 @@ async function verifierNouvelleMaquette(a, m) {
     if (cour && !a.ifcVid) { a.ifcVid = cour.vid; await memoriserAffaire(a); }
     if (autre) toast(`Nouvelle maquette dans le projet <button onclick="window.__chantier.majMaquette()" style="color:#7FC1FF;font-weight:800;margin-left:8px">Mettre à jour</button>`, null, 10000);
   } catch (e) { console.warn(e); }
+}
+async function listeMaquettes() {
+  const D = await dossiersSuivi(), exe = (etatSync.itemsSuivi || []).filter(x => x.type !== "FOLDER" && /\.ifc$/i.test(x.nom));
+  let etu = []; try { etu = liste(await tc(`/folders/${encodeURIComponent(D.etude)}/items`)).map(normItem).filter(x => x.type !== "FOLDER" && /\.ifc$/i.test(x.nom)); } catch (e) {}
+  let tous = []; try { tous = liste(await tc(`/files/fs/snapshot?projectId=${encodeURIComponent(affaireCourante.projectId)}&objectTypes=FILE&maxItems=20000`)).map(normItem); } catch (e) {}
+  const pris = new Set([...exe, ...etu].map(x => x.id)), tri = l => l.sort((a, b) => String(b.mod).localeCompare(String(a.mod)));
+  return { exe: tri(exe), etude: tri(etu), autres: tri(tous.filter(x => /\.ifc$/i.test(x.nom) && !pris.has(x.id))), tekla: tri(tous.filter(x => /\.tekla$/i.test(x.nom))) };
+}
+function choisirMaquette(M) {
+  return new Promise(ok => {
+    const dt = x => x.mod && !isNaN(Date.parse(x.mod)) ? new Date(x.mod).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "";
+    const groupe = (titre, l, cle, coul) => l.length ? `<div class="aide" style="margin:10px 0 4px;font-weight:800;color:${coul}">${titre}</div>` + l.map((x, i) => `<button class="ligne" data-g="${cle}" data-i="${i}"><span class="t"><b>${esc(x.nom)}</b><small>${i === 0 && cle !== "autres" ? "la plus récente · " : ""}${dt(x) ? "déposée le " + dt(x) : ""}</small></span><span class="fl">›</span></button>`).join("") : "";
+    $("dlgBoite").innerHTML = `<h2>📂 ${esc(affaireCourante.nom || "Affaire")}</h2><p class="aide">Choisissez la maquette à ouvrir.</p>
+      <div class="liste" style="max-height:58vh;overflow:auto">
+      ${groupe("✅ EXÉCUTION — Chantier suivi", M.exe, "exe", "#2E9E44")}
+      ${groupe("🛠 EN COURS D'ÉTUDE — consultation seule", M.etude, "etude", "#E07B1A")}
+      ${groupe("Autres IFC du projet", M.autres, "autres", "#5F6B7A")}
+      ${M.tekla.length ? `<div class="aide" style="margin:10px 0 4px;font-weight:800">Modèles Tekla (.tekla)</div>` + M.tekla.slice(0, 5).map(x => `<div class="ligne" style="opacity:.55"><span class="t"><b>${esc(x.nom)}</b><small>Format Tekla, non lisible ici : dans Tekla, Fichier › Exporter › IFC vers Chantier suivi (exécution) ou Chantier suivi › En cours d'étude.</small></span></div>`).join("") : ""}
+      ${!M.exe.length && !M.etude.length && !M.autres.length ? `<div class="vide">Aucune IFC dans le projet : publiez l'IFC depuis Tekla dans <b>Chantier suivi</b>.</div>` : ""}
+      </div><div class="actions" style="grid-template-columns:1fr"><button class="btn" id="dAnnuler">Annuler</button></div>`;
+    $("dlg").style.display = "flex";
+    $("dlgBoite").querySelectorAll("[data-g]").forEach(b => b.onclick = () => { $("dlg").style.display = "none"; ok({ item: M[b.dataset.g][+b.dataset.i], etude: b.dataset.g === "etude" }); });
+    $("dAnnuler").onclick = () => { $("dlg").style.display = "none"; ok(null); };
+  });
 }
 function choisirIfc(l) {
   return new Promise(ok => {
@@ -2460,7 +2511,12 @@ window.__chantier = { seConnecter: () => seConnecter(), get decalage() { return 
   const a = await lireLienQR().catch(() => null);
   await lirePartage();
   listerRecents();
-  if (a) { await proposerInstallation(a); ouvrirAffaire(a); }
+  if (a && viaExtension) {
+    const j = await jetonDepuisExtension();
+    if (j) { tid = { access: j.jeton, exp: Date.now() + 50 * 60000, user: j.user && j.user.email ? { nom: String(j.user.nom || "").slice(0, 80), email: String(j.user.email).toLowerCase().slice(0, 120) } : null, ext: true }; majBadge(); }
+    a.forcer = true; a.ifcId = ""; a.choix = true; ouvrirAffaire(a);
+  }
+  else if (a) { await proposerInstallation(a); ouvrirAffaire(a); }
   else if (affaireCourante) ouvrirAffaire(affaireCourante);       // retour de connexion Trimble
   else if (new URLSearchParams(location.search).has("demo")) $("btnDemo").click();
 })();

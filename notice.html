@@ -76,7 +76,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER, MONTAGE et RENDU 3D</p>
-  <div class="meta">Version de l'extension : v2.3 · BCMN Chantier v2.3 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v2.4 · BCMN Chantier v2.4 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -427,6 +427,16 @@
 </ol>
 <p>Si la session Trimble expire, un message et un bandeau orange « N saisie(s) non envoyée(s) » s'affichent : rien n'est perdu, il suffit de se reconnecter. Deux personnes qui saisissent la même pièce : la saisie la plus récente l'emporte (heure du serveur Trimble, même si l'heure d'un téléphone est fausse).</p>
 
+<h3 id="ouvrir-pc" style="color:var(--montage)">8.1 bis Ouvrir l'affaire sur le PC depuis Trimble Connect</h3>
+<p>Dans l'extension : MONTAGE › Avancement › <span class="btn plein">📱 QR projet · ouvrir l'appli</span>. BCMN Chantier s'ouvre dans un <b>nouvel onglet, directement sur l'affaire</b>, <b>sans connexion Trimble ID</b> (l'extension prête son accès au projet), et propose le choix de la maquette :</p>
+<ul>
+  <li><b>✅ Exécution — Chantier suivi</b> : la maquette bon pour exécution (saisies possibles selon les droits) ;</li>
+  <li><b>🛠 En cours d'étude</b> : consultation seule, écarts avec l'exécution (§8.9) ;</li>
+  <li><b>Autres IFC du projet</b> (ex. dossier Modèle Tekla, IFC reçues) ;</li>
+  <li><b>Modèles Tekla (.tekla)</b> : listés pour mémoire mais non lisibles (format propre à Tekla) : publier l'IFC depuis Tekla.</li>
+</ul>
+<p>En même temps, le QR de l'affaire s'affiche dans l'extension pour être imprimé ou flashé. Autoriser une fois les fenêtres surgissantes pour Trimble Connect si le navigateur bloque l'onglet. Le BE (administrateur du projet) y est ⭐ principal.</p>
+<figure style="margin:10px 0;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/27_ouvrir_pc.jpg" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Choix de la maquette à l'ouverture depuis l'extension</figcaption></figure>
 <h3 id="suivi" style="color:var(--montage)">8.2 Dossier « Chantier suivi » dans Trimble Connect</h3>
 <table>
   <tr><th style="width:28%">Dossier</th><th>Contenu</th></tr>
@@ -557,6 +567,7 @@
   <tr><td>v2.1</td><td><b>BCMN Chantier v2.1</b> — planning de référence déposé du PC dans Chantier suivi › Planning (repris par tous les téléphones), livraison <b>par phase</b> (phase entière en un appui, livraison partielle), <b>droits</b> 👁 visiteur / ✅ valideur / ⭐ principal distribués en un appui par le BE ou le conducteur principal, <b>partage du QR</b> de l'affaire en grand à l'écran. Extension : planning, avance / retard, livraisons par phase et équipe dans la synchronisation avec le chantier.</td></tr>
   <tr><td>v2.2</td><td>Droits <b>bridés par défaut</b> : sur une affaire liée, tout le monde est 👁 visiteur (voir + signaler un problème) sauf le BE (administrateurs du projet, principaux d'office) ; le BE donne ✅ / ⭐ en un clic. Une maquette ouverte seule (non liée) reste libre sur le téléphone.</td></tr>
   <tr><td>v2.3</td><td><b>Maquette en cours d'étude</b> : dossier Chantier suivi › En cours d'étude (IFC publiée depuis Tekla 2026), onglets ✅ Exécution (par défaut) / 🛠 En étude sur les téléphones, consultation seule, pièces nouvelles / modifiées / supprimées par rapport à l'exécution. Extension : étude visible au chantier dans la synchronisation.</td></tr>
+  <tr><td>v2.4</td><td>Bouton <b>📱 QR projet · ouvrir l'appli</b> : BCMN Chantier s'ouvre sur le PC directement sur l'affaire, sans connexion Trimble ID (accès prêté par l'extension), avec le choix Exécution / En cours d'étude / autres IFC / modèles Tekla (non lisibles).</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>
