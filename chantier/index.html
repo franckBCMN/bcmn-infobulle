@@ -393,7 +393,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     <div><b>Échanges</b>CSV et rapport pour le BE</div>
   </div>
   <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
-  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.4.1</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.5</div>
 </section>
 
 <div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
@@ -408,7 +408,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
   <button id="mEquipe" class="cache">👥 Équipe et droits</button>
   <button id="mTrimble">🔗 Trimble Connect</button>
   <button id="mAide">❓ Mode d'emploi</button>
-  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.4</div>
+  <div class="info">BC MétalNord — Bureau d'études<br>Créé par : FMAN · BCMN Chantier v2.5</div>
 </div></div>
 
 <div id="dlg"><div class="boite" id="dlgBoite"></div></div>
@@ -769,6 +769,7 @@ async function chargerModele(nom, buffer, garder = true) {
     if (garder) DB.put("modeles", { nom, taille: buffer.byteLength, date: new Date().toISOString(), buf: buffer, affaire: affaireCourante, projetIfc: idProjetIfc }, (affaireCourante ? "tc:" + affaireCourante.projectId + "|" : idProjetIfc ? idProjetIfc + "|" : "") + nom).catch(e => toast("Maquette non gardée hors ligne (mémoire pleine ?)"));
     $("accueil").style.display = "none"; activerOnglets(true); ouvrirPanneau("vue");
     const sansPoids = elements.filter(e => e.kgEst).length, sansNuance = elements.filter(e => e.nuanceDef).length;
+    if (/BCMN-RELEVE/.test(new TextDecoder().decode(new Uint8Array(buffer).slice(0, 800)))) setTimeout(() => toast("👁 Aperçu du modèle Tekla relevé dans Trimble Connect : géométrie simplifiée (volumes). Repères, profils, poids et phases sont exacts.", null, 7000), 4400);
     toast(`${elements.length} pièces · ${assemblages.size} repères` + (sansPoids ? ` · ${sansPoids} poids estimés ≈` : "") + (sansNuance ? ` · ${sansNuance} sans nuance` : ""), null, 4200);
     await chargerDroits();
     if (affaireCourante && !etudesDispo.length) { try { etudesDispo = JSON.parse(localStorage.getItem("bcmn-etudes:" + affaireCourante.projectId) || "[]"); } catch (e) {} }
@@ -2133,7 +2134,7 @@ function choisirMaquette(M) {
       ${groupe("✅ EXÉCUTION — Chantier suivi", M.exe, "exe", "#2E9E44")}
       ${groupe("🛠 EN COURS D'ÉTUDE — consultation seule", M.etude, "etude", "#E07B1A")}
       ${groupe("Autres IFC du projet", M.autres, "autres", "#5F6B7A")}
-      ${M.tekla.length ? `<div class="aide" style="margin:10px 0 4px;font-weight:800">Modèles Tekla (.tekla)</div>` + M.tekla.slice(0, 5).map(x => `<div class="ligne" style="opacity:.55"><span class="t"><b>${esc(x.nom)}</b><small>Format Tekla, non lisible ici : dans Tekla, Fichier › Exporter › IFC vers Chantier suivi (exécution) ou Chantier suivi › En cours d'étude.</small></span></div>`).join("") : ""}
+      ${M.tekla.length ? `<div class="aide" style="margin:10px 0 4px;font-weight:800">Modèles Tekla (.tekla)</div>` + M.tekla.slice(0, 5).map(x => `<div class="ligne" style="opacity:.55"><span class="t"><b>${esc(x.nom)}</b><small>Format Tekla, non lisible directement : publiez-le avec la macro Tekla « Partager pour le chantier », ou dans l'extension avec « 📤 Publier le modèle Tekla affiché » (aperçu).</small></span></div>`).join("") : ""}
       ${!M.exe.length && !M.etude.length && !M.autres.length ? `<div class="vide">Aucune IFC dans le projet : publiez l'IFC depuis Tekla dans <b>Chantier suivi</b>.</div>` : ""}
       </div><div class="actions" style="grid-template-columns:1fr"><button class="btn" id="dAnnuler">Annuler</button></div>`;
     $("dlg").style.display = "flex";

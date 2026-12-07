@@ -76,7 +76,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER, MONTAGE et RENDU 3D</p>
-  <div class="meta">Version de l'extension : v2.4 · BCMN Chantier v2.4 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v2.5 · BCMN Chantier v2.5 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -506,6 +506,13 @@
 </ol>
 <p class="petit">Le fichier .tekla (dossier « Modèle Tekla ») ne peut pas être lu par l'application : c'est le format propre à Tekla, converti par Trimble pour sa visionneuse. L'IFC est le format ouvert lu par BCMN Chantier. Le BE voit aussi dans l'extension (Synchroniser avec le chantier) l'étude actuellement visible au chantier.</p>
 <figure style="margin:10px auto;max-width:300px;border:1px solid var(--trait);border-radius:6px;overflow:hidden"><img src="notice/26_maquette_etude.jpg" alt="" style="width:100%;display:block"><figcaption style="font-size:11px;color:var(--gris);padding:4px 8px;background:var(--gris-l)">Onglet « En étude » : 1 pièce nouvelle (bleu), 1 modifiée (orange)</figcaption></figure>
+<h3 id="partager-tekla" style="color:var(--montage)">8.10 Partager le modèle Tekla pour le chantier</h3>
+<p>Le fichier <code>.tekla</code> n'est pas lisible par l'application (format fermé, converti par Trimble pour sa visionneuse). Deux façons de le mettre à disposition du chantier :</p>
+<table>
+  <tr><th style="width:30%">Moyen</th><th>Utilisation</th></tr>
+  <tr><td><b>Macro Tekla 2026 « Partager pour le chantier »</b> (recommandée)</td><td>Fichier <a href="telechargements/BCMN_Partager_pour_chantier.cs"><code>BCMN_Partager_pour_chantier.cs</code></a> à copier dans le dossier des macros de modélisation. Dans Tekla : Outils › Macros › <b>BCMN_Partager_pour_chantier</b>. <b>OUI</b> = exécution (dossier Chantier suivi), <b>NON</b> = étude en cours (Chantier suivi › En cours d'étude). Export IFC4 de tout le modèle avec le fichier de jeux de propriétés « BCMN*.xml » (sinon « Default.xml ») trouvé dans les dossiers AdditionalPSets du modèle, du projet ou de l'entreprise (API Tekla Structures 2026 : <code>Operation.CreateIFC4ExportFromAll</code>). La première fois, choisir le dossier <b>Chantier suivi</b> synchronisé par <b>Trimble Connect Sync</b> : le fichier part alors tout seul dans le projet (sinon, le déposer dans Trimble Connect). Maj enfoncée au lancement = rechoisir le dossier. Nom fixe <code>&lt;modèle&gt;_EXE.ifc</code> / <code>_ETUDE.ifc</code> : Trimble Connect garde les versions et les téléphones proposent « Mettre à jour ». Journal : <code>BCMN_Partages_chantier.log</code> dans le dossier du modèle.</td></tr>
+  <tr><td><b>Extension : « 📤 Publier le modèle Tekla affiché »</b> (dépannage)</td><td>MONTAGE › Avancement, sous « Sauvegarde Windows ». Ouvrir d'abord le <code>.tekla</code> dans la 3D de Trimble Connect, choisir Exécution ou En cours d'étude, cliquer. L'extension relève chaque pièce (GUID, repère, profil, nuance, poids, phase, position) et dépose un IFC <b>simplifié</b> (<code>&lt;projet&gt;_releve-Tekla.ifc</code>). Repères, poids et phases sont exacts ; la forme est approchée (prismes ; diagonales orientées par défaut). L'application affiche « Aperçu… géométrie simplifiée ». Les GUID sont ceux de Tekla : les saisies seront retrouvées dans le vrai IFC publié ensuite.</td></tr>
+</table>
 <h3 id="mise-en-service" style="color:var(--montage)">8.7 Mise en service (une seule fois) : enregistrer l'application chez Trimble</h3>
 <p>La connexion Trimble ID et l'accès aux fichiers du projet demandent que BCMN Chantier soit enregistrée chez Trimble. Une fois pour toute l'entreprise :</p>
 <ol>
@@ -568,6 +575,7 @@
   <tr><td>v2.2</td><td>Droits <b>bridés par défaut</b> : sur une affaire liée, tout le monde est 👁 visiteur (voir + signaler un problème) sauf le BE (administrateurs du projet, principaux d'office) ; le BE donne ✅ / ⭐ en un clic. Une maquette ouverte seule (non liée) reste libre sur le téléphone.</td></tr>
   <tr><td>v2.3</td><td><b>Maquette en cours d'étude</b> : dossier Chantier suivi › En cours d'étude (IFC publiée depuis Tekla 2026), onglets ✅ Exécution (par défaut) / 🛠 En étude sur les téléphones, consultation seule, pièces nouvelles / modifiées / supprimées par rapport à l'exécution. Extension : étude visible au chantier dans la synchronisation.</td></tr>
   <tr><td>v2.4</td><td>Bouton <b>📱 QR projet · ouvrir l'appli</b> : BCMN Chantier s'ouvre sur le PC directement sur l'affaire, sans connexion Trimble ID (accès prêté par l'extension), avec le choix Exécution / En cours d'étude / autres IFC / modèles Tekla (non lisibles).</td></tr>
+  <tr><td>v2.5</td><td><b>Macro Tekla 2026 « Partager pour le chantier »</b> (export IFC vers Chantier suivi ou En cours d'étude) ; extension : <b>📤 Publier le modèle Tekla affiché</b> (relevé de la visionneuse → IFC simplifié) ; appli : message « aperçu » pour un relevé, .tekla signalés avec la marche à suivre ; correctif création de dossiers simultanée (v2.4.1).</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>

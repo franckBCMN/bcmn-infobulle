@@ -8,6 +8,7 @@
 <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
 <!-- ExcelJS pour l'export XLSX mis en forme -->
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="releve-ifc.js"></script>
 <style>
   :root{
     --baudin:#0778C8; --baudin-l:#E6F1FA; --bcmn-noir:#111111; --rouille:#B7472A; --rouille-l:#FBEDE8;
@@ -462,6 +463,12 @@
     <button class="btn" id="btnQrProjet" title="Ouvre BCMN Chantier sur l'affaire (nouvel onglet) et affiche le QR à faire flasher">📱 QR projet · ouvrir l'appli</button>
     <button class="btn sec" id="btnSyncChantier">🔄 Synchroniser avec le chantier</button>
     <button class="btn sec" id="btnSauvegardeWin">💾 Sauvegarde Windows</button>
+    <div style="margin-top:6px;padding:6px;border:1px dashed #E07B1A;border-radius:6px;font-size:11.5px">
+      <b>Pas encore d'IFC ?</b> Publier le modèle Tekla <b>affiché dans la 3D</b> (aperçu, géométrie simplifiée) vers
+      <select id="relCible" style="font-size:11.5px"><option value="exe">Chantier suivi (exécution)</option><option value="etude">En cours d'étude</option></select>
+      <button class="btn sec" id="btnReleveTekla" style="margin-top:4px">📤 Publier le modèle Tekla affiché</button>
+      <div id="relRes" style="margin-top:4px"></div>
+    </div>
   </div>
   <div id="qrProjet"></div>
   <div id="syncRes"></div>
@@ -496,7 +503,7 @@
   <div class="resume">Le fichier IFC est lu dans votre navigateur : il n'est envoyé sur aucun serveur.</div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.4.1</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.5</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -2355,6 +2362,44 @@ window.addEventListener("message", async ev => {
     ev.source.postMessage({ type: "bcmn-jeton", jeton, user }, location.origin);
   } catch(e){ console.warn("jeton chantier", e); }
 });
+// ---------- relevé du modèle Tekla affiché → IFC simplifié dans Chantier suivi (quand aucune IFC n'a été publiée)
+async function deposerBE(parentId, nom, blob){
+  const d = await apiTC(`/files/fs/upload?parentId=${encodeURIComponent(parentId)}&parentType=FOLDER`, { method: "POST", body: { name: nom } });
+  const url = (d.contents && d.contents[0] && d.contents[0].url) || d.uploadUrl; if (!url) throw new Error("adresse de dépôt absente");
+  const r = await fetch(url, { method: "PUT", body: blob }); if (!r.ok) throw new Error("dépôt refusé (" + r.status + ")");
+}
+async function publierModeleTekla(){
+  const z = $("relRes"), cible = $("relCible").value;
+  if (modeDemo || !api) { z.innerHTML = '<span style="color:#B45309">Disponible dans Trimble Connect, avec le modèle Tekla ouvert dans la 3D.</span>'; return; }
+  if (!window.ReleveIFC) { z.textContent = "Module de relevé non chargé : rechargez l'extension (F5)."; return; }
+  try {
+    let mods = []; try { mods = await api.viewer.getModels("loaded"); } catch(e){}
+    const tk = mods.filter(m => /\.tekla$/i.test(m.name || "")); let m = tk.length === 1 ? tk[0] : (!tk.length && mods.length === 1 ? mods[0] : null);
+    if (!m && (tk.length || mods.length) > 1) { const l = tk.length ? tk : mods; const i = prompt("Quel modèle relever ?\n" + l.map((x, k) => (k + 1) + " — " + x.name).join("\n"), "1"); m = l[(+i || 0) - 1]; }
+    if (!m) { z.innerHTML = '<span style="color:#B45309">Ouvrez d\'abord le modèle Tekla dans la visionneuse 3D de Trimble Connect, puis recommencez.</span>'; return; }
+    z.textContent = "Lecture du modèle « " + m.name + " »…";
+    let mo = []; try { mo = await api.viewer.getObjects({ modelObjectIds: [{ modelId: m.id }] }); } catch(e){}
+    let mm = (mo || []).find(x => x.modelId === m.id); if (!mm || !(mm.objects || []).length) mm = ((await api.viewer.getObjects()) || []).find(x => x.modelId === m.id);
+    const ids = ((mm && mm.objects) || []).map(o => o.id); if (!ids.length) throw new Error("aucun objet lisible dans ce modèle");
+    const ass = await lireItems(null, { groupes: [{ modelId: m.id, ids }], niveau: "assemblages" });
+    const groupes = ass.map(a => ({ a, parts: a.enfants && a.enfants.length ? a.enfants : [a] }));
+    const toutes = groupes.flatMap(g => g.parts);
+    z.textContent = `Relevé : ${toutes.length} pièce(s), identifiants et positions…`;
+    const gu = await idsExternes(m.id, ass.concat(toutes.filter(p => !ass.includes(p))));
+    const boites = new Map(), pids = toutes.map(p => p.obj.id);
+    for (let i = 0; i < pids.length; i += 500) { try { (await api.viewer.getObjectBoundingBoxes(m.id, pids.slice(i, i + 500)) || []).forEach(b => boites.set(b.id, b.boundingBox)); } catch(e){ console.warn(e); } }
+    const kPh = ($("phCle") && $("phCle").value.trim()) || "PHASE", ph = it => valeurChamp(it.d, { cle: kPh }).txt || "";
+    const donnees = groupes.map(({ a, parts }) => ({ guid: parts.length > 1 || a.enfants ? gu.get(a.obj.id) : "", rep: repA(a) || repP(a), phase: ph(a) || (parts[0] ? ph(parts[0]) : ""),
+      parts: parts.map(p => ({ guid: gu.get(p.obj.id), rep: repP(p) || repA(p), profil: profilDe(p), nuance: nuanceDe(p), kg: kgDe(p), lg: lgDe(p), phase: ph(p) || ph(a), boite: boites.get(p.obj.id) })) }));
+    const pr = await projetCourant(), nom = String(pr.name || "Affaire").replace(/[\\/:*?"<>|]+/g, "_") + (cible === "etude" ? "_releve-Tekla_ETUDE.ifc" : "_releve-Tekla.ifc");
+    const res = ReleveIFC.ecrireIfc(donnees, { projet: pr.name, nom });
+    if (!res.nbPieces) throw new Error("positions des pièces indisponibles dans la visionneuse");
+    z.textContent = "Dépôt dans Trimble Connect…";
+    const D = await dossiersSuiviBE(true);
+    await deposerBE(cible === "etude" ? D.etude : D.suivi, nom, new Blob([res.texte], { type: "application/octet-stream" }));
+    z.innerHTML = `✓ <b>${esc(nom)}</b> déposé dans ${cible === "etude" ? "Chantier suivi › En cours d'étude" : "Chantier suivi"} : ${res.nbPieces} pièce(s)${res.nbInclinees ? `, dont ${res.nbInclinees} inclinée(s) approchée(s)` : ""}. Aperçu à géométrie simplifiée : dès que possible, publiez l'IFC depuis Tekla (macro « Partager pour le chantier »).`;
+  } catch(e){ console.warn(e); z.innerHTML = '<span style="color:#D9473A">Relevé impossible : ' + esc(e.message || String(e)) + '</span>'; }
+}
 // ---------- sauvegarde de l'affaire sur le PC (page « sauvegarde.html », même site : le jeton lui est passé directement)
 async function sauvegardeWindows(){
   const w = window.open(new URL("sauvegarde.html", location.href).href, "bcmn-sauvegarde"); if (!w) { alert("Autorisez l'ouverture des fenêtres pour Trimble Connect, puis recommencez."); return; }
@@ -2721,6 +2766,7 @@ function brancherModules(){
   $("btnQrProjet").onclick = () => { ouvrirChantierPC(); genererQrProjet(); };
   $("btnSyncChantier").onclick = synchroChantier;
   $("btnSauvegardeWin").onclick = sauvegardeWindows;
+  $("btnReleveTekla").onclick = publierModeleTekla;
   $("fichierAv").onchange = e => { const f = e.target.files[0]; if (f) importerAvancement(f); e.target.value = ""; };
 }
 
