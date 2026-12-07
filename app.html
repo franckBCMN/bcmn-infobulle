@@ -496,7 +496,7 @@
   <div class="resume">Le fichier IFC est lu dans votre navigateur : il n'est envoyé sur aucun serveur.</div>
 </section>
 
-<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.4</div>
+<div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.4.1</div>
 
 <!-- Modale avertissement matière -->
 <div class="voile" id="voile">
@@ -2284,7 +2284,9 @@ const SUIVI_BE = "Chantier suivi", SOUS_BE = { saisies: "Saisies", photos: "Phot
 async function dossiersSuiviBE(creer){
   const p = await projetCourant(), pr = await apiTC(`/projects/${encodeURIComponent(p.id)}`), racine = pr.rootId || pr.rootFolderId;
   const sous = async (parent, nom, items) => { let d = (items || listeTC(await apiTC(`/folders/${encodeURIComponent(parent)}/items`)).map(itemTC)).find(x => x.type === "FOLDER" && x.nom === nom);
-    if (!d && creer) { const c = await apiTC(`/folders`, { method: "POST", body: { name: nom, parentId: parent } }); d = { id: c.id }; } return d ? d.id : null; };
+    if (!d && creer) { try { const c = await apiTC(`/folders`, { method: "POST", body: { name: nom, parentId: parent } }); d = { id: c.id }; }
+      catch(e){ await new Promise(ok => setTimeout(ok, 800)); d = listeTC(await apiTC(`/folders/${encodeURIComponent(parent)}/items`)).map(itemTC).find(x => x.type === "FOLDER" && x.nom === nom); if (!d) throw e; } }   // créé entre-temps par l'appli : on le reprend
+    return d ? d.id : null; };
   const suivi = await sous(racine, SUIVI_BE); if (!suivi) return null;
   const items = listeTC(await apiTC(`/folders/${encodeURIComponent(suivi)}/items`)).map(itemTC), D = { suivi, racine, items };
   for (const [k, nom] of Object.entries(SOUS_BE)) D[k] = await sous(suivi, nom, items);

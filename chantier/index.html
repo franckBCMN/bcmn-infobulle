@@ -393,7 +393,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     <div><b>Échanges</b>CSV et rapport pour le BE</div>
   </div>
   <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
-  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.4</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.4.1</div>
 </section>
 
 <div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
@@ -1678,7 +1678,13 @@ function recaler(d, it) {
 }
 async function sousDossier(parent, nom, items) {
   let d = (items || liste(await tc(`/folders/${encodeURIComponent(parent)}/items`)).map(normItem)).find(x => x.type === "FOLDER" && x.nom === nom);
-  if (!d) { const c = await tc(`/folders`, { method: "POST", body: { name: nom, parentId: parent } }); d = { id: c.id }; }
+  if (!d) {
+    // création : si quelqu'un d'autre (l'extension, un autre téléphone) vient de le créer, le serveur refuse le doublon → on relit
+    try { const c = await tc(`/folders`, { method: "POST", body: { name: nom, parentId: parent } }); d = { id: c.id }; }
+    catch (e) { if (e.code === "NOAUTH") throw e; await new Promise(ok => setTimeout(ok, 800));
+      d = liste(await tc(`/folders/${encodeURIComponent(parent)}/items`)).map(normItem).find(x => x.type === "FOLDER" && x.nom === nom);
+      if (!d) throw new Error(`dossier « ${nom} » impossible à créer (${e.message || e})`); }
+  }
   return d.id;
 }
 async function dossiersSuivi() {
@@ -2054,6 +2060,7 @@ async function lireLienQR() {
   history.replaceState(null, "", urlRetour());
   await memoriserAffaire(a); return a;
 }
+let derniereErreurTC = "";
 async function ouvrirAffaire(a) {
   affaireCourante = a; etatSync = { etat: tid ? "off" : "noauth", derniere: null, erreur: "", dossierId: null };
   const m = (await DB.all("modeles").catch(() => [])).filter(x => x.affaire && x.affaire.projectId === a.projectId).sort((x, y) => y.date.localeCompare(x.date))[0];
@@ -2085,13 +2092,13 @@ async function ouvrirAffaire(a) {
         await memoriserAffaire(a); synchroniser(true);
         if (etudeVoulue) setTimeout(() => basculerSource("etude"), 300);
         return; }
-    } catch (e) { console.warn(e); $("chargement").style.display = "none"; toast("Trimble Connect injoignable : réessayez quand le réseau sera meilleur", null, 5000); }
+    } catch (e) { console.warn(e); derniereErreurTC = String(e.message || e).slice(0, 200); $("chargement").style.display = "none"; toast("Trimble Connect : " + esc(derniereErreurTC), null, 7000); }
   }
   if (m) { if (await chargerModele(m.nom, m.buf, true)) { if (tid) synchroniser(true); } else affaireCourante = null; return; }
   delete a.forcer;
   $("chargement").style.display = "none";
   $("dlgBoite").innerHTML = `<h2>📌 ${esc(a.nom || "Projet Trimble Connect")}</h2>
-    <p>Ce téléphone est rattaché au projet. ${tid ? "Connecté à Trimble, mais la maquette du projet n'a pas pu être récupérée (réseau ou maquette introuvable). Réessayez plus tard ou ouvrez l'IFC depuis les fichiers du téléphone." : tidConfigure() ? "Connectez-vous avec votre compte Trimble pour récupérer la maquette et partager les saisies avec l'équipe." : "La connexion Trimble n'est pas encore configurée par le BE : ouvrez l'IFC de l'affaire depuis les fichiers du téléphone."}</p>
+    <p>Ce téléphone est rattaché au projet. ${tid ? `Connecté à Trimble, mais la maquette du projet n'a pas pu être récupérée${derniereErreurTC ? ` <small style="display:block;color:#B45309;margin-top:4px">Détail : ${esc(derniereErreurTC)}</small>` : " (réseau ou maquette introuvable)"}. Réessayez ou ouvrez l'IFC depuis les fichiers.` : tidConfigure() ? "Connectez-vous avec votre compte Trimble pour récupérer la maquette et partager les saisies avec l'équipe." : "La connexion Trimble n'est pas encore configurée par le BE : ouvrez l'IFC de l'affaire depuis les fichiers du téléphone."}</p>
     <div class="actions" style="grid-template-columns:1fr">${tid ? '<button class="btn prim" id="aRe">↻ Réessayer</button>' : tidConfigure() ? '<button class="btn prim" id="aCo">🔐 Se connecter avec Trimble ID</button>' : ""}<label class="btn contour">📂 Ouvrir l'IFC de l'affaire<input type="file" id="aFic" accept=".ifc,.IFC,application/octet-stream" hidden></label><button class="btn" id="dAnnuler">Plus tard</button></div>`;
   $("dlg").style.display = "flex";
   if ($("aCo")) $("aCo").onclick = () => seConnecter();
