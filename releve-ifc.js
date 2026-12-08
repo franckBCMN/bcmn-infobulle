@@ -1,7 +1,7 @@
 /* BCMN — Relevé du modèle Tekla affiché dans Trimble Connect → IFC simplifié (volumes) lisible par BCMN Chantier.
    La visionneuse donne, pour chaque pièce : GUID, propriétés (repère, profil, nuance, poids, phase) et boîte englobante.
    Elle ne donne pas la forme exacte : chaque pièce devient un prisme (droit si elle suit un axe, incliné sinon).
-   Fait par : BCMN · Créé par : FMAN */
+   Fait par : FMAN · Créé par : FMAN */
 (function (global) {
   "use strict";
   const B64 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";

@@ -1156,7 +1156,7 @@ function resumeWhatsApp(nom, msgs) {
     `POINTS À SURVEILLER (problème, retard, livraison, grue, réserve…) — ${alertes.length}\n` + (alertes.length ? alertes.slice(-60).map(x => `- ${f(x.d)} ${h(x.d)} · ${x.auteur} : ${court(x.texte)}`).join("\n") : "- aucun") +
     `\n\nREPÈRES DE LA MAQUETTE CITÉS — ${cites.size}\n` + (cites.size ? [...cites].sort((a, b) => b[1].length - a[1].length).slice(0, 80).map(([r, l]) => `- ${r} : ${l.length} message(s), le ${[...new Set(l.map(x => f(x.d)))].join(", ")}`).join("\n") : "- aucun") +
     `\n\nJOUR PAR JOUR\n` + [...jours].map(([j, l]) => `${j} — ${l.length} message(s), ${l.filter(x => x.pj && estPhoto(x.pj)).length} photo(s) — ${[...new Set(l.map(x => x.auteur))].join(", ")}`).join("\n") +
-    `\n\nFait par : BCMN Chantier · ${new Date().toLocaleString("fr-FR")}\n`;
+    `\n\nFait par : FMAN · BCMN Chantier · ${new Date().toLocaleString("fr-FR")}\n`;
 }
 let partageEnAttente = null;
 async function importerWhatsApp(fichiers) {
@@ -2369,7 +2369,7 @@ $("exNotes").onclick = async () => {
 <style>body{font:14px/1.4 Segoe UI,Arial,sans-serif;color:#1E2A38;margin:0;background:#F3F5F8}header{background:#1F4E8C;color:#fff;padding:18px 22px}header h1{margin:0;font-size:20px}header p{margin:4px 0 0;opacity:.85}
 main{max-width:960px;margin:auto;padding:16px}.c{display:flex;gap:14px;background:#fff;border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);break-inside:avoid}.c img{width:300px;max-width:45%;border-radius:8px;object-fit:cover}
 .c h3{margin:0 0 6px;color:#1F4E8C}.c h3 span{font-size:12px;color:#5F6B7A;font-weight:600}.c small{color:#5F6B7A}footer{text-align:center;color:#5F6B7A;font-size:12px;padding:20px}</style></head><body>
-<header><h1>Rapport de chantier — ${esc(nomModele.replace(/\.ifc$/i, ""))}</h1><p>${notes.length} remarque(s) · ${k} photo(s) · édité le ${new Date().toLocaleDateString("fr-FR")}</p></header><main>${cartes}</main><footer>BC MétalNord — Fait par : BCMN · BCMN Chantier</footer></body></html>`);
+<header><h1>Rapport de chantier — ${esc(nomModele.replace(/\.ifc$/i, ""))}</h1><p>${notes.length} remarque(s) · ${k} photo(s) · édité le ${new Date().toLocaleDateString("fr-FR")}</p></header><main>${cartes}</main><footer>BC MétalNord — Fait par : FMAN · BCMN Chantier</footer></body></html>`);
   toast("Préparation du ZIP…");
   telecharger(await zip.generateAsync({ type: "blob" }), `Rapport_chantier_${base()}_${aujourdhui()}.zip`);
 };

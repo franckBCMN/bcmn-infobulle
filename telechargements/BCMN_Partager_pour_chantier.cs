@@ -10,7 +10,7 @@
 //  Le nom du fichier est toujours le même (<modèle>_EXE.ifc / <modèle>_ETUDE.ifc) :
 //  Trimble Connect en fait une nouvelle version et les téléphones proposent « Mettre à jour ».
 //  À copier dans le dossier des macros de modélisation (XS_MACRO_DIRECTORY\modeling).
-//  Fait par : BCMN · Créé par : FMAN
+//  Fait par : FMAN · Créé par : FMAN
 // =====================================================================================
 using System;
 using System.IO;

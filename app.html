@@ -1280,7 +1280,7 @@ async function exportXlsx(){
   t.alignment = { vertical: "middle", horizontal: "left" };
   const meta = [
     ["Affaire / projet", info.projet], ["Modèle(s)", info.modeles],
-    ["Date", new Date().toLocaleString("fr-FR")], ["Fait par", "BCMN"],
+    ["Date", new Date().toLocaleString("fr-FR")], ["Fait par", "FMAN"],
     ["Périmètre", $("perimetre").selectedOptions[0].text + " — " + $("regroupement").selectedOptions[0].text]
   ];
   if (n.nbEst || n.stats.sans) meta.push(["Poids", (n.nbEst ? `${n.nbEst} poids absents de l'IFC, estimés (${n.detailEst}) — en italique gris` : "") + (n.stats.sans ? `${n.nbEst ? " · " : ""}${n.stats.sans} objet(s) sans poids calculable` : "")]);
@@ -1338,7 +1338,7 @@ async function exportXlsx(){
   });
   ws.views = [{ state: "frozen", ySplit: ligneDebut }];
   ws.autoFilter = { from: { row: ligneDebut, column: 1 }, to: { row: ligneDebut + n.lignes.length, column: nc } };
-  ws.headerFooter.oddFooter = "&L&8BC MétalNord — Fait par : BCMN&R&8Page &P / &N";
+  ws.headerFooter.oddFooter = "&L&8BC MétalNord — Fait par : FMAN&R&8Page &P / &N";
   const buf = await wb.xlsx.writeBuffer();
   telecharger(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), nomFichier("xlsx"));
 }
@@ -1713,7 +1713,7 @@ async function exportClasseur(prefixe, titre, feuilles, metaSup){
     ws.getRow(1).height = 40;
     const ct = Math.min(3, nc); if (nc > ct) ws.mergeCells(1, ct, 1, nc);
     const t = ws.getCell(1, ct); t.value = titre.toUpperCase() + " — BC MÉTALNORD"; t.font = { name: "Arial", size: 14, bold: true, color: { argb: BAUDIN } }; t.alignment = { vertical: "middle" };
-    const meta = [["Affaire / projet", info.projet], ["Modèle(s)", info.modeles], ["Date", new Date().toLocaleString("fr-FR")], ["Fait par", "BCMN"]].concat(metaSup || []);
+    const meta = [["Affaire / projet", info.projet], ["Modèle(s)", info.modeles], ["Date", new Date().toLocaleString("fr-FR")], ["Fait par", "FMAN"]].concat(metaSup || []);
     meta.forEach((m, i) => {
       const r = 2 + i; ws.getCell(r, 1).value = m[0]; ws.getCell(r, 1).font = { name: "Arial", size: 9, bold: true, color: { argb: "FF6B7280" } };
       ws.mergeCells(r, 2, r, nc); ws.getCell(r, 2).value = m[1]; ws.getCell(r, 2).font = { name: "Arial", size: 9 };
@@ -1748,7 +1748,7 @@ async function exportClasseur(prefixe, titre, feuilles, metaSup){
     }
     ws.views = [{ state: "frozen", ySplit: l0 }];
     if (f.lignes.length) ws.autoFilter = { from: { row: l0, column: 1 }, to: { row: l0 + f.lignes.length, column: f.colonnes.length } };
-    ws.headerFooter.oddFooter = "&L&8BC MétalNord — Fait par : BCMN&R&8Page &P / &N";
+    ws.headerFooter.oddFooter = "&L&8BC MétalNord — Fait par : FMAN&R&8Page &P / &N";
   });
   const d = new Date(), p2 = x => String(x).padStart(2, "0");
   const buf = await wb.xlsx.writeBuffer();
@@ -2340,7 +2340,7 @@ async function afficheA4(){
   <h2>${esc(lienProjet.nom)}</h2>${lienProjet.ifc ? `<div>Maquette : ${esc(lienProjet.ifc)}</div>` : ""}
   <img class="qr" src="${img}">
   <ol><li>Flashez ce code avec l'appareil photo du téléphone.</li><li>Installez BCMN Chantier sur l'écran d'accueil (proposé à l'ouverture).</li><li>Connectez-vous avec votre compte Trimble : la maquette s'ouvre, vos saisies sont partagées avec le BE.</li></ol>
-  <div class="url">${esc(lienProjet.url)}</div><footer>BC MétalNord — Fait par : BCMN · ${new Date().toLocaleDateString("fr-FR")}</footer></body></html>`);
+  <div class="url">${esc(lienProjet.url)}</div><footer>BC MétalNord — Fait par : FMAN · ${new Date().toLocaleDateString("fr-FR")}</footer></body></html>`);
   w.document.close();
 }
 // ---------- BCMN Chantier ouvert sur le PC, directement sur l'affaire (nouvel onglet, même site)
