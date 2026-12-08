@@ -76,7 +76,7 @@
   <img class="logo" src="logo-bcmn.png" alt="BC MétalNord">
   <h1>Outils BCMN <span>pour Trimble Connect</span></h1>
   <p>Notice d'utilisation de l'extension du visualiseur 3D — pôles BE, ATELIER, MONTAGE et RENDU 3D</p>
-  <div class="meta">Version de l'extension : v2.5 · BCMN Chantier v2.5 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
+  <div class="meta">Version de l'extension : v2.5 · BCMN Chantier v2.5.1 · Notice du 05/12/2026 · BC MétalNord — Bureau d'études · Créé par : FMAN</div>
 </header>
 
 <nav class="som">
@@ -427,6 +427,7 @@
 </ol>
 <p>Si la session Trimble expire, un message et un bandeau orange « N saisie(s) non envoyée(s) » s'affichent : rien n'est perdu, il suffit de se reconnecter. Deux personnes qui saisissent la même pièce : la saisie la plus récente l'emporte (heure du serveur Trimble, même si l'heure d'un téléphone est fausse).</p>
 
+<p><b>Vidéo de démonstration</b> : « Video_BCMN_Chantier_v2.5_Conducteur_de_travaux.mp4 » (2 min 18) — une journée de conducteur de travaux, du QR projet à la sauvegarde Windows.</p>
 <h3 id="ouvrir-pc" style="color:var(--montage)">8.1 bis Ouvrir l'affaire sur le PC depuis Trimble Connect</h3>
 <p>Dans l'extension : MONTAGE › Avancement › <span class="btn plein">📱 QR projet · ouvrir l'appli</span>. BCMN Chantier s'ouvre dans un <b>nouvel onglet, directement sur l'affaire</b>, <b>sans connexion Trimble ID</b> (l'extension prête son accès au projet), et propose le choix de la maquette :</p>
 <ul>
@@ -513,15 +514,17 @@
   <tr><td><b>Macro Tekla 2026 « Partager pour le chantier »</b> (recommandée)</td><td>Fichier <a href="telechargements/BCMN_Partager_pour_chantier.cs"><code>BCMN_Partager_pour_chantier.cs</code></a> à copier dans le dossier des macros de modélisation. Dans Tekla : Outils › Macros › <b>BCMN_Partager_pour_chantier</b>. <b>OUI</b> = exécution (dossier Chantier suivi), <b>NON</b> = étude en cours (Chantier suivi › En cours d'étude). Export IFC4 de tout le modèle avec le fichier de jeux de propriétés « BCMN*.xml » (sinon « Default.xml ») trouvé dans les dossiers AdditionalPSets du modèle, du projet ou de l'entreprise (API Tekla Structures 2026 : <code>Operation.CreateIFC4ExportFromAll</code>). La première fois, choisir le dossier <b>Chantier suivi</b> synchronisé par <b>Trimble Connect Sync</b> : le fichier part alors tout seul dans le projet (sinon, le déposer dans Trimble Connect). Maj enfoncée au lancement = rechoisir le dossier. Nom fixe <code>&lt;modèle&gt;_EXE.ifc</code> / <code>_ETUDE.ifc</code> : Trimble Connect garde les versions et les téléphones proposent « Mettre à jour ». Journal : <code>BCMN_Partages_chantier.log</code> dans le dossier du modèle.</td></tr>
   <tr><td><b>Extension : « 📤 Publier le modèle Tekla affiché »</b> (dépannage)</td><td>MONTAGE › Avancement, sous « Sauvegarde Windows ». Ouvrir d'abord le <code>.tekla</code> dans la 3D de Trimble Connect, choisir Exécution ou En cours d'étude, cliquer. L'extension relève chaque pièce (GUID, repère, profil, nuance, poids, phase, position) et dépose un IFC <b>simplifié</b> (<code>&lt;projet&gt;_releve-Tekla.ifc</code>). Repères, poids et phases sont exacts ; la forme est approchée (prismes ; diagonales orientées par défaut). L'application affiche « Aperçu… géométrie simplifiée ». Les GUID sont ceux de Tekla : les saisies seront retrouvées dans le vrai IFC publié ensuite.</td></tr>
 </table>
-<h3 id="mise-en-service" style="color:var(--montage)">8.7 Mise en service (une seule fois) : enregistrer l'application chez Trimble</h3>
-<p>La connexion Trimble ID et l'accès aux fichiers du projet demandent que BCMN Chantier soit enregistrée chez Trimble. Une fois pour toute l'entreprise :</p>
+<div class="attention"><b>Donner les droits, pas à pas</b>
 <ol>
-  <li>Demander l'accès à l'API Trimble Connect (page « Trimble Connect Integrations » du site développeur Trimble) avec une adresse mail de l'entreprise : nom de l'application (ex. <code>BCMN-Chantier</code>) et adresse de retour <code>https://franckbcmn.github.io/bcmn-infobulle/chantier/</code>.</li>
-  <li>Dans la <b>Trimble Developer Console</b> › Applications › New application : type <b>Authorization Code with PKCE</b>, adresse de retour (Callback URL) ci-dessus, à l'identique.</li>
-  <li>Noter le <b>Client ID</b> et le <b>nom de l'application</b> (il sert de « scope »).</li>
-  <li>Sur un téléphone : menu ⋮ › Trimble Connect › <span class="btn">Réglages</span>, coller Client ID et nom. Pour que ce soit automatique sur tous les téléphones, le BE peut les inscrire une fois dans le fichier de l'application (<code>TRIMBLE_ID</code> dans chantier/index.html).</li>
-</ol>
-<p class="petit">Références : Trimble Developer, « Authorization Code with PKCE » (paramètres scope = openid + nom de l'application, redirect_uri enregistrée, rafraîchissement « Serial PKCE ») et « Trimble Connect — Get Started » (enregistrement de l'application, adresse de retour) — developer.trimble.com/docs/authentication/authorization-code-pkce et developer.trimble.com/docs/connect/getting_started.</p>
+  <li>Chaque personne flashe le QR projet et se connecte <b>une fois</b> avec son compte Trimble (elle est 👁 visiteur et apparaît alors dans l'équipe).</li>
+  <li><b>Au BE</b> : Trimble Connect › extension Outils BCMN › MONTAGE › Avancement › <span class="btn">🔄 Synchroniser avec le chantier</span> › bloc <b>👥 Équipe du chantier et droits</b>.</li>
+  <li>Sur la ligne de la personne : <b>⭐</b> = principal (le conducteur de travaux), <b>✅</b> = valideur (chef d'équipe), <b>👁</b> = visiteur (retirer le droit). Un clic suffit, c'est enregistré dans Trimble Connect (Chantier suivi › Saisies › droits.json).</li>
+  <li>Le téléphone de la personne reçoit son droit à la synchronisation suivante (message « Vos droits sur l'affaire : … »).</li>
+  <li><b>Sur le chantier</b>, le conducteur principal fait de même depuis son téléphone : menu ⋮ › <span class="btn">👥 Équipe et droits</span>, un appui sur 👁 / ✅ / ⭐. Il y a toujours au moins un principal ; le BE (administrateur du projet) l'est d'office.</li>
+</ol></div>
+<h3 id="mise-en-service" style="color:var(--montage)">8.7 Connexion Trimble des téléphones : application enregistrée</h3>
+<p><b>Fait le 08/12/2026.</b> L'application <b>BCMN-CHANTIER</b> est enregistrée dans la <b>Trimble Developer Console</b> (<code>https://console.developer.trimble.com</code>, équipe « BCMN BE », administrateur Franck Maniez) : type <b>End-User App</b> (Authorization Code Grant), produit <b>Trimble Connect</b>, accès multi-comptes activé, statut <b>Authorized</b>, adresse de retour et de déconnexion <code>https://franckbcmn.github.io/bcmn-infobulle/chantier/</code>. Le Client ID est intégré à l'application (v2.5.1) : chaque téléphone qui flashe le QR projet affiche <span class="btn plein">🔐 Se connecter avec Trimble ID</span>. Le « Client secret » de la console n'est pas utilisé par l'application et ne doit pas être diffusé.</p>
+<p class="petit">Conditions Trimble : accès à l'API réservé aux comptes disposant d'une licence Trimble Connect, compte Trimble ID avec une adresse mail d'entreprise (Trimble, « Trimble Connect Platform » et « Trimble Connect API Documentation Resources »). Création de l'application : documentation Trimble Developer, guide « Integrate — latest » (End-User App = Authorization Code, autorisation « connect » = accès à l'API Trimble Connect). Sur PC, l'appli ouverte depuis l'extension (§8.1 bis) n'a pas besoin de cette connexion.</p>
 <div class="attention"><b>Mises à jour de l'application :</b> rien à réinstaller. À chaque ouverture avec du réseau, BCMN Chantier vérifie la version en ligne ; la nouvelle version s'installe d'elle-même (fermer complètement l'application puis la rouvrir, parfois deux fois). Le numéro de version est en bas de l'écran d'accueil. Les saisies, photos et maquettes du téléphone sont conservées.</div>
 
 <h2 id="depannage">9. Dépannage et questions fréquentes</h2>
@@ -576,6 +579,7 @@
   <tr><td>v2.3</td><td><b>Maquette en cours d'étude</b> : dossier Chantier suivi › En cours d'étude (IFC publiée depuis Tekla 2026), onglets ✅ Exécution (par défaut) / 🛠 En étude sur les téléphones, consultation seule, pièces nouvelles / modifiées / supprimées par rapport à l'exécution. Extension : étude visible au chantier dans la synchronisation.</td></tr>
   <tr><td>v2.4</td><td>Bouton <b>📱 QR projet · ouvrir l'appli</b> : BCMN Chantier s'ouvre sur le PC directement sur l'affaire, sans connexion Trimble ID (accès prêté par l'extension), avec le choix Exécution / En cours d'étude / autres IFC / modèles Tekla (non lisibles).</td></tr>
   <tr><td>v2.5</td><td><b>Macro Tekla 2026 « Partager pour le chantier »</b> (export IFC vers Chantier suivi ou En cours d'étude) ; extension : <b>📤 Publier le modèle Tekla affiché</b> (relevé de la visionneuse → IFC simplifié) ; appli : message « aperçu » pour un relevé, .tekla signalés avec la marche à suivre ; correctif création de dossiers simultanée (v2.4.1).</td></tr>
+  <tr><td>v2.5.1</td><td>BCMN Chantier : connexion Trimble ID des téléphones activée (application BCMN-CHANTIER enregistrée chez Trimble) ; signatures « Fait par : FMAN ».</td></tr>
 </table>
 
 <footer><span><img src="logo-bcmn.png" alt="">BC MétalNord — Bureau d'études · Outils BCMN pour Trimble Connect</span><span>Créé par : FMAN</span></footer>
