@@ -393,7 +393,7 @@ body.rapideOn #legende{top:calc(var(--sat) + 196px)}
     <div><b>Échanges</b>CSV et rapport pour le BE</div>
   </div>
   <p class="aide" style="color:rgba(255,255,255,.7);margin-top:16px">Depuis Trimble Connect : ouvrez le fichier IFC dans l'application Trimble Connect, « Partager » ou « Télécharger » vers Fichiers, puis « Ouvrir une maquette » ici.</p>
-  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.5</div>
+  <div class="pied">BC MétalNord — Bureau d'études · Créé par : FMAN · v2.5.1</div>
 </section>
 
 <div id="chargement"><div><b id="chTxt">Chargement…</b><div class="jauge"><i id="chBarre"></i></div><small id="chSous" style="color:var(--gris)"></small></div></div>
@@ -1551,7 +1551,7 @@ $("btnPlanning").onclick = editerPlanning;
 //  Les photos sont déposées à côté (photo_<uid>.jpg). L'extension (BE) lit et écrit le même dossier.
 // =====================================================================
 // À compléter après l'enregistrement de l'application chez Trimble (voir la notice) — ou dans Menu › Trimble Connect › Réglages
-const TRIMBLE_ID = { clientId: "", appName: "" };
+const TRIMBLE_ID = { clientId: "9f0092f7-8cb6-41a6-977e-29a8fa28bd4f", appName: "connect" };   // application BCMN-CHANTIER (Trimble Developer Console, équipe BCMN BE) — scope « connect » = API Trimble Connect
 const TID = { authorize: "https://id.trimble.com/oauth/authorize", token: "https://id.trimble.com/oauth/token", userinfo: "https://id.trimble.com/oauth/userinfo" };
 const HOTES_TC = { northAmerica: "https://app.connect.trimble.com", europe: "https://app21.connect.trimble.com", unitedKingdom: "https://app22.connect.trimble.com", asiaPacific: "https://app31.connect.trimble.com", australia: "https://app32.connect.trimble.com" };
 const ALIAS_REGION = { na: "northAmerica", us: "northAmerica", northamerica: "northAmerica", eu: "europe", europe: "europe", uk: "unitedKingdom", gb: "unitedKingdom", unitedkingdom: "unitedKingdom", ap: "asiaPacific", asia: "asiaPacific", asiapacific: "asiaPacific", au: "australia", australia: "australia" };
